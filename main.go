@@ -258,9 +258,6 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 
 	bus := stream.NewBus()
 	svc := core.New(db)
-	// Events are published after the transaction that wrote them has
-	// committed, so a client that refetches on the notification finds the
-	// change already there.
 	// The page carries the instance's tab title and icon (DEV-184). It is
 	// built at startup and again after an instance change, which is rare, so
 	// a page load reads nothing. The lock keeps an older read from being
@@ -278,6 +275,9 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 		client.SetTab(web.Tab{Title: ap.Title, Icon: ap.Icon})
 	}
 	setTab()
+	// Events are published after the transaction that wrote them has
+	// committed, so a client that refetches on the notification finds the
+	// change already there, and so does setTab.
 	svc.Notify = func(e store.Event) {
 		bus.Publish(stream.Notification{
 			Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID})
