@@ -18,6 +18,7 @@ func (s *Server) routes() {
 	s.handle("POST /api/instance/bootstrap", s.bootstrap)
 	s.handle("GET /api/instance/updates", s.getUpdates)
 	s.handle("POST /api/instance/updates", s.installUpdate)
+	s.handle("PUT /api/instance/updates", s.setUpdates)
 	s.handle("GET /api/themes", s.getThemes)
 	s.handle("PUT /api/themes/{scope}", s.setThemes)
 	s.handle("PUT /api/instance/appearance", s.setAppearance)
@@ -213,11 +214,39 @@ func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor
 	if s.Updates == nil {
 		return updates.Status{}, nil
 	}
+	automatic, err := s.svc.AutomaticUpdates(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	return struct {
 		updates.Status
 		Automatic   bool   `json:"automatic"`
 		Unavailable string `json:"unavailable,omitempty"`
-	}{s.Updates.Status(), s.AutomaticUpdates, s.UpdateUnavailable}, nil
+	}{s.Updates.Status(), automatic && s.InstallUpdate != nil, s.UpdateUnavailable}, nil
+}
+
+// setUpdates turns automatic updates on or off (DEV-172). On needs the check
+// running and a binary this instance can replace.
+func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if err := core.RequireInstanceAdmin(a); err != nil {
+		return nil, err
+	}
+	var in struct {
+		Automatic bool `json:"automatic"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Automatic && s.InstallUpdate == nil {
+		return nil, &core.Error{Code: core.CodeInvalid, Message: "this instance cannot install updates", Field: "automatic"}
+	}
+	if in.Automatic && (s.Updates == nil || !s.Updates.Status().Check) {
+		return nil, &core.Error{Code: core.CodeInvalid, Message: "the update check is off", Field: "automatic"}
+	}
+	if err := s.svc.SetAutomaticUpdates(r.Context(), a, in.Automatic); err != nil {
+		return nil, err
+	}
+	return s.getUpdates(w, r, a)
 }
 
 func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

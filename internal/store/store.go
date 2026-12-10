@@ -193,6 +193,11 @@ CREATE TABLE manual_pull_requests (
     UNIQUE (item_id, url)
 ) STRICT;
 CREATE INDEX manual_pull_requests_checked ON manual_pull_requests (checked_at);
+`, `
+CREATE TABLE instance_settings (
+    id                INTEGER PRIMARY KEY CHECK (id = 1),
+    automatic_updates INTEGER NOT NULL CHECK (automatic_updates IN (0, 1))
+) STRICT;
 `}
 
 // Version is the schema version this binary writes. A file records its own in

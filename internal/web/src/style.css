@@ -442,6 +442,7 @@ select.input {
 .toggle.on { background: var(--accent-tint); border-color: var(--accent); }
 /* The knob travels to the on side rather than reappearing there. */
 .toggle.on > i { background: var(--accent); transform: translateX(13px); }
+.toggle[disabled] { opacity: 0.5; cursor: not-allowed; }
 
 /* Checkboxes stay square. They are controls, not status. */
 .check {

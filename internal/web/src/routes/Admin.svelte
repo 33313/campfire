@@ -280,6 +280,10 @@
     finally { updating = false; }
   }
 
+  async function setAutomatic(on) {
+    try { updates = await api.setAutomaticUpdates(on); } catch (err) { failure(err); }
+  }
+
   // Moving the data restarts the server. Poll until it answers with its directory.
   let moveTo = $state("");
   let moving = $state(false);
@@ -354,11 +358,16 @@
         {#if tab === "instance"}
           <div class="split">
             <div>
-              <Section title="Version" sub={updates?.check ? "checking daily" : "not checking"}>
+              <Section title="Version" sub={updates?.check ? "checking every 3 hours" : "not checking"}>
                 {#snippet children()}
                   <dl class="facts">
                       <dt class="field-label">Running</dt><dd>{updates?.current || "unknown"}</dd>
-                      <dt class="field-label">Automatic updates</dt><dd>{updates?.automatic ? "on" : "off"}</dd>
+                      <dt class="field-label">Automatic updates</dt>
+                      <dd>
+                        <button class="toggle" class:on={updates?.automatic} aria-label="Automatic updates"
+                                aria-pressed={!!updates?.automatic} disabled={!updates?.automatic && (!updates?.check || !!updates.unavailable)}
+                                onclick={() => setAutomatic(!updates.automatic)}><i></i></button>
+                      </dd>
                     {#if updates?.latest}
                       <dt class="field-label">Latest</dt>
                       <dd>{updates.latest.version}{updates.newer ? "" : " · up to date"}</dd>
@@ -386,8 +395,6 @@
                   {/if}
                   {#if updates?.unavailable}
                     <p class="explain">{updates.unavailable}.</p>
-                  {:else if updates?.check && !updates.automatic}
-                    <p class="explain">Set <code>updates.automatic</code> to true and restart to install updates automatically.</p>
                   {/if}
                 {/snippet}
               </Section>

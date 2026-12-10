@@ -1,0 +1,3 @@
+kind: Deprecated
+body: updates.automatic in the configuration file. It applies until automatic updates are first set in Administration → Instance.
+time: 2026-12-10T22:32:11.341807346+01:00

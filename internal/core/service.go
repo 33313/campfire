@@ -40,6 +40,11 @@ type Service struct {
 
 	// Clock is overridable for tests only.
 	Clock func() int64
+
+	// AutomaticUpdatesDefault is the configuration file's deprecated
+	// updates.automatic: it applies until an administrator sets the instance's
+	// own (DEV-172).
+	AutomaticUpdatesDefault bool
 }
 
 func New(db *store.DB) *Service {
