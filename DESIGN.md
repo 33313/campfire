@@ -93,7 +93,7 @@ Three families, each with one job.
 | Board column | 280px drawn, 12px gutter; shares spare width up to 420px, gives way to 200px, then scrolls sideways |
 | Card | 10px 11px padding, 9px internal gap, 8px between cards |
 | Table row | 42px; header row 34px; 12px column gap; 14px side padding |
-| Button | 30px tall; 28px in a screen header or beside a field |
+| Button | 30px tall, 26px small; 28px in a screen header. Primary or not, the same height |
 | Chip / small control | 26px tall |
 | Input | 30–34px tall, 0 11px |
 | Avatar | 20px in lists and cards, 24px in the sidebar, 26px on a comment |
@@ -189,7 +189,7 @@ left out (late, P1) and so is the accent orange (selected). A custom `#rrggbb` m
 - **Avatars are square.** A picture is cropped square; without one, initials on `border`.
   Unassigned is a dashed `border-strong` square, never a person glyph.
 - **One button per action, in the place it acts.** Header actions are buttons, not an overflow menu.
-  Buttons in a screen header or beside a field are 28px; a dialog footer keeps 30px.
+  Buttons in a screen header are 28px; a dialog footer keeps 30px.
 - **Destructive is clay, and says what it costs.** A destructive dialog has a 1px `alert` edge and
   states the consequence in its footer.
 - **One shared panel.** Drop-downs, the card menu, sub-menus and suggestion lists are the same

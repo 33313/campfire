@@ -309,10 +309,10 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .btn.small { height: 26px; padding: 0 9px; font-size: 12px; }
 /* A press is felt: the button gives by a pixel under the pointer. */
 .btn:not([disabled]):active { transform: translateY(1px); }
-/* Actions in a header bar or beside a field are 28px, the height of the search
-   box and the inputs they sit with; only a dialog's footer keeps the full 30px
-   (DESIGN.md §5). */
-.screen-header .btn, .body .btn.primary { height: 28px; padding: 0 11px; font-size: 12px; }
+/* Actions in a header bar are 28px, the height of the search box they sit
+   with (DESIGN.md §5). The size goes by where a button is, never by its kind:
+   a primary beside a plain one is the same height (DEV-173). */
+.screen-header .btn { height: 28px; padding: 0 11px; font-size: 12px; }
 
 .input {
   height: 30px; padding: 0 11px; background: var(--sunk);
