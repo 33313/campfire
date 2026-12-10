@@ -35,6 +35,38 @@ export async function editMany(ids, field, options) {
   return res ? applyToAll(ids, field.toLowerCase(), res.value) : false;
 }
 
+// While one of these is open, Escape and a click away are its own: they close
+// it, and the selection stays.
+const OPEN = ".dialog, .pop, [role=menu], [role=listbox]";
+// What a press can land on and mean something.
+const MEANT = "a, button, input, select, textarea, label, [tabindex], [contenteditable], tbody tr, .selection-bar, .detail-aside";
+const FIELD = "input, textarea, select, [contenteditable]";
+
+/** For an $effect on the board and the backlog (DEV-181): Escape, or a press
+    on empty space, clears the selection. Both listen on the way down and are
+    added when the screen mounts, so they run before any panel opened later
+    closes itself and leaves the page. */
+export function clearAway(clear) {
+  const down = (e) => {
+    if (e.button !== 0 || document.querySelector(OPEN) || e.target.closest?.(MEANT)) return;
+    // A press on a scrollbar scrolls; it lands on the element that scrolls.
+    const el = e.target;
+    if (e.offsetX >= el.clientWidth && el.scrollHeight > el.clientHeight) return;
+    if (e.offsetY >= el.clientHeight && el.scrollWidth > el.clientWidth) return;
+    clear();
+  };
+  const key = (e) => {
+    if (e.key !== "Escape" || document.querySelector(OPEN) || e.target.closest?.(FIELD)) return;
+    clear();
+  };
+  addEventListener("pointerdown", down, true);
+  addEventListener("keydown", key, true);
+  return () => {
+    removeEventListener("pointerdown", down, true);
+    removeEventListener("keydown", key, true);
+  };
+}
+
 /** What a selection keeps once a change has gone through (DEV-89). Several
     items stay selected, so the next change can follow without picking them
     again, less any the change took off the screen. One item is done with: a

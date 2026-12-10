@@ -10,7 +10,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { createItem } from "../lib/create.js";
-  import { keepAfter } from "../lib/bulk.js";
+  import { keepAfter, clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { conjoin, quote } from "../lib/csql.js";
   import { whenDay } from "../lib/format.js";
@@ -38,6 +38,7 @@
   let selected = $state([]);
   let focused = $state(null); // { item, comments } for the detail aside
   let menu = $state(null); // { item, ids, x, y } while the card menu is up
+  $effect(() => clearAway(() => (selected = [])));
   // Set when live activity arrived while older pages were on screen: reloading
   // would throw them away, so the refresh is offered rather than taken.
   let stale = $state(false);

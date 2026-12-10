@@ -14,7 +14,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { createItem } from "../lib/create.js";
-  import { keepAfter } from "../lib/bulk.js";
+  import { keepAfter, clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { NAV } from "../lib/icons.js";
   import { ms, easeOut, QUICK, GLIDE } from "../lib/motion.js";
@@ -46,6 +46,8 @@
   let landing = $state([]);  // cards hidden under the held copy until it lands on them
   let ghost = null;          // the held copy (ghost.js)
   let held = null;           // the card it was picked up from
+  // Escape during a drag calls the drag off and keeps the selection it carried.
+  $effect(() => clearAway(() => { if (!drag) selected = []; }));
 
   // A view preference, private to this browser: it decides what is drawn,
   // never what is true.

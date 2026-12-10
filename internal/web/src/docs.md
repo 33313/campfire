@@ -244,6 +244,7 @@ or starts a new item in the current team. Use the arrow keys to choose a result 
 | Anywhere | Escape | Closes the top dialog, menu or list; cancels a drag |
 | A card | Click | Opens it in the preview |
 | A card | Ctrl-click / ⌘-click | Adds it to or removes it from the selection |
+| The board or backlog | Escape, or a click on empty space | Clears the selection |
 | A card | Right-click | Opens the card menu |
 | The card menu | → / ← | Opens a submenu / goes back |
 | A backlog row | Double-click | Opens the item |
