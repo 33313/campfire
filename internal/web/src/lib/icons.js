@@ -124,6 +124,16 @@ export const BUCKET_COLOURS = {
 // instance's own where it takes them. Anything else is no colour.
 export const colourOf = (c) => BUCKET_COLOURS[c] || (/^#[0-9a-f]{6}$/.test(c || "") ? c : null);
 
+/** WCAG 2's contrast ratio between two #rrggbb colours. */
+export function contrast(a, b) {
+  const luminance = (hex) => [0.2126, 0.7152, 0.0722].reduce((l, w, i) => {
+    const c = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
+    return l + w * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 export const RELATION_LABELS = {
   blocks: "blocks", blocked_by: "blocked by",
   follows_up: "follows up", followed_up_by: "followed up by",

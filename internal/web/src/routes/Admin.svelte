@@ -78,7 +78,7 @@
   const GROUP_NAMES = { planning: "Planning", signals: "Signals", work: "Work", places: "Places" };
   const MODES = [
     ["palette", "Palette", "The 16 palette colours, minus any hidden below."],
-    ["hex", "Palette and hex", "Also any #rrggbb with enough contrast."],
+    ["hex", "Palette and hex", "Also any #rrggbb, with a warning when it is hard to read."],
     ["off", "Off", "No colours offered. Buckets keep theirs."],
   ];
   const offered = $derived(Object.entries(BUCKET_ICON_GROUPS)

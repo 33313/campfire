@@ -1,7 +1,7 @@
 <script>
   import BucketIcon from "./BucketIcon.svelte";
   import Icon from "./Icon.svelte";
-  import { BUCKET_ICON_GROUPS, BUCKET_COLOURS, NAV, colourOf } from "../lib/icons.js";
+  import { BUCKET_ICON_GROUPS, BUCKET_COLOURS, NAV, colourOf, contrast } from "../lib/icons.js";
   import { dismiss, under } from "../lib/dismiss.js";
   import { app } from "../lib/state.svelte.js";
 
@@ -35,7 +35,16 @@
     .filter(([name]) => !looks.hiddenColours.includes(name) || name === color));
   const own = $derived(color?.startsWith("#") ? color : "");
 
+  // A hex colour is taken however it reads, and warned about when it stands
+  // less than 3:1 off the card, the floor every palette colour clears
+  // (DESIGN.md §4). The card is the theme's surface.
+  const typed = $derived(colourOf(hex.trim().toLowerCase()));
+  let surface = $state("#1a1715");
+  const ratio = $derived(typed ? contrast(typed, surface) : null);
+
   function show() {
+    const s = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(s)) surface = s;
     hex = own;
     at = under(field, WIDTH);
     open = true;
@@ -93,13 +102,21 @@
                   style="background:{own};border-color:{own}"></button>
         {/if}
         {#if looks.colourMode === "hex"}
-          <!-- Any colour that reads on a card; the server says when one does not. -->
+          <!-- Typed, or picked in the browser's own picker, which applies it
+               when it closes, as a swatch applies on a click. -->
           <form class="icon-hex" onsubmit={(e) => { e.preventDefault(); onpick({ color: hex.trim().toLowerCase() }); }}>
-            <span class="swatch" style="background:{colourOf(hex.trim().toLowerCase()) || "none"}"></span>
+            <input type="color" class:empty={!typed} aria-label="Pick a colour" value={typed || "#000000"}
+                   oninput={(e) => (hex = e.currentTarget.value)}
+                   onchange={(e) => onpick({ color: e.currentTarget.value })} />
             <input class="input" aria-label="Hex colour" placeholder="#rrggbb" maxlength="7"
                    spellcheck="false" bind:value={hex} />
-            <button class="btn small" disabled={!colourOf(hex.trim().toLowerCase())}>Use</button>
+            <button class="btn small" disabled={!typed}>Use</button>
           </form>
+          {#if ratio !== null && ratio < 3}
+            <p class="icon-warn" role="status">
+              Low contrast on a card: {Math.floor(ratio * 10) / 10}:1, under the 3:1 every palette colour meets.
+            </p>
+          {/if}
         {/if}
       </div>
     {/if}
