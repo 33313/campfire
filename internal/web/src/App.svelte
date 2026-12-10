@@ -7,6 +7,7 @@
   import { stream, openStream, configure } from "./lib/stream.svelte.js";
   import { applyTheme, currentTheme, loadThemes, themeState } from "./lib/themes.svelte.js";
   import { createItem } from "./lib/create.js";
+  import { applyTab } from "./lib/tab.js";
   import { failure, modals, openModal } from "./lib/ui.svelte.js";
   import QuickMenu from "./dialogs/QuickMenu.svelte";
 
@@ -78,6 +79,7 @@
 
   boot();
   $effect(() => applyTheme(currentTheme()));
+  $effect(() => applyTab(app.appearance));
 
   async function quickKey(e) {
     if ((!e.ctrlKey && !e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k"

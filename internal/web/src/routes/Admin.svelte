@@ -8,6 +8,7 @@
   import { when, ago, plural } from "../lib/format.js";
   import { NAV, BUCKET_ICON_GROUPS, BUCKET_ICONS, BUCKET_COLOURS } from "../lib/icons.js";
   import { app, setIconSets } from "../lib/state.svelte.js";
+  import { MARK_ICON } from "../lib/tab.js";
 
   import Icon from "../components/Icon.svelte";
   import BucketIcon from "../components/BucketIcon.svelte";
@@ -87,6 +88,25 @@
   const flip = (list, key) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
   async function setLooks(body) {
     try { app.appearance = await api.setAppearance(body); } catch (err) { failure(err); }
+  }
+
+  // The browser tab's title and icon (DEV-178).
+  let tabTitle = $state(app.appearance.title);
+  async function saveTabTitle(e) {
+    e.preventDefault();
+    try {
+      app.appearance = await api.setAppearance({ title: tabTitle });
+      tabTitle = app.appearance.title;
+    } catch (err) { failure(err); }
+  }
+  async function uploadTabIcon(e) {
+    const input = e.currentTarget;
+    if (!input.files[0]) return;
+    try { app.appearance = await api.setTabIcon(input.files[0]); } catch (err) { failure(err); }
+    input.value = "";
+  }
+  async function removeTabIcon() {
+    try { app.appearance = await api.removeTabIcon(); } catch (err) { failure(err); }
   }
 
   // The instance's own icon sets. A prefix is the administrator's to choose:
@@ -542,6 +562,31 @@
           </Section>
 
         {:else if tab === "appearance"}
+          <Section title="Browser tab" sub={app.appearance.title || "Campfire"}>
+            {#snippet children()}
+              <p class="explain">The title and icon of every tab on this instance, signed in or not.</p>
+              <form class="icon-set-form" onsubmit={saveTabTitle}>
+                <label class="field"><span class="field-label">Title</span>
+                  <input class="input" bind:value={tabTitle} placeholder="Campfire" /></label>
+                <button class="btn primary small" disabled={tabTitle.trim() === app.appearance.title}>Save</button>
+              </form>
+              <div class="icon-set-form">
+                <div class="field"><span class="field-label">Icon</span>
+                  <span class="tab-icon">
+                    <img src={app.appearance.icon || MARK_ICON} width="16" height="16" alt="" />
+                    <label class="btn small">
+                      <span>Upload</span>
+                      <input class="file-input" type="file" onchange={uploadTabIcon}
+                             accept=".png,.ico,.svg,.gif,.webp,.jpg,.jpeg,image/png,image/x-icon,image/svg+xml,image/gif,image/webp,image/jpeg" />
+                    </label>
+                    {#if app.appearance.icon}
+                      <button class="btn quiet small" onclick={removeTabIcon}>Use Campfire's</button>
+                    {/if}
+                  </span></div>
+              </div>
+              <p class="explain" style="margin-top:6px">PNG, ICO, SVG, GIF, WebP or JPEG, at most 512KB.</p>
+            {/snippet}
+          </Section>
           <ThemeSettings scope="instance" />
           <Section title="Bucket icons" sub="{offered} of {Object.keys(BUCKET_ICONS).length} offered">
             {#snippet children()}

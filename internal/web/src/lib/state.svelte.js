@@ -15,8 +15,9 @@ export const app = $state({
   users: [],
   backlogCount: 0,
   imageMaxSize: 0,    // the largest picture the instance takes, in bytes
-  // What the bucket pickers offer (DEV-79); hidden keys stay valid.
-  appearance: { colourMode: "palette", hiddenGroups: [], hiddenColours: [] },
+  // What the bucket pickers offer (DEV-79); hidden keys stay valid. And the
+  // browser tab's title and icon (DEV-178), empty for Campfire's.
+  appearance: { colourMode: "palette", hiddenGroups: [], hiddenColours: [], title: "", icon: "" },
   iconSets: [],       // the instance's own bucket icons
   customIcons: {},    // ...by key: { viewBox, body }
 });

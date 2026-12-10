@@ -145,6 +145,9 @@ item, and is no more an entity than comments are ([§9.4](#94-saved-views)).
   account may manage a private theme library and choose a built-in, shared or private palette.
   An account's selection overrides the instance default. With no available selection the instance
   default applies; with no available default the built-in Campfire palette applies.
+- Instance administrators may set the browser tab's title and upload its icon, for every page of the
+  instance, signed in or not. Without them the tab shows Campfire and its mark. An uploaded icon is
+  stored as it came and served sandboxed, so an SVG is drawn and runs nothing.
 
 ### 5.2 Roles
 
@@ -152,7 +155,7 @@ Three roles exist. Others WILL NOT be added in v1.
 
 | Role | Can |
 |---|---|
-| **Instance administrator** | Create users and teams, issue invitations and password resets, read the global log, reassign bucket ownership, decide which bucket icons and colours are offered, act as a team administrator anywhere. |
+| **Instance administrator** | Create users and teams, issue invitations and password resets, read the global log, reassign bucket ownership, decide which bucket icons and colours are offered, set the browser tab's title and icon, act as a team administrator anywhere. |
 | **Team administrator** | Manage one team: membership, work states, team name, picture and description, archival of the team's items. |
 | **Member** | Create and edit tickets in teams they belong to. |
 

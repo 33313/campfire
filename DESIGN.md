@@ -259,7 +259,7 @@ A flame over two crossed logs, in the 16px grid, square and mitred like every gl
 
 The brand says so once, quietly, and gets out of the way. It appears in the sidebar (lit while the
 live stream is up, burnt down while it is not), while loading, on sign in (the one screen allowed a
-glow), and as the favicon. Nowhere else.
+glow), and as the favicon unless an instance administrator uploads another. Nowhere else.
 
 ---
 

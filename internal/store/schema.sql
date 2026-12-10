@@ -247,7 +247,14 @@ CREATE TABLE appearance (
     -- Space-separated keys: built-in icon groups, and palette colours.
     hidden_groups  TEXT    NOT NULL,
     hidden_colours TEXT    NOT NULL,
-    theme_settings TEXT    NOT NULL DEFAULT '{}'
+    theme_settings TEXT    NOT NULL DEFAULT '{}',
+    -- The browser tab's title and icon (DEV-178). An empty title is Campfire's;
+    -- no icon is Campfire's mark. icon_at changes with the icon, so its
+    -- address does too.
+    title          TEXT    NOT NULL DEFAULT '',
+    icon_type      TEXT    NOT NULL DEFAULT '',
+    icon           BLOB,
+    icon_at        INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 -- How the instance runs, as an instance administrator set it (DEV-172): one

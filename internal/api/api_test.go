@@ -465,3 +465,100 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 		t.Fatalf("a picture that does not exist returned %d", code)
 	}
 }
+
+// DEV-178: an instance administrator sets the browser tab's title and icon.
+// Anyone reads them, signed in or not, as the sign-in screen is a tab too. An
+// SVG icon is served sandboxed, so opening it on its own runs nothing.
+func TestTabTitleAndIcon(t *testing.T) {
+	c, _, _ := newTestServer(t)
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
+	svg := []byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
+	upload := func(body []byte) (int, map[string]any) {
+		req, _ := http.NewRequest("PUT", c.base+"/api/instance/icon", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "image/png")
+		res, err := c.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out := map[string]any{}
+		json.NewDecoder(res.Body).Decode(&out)
+		return res.StatusCode, out
+	}
+	appearance := func() map[string]any {
+		return c.must("GET", "/api/instance", nil)["appearance"].(map[string]any)
+	}
+
+	if code, _ := upload(png); code != http.StatusUnauthorized {
+		t.Fatalf("an upload without a session returned %d", code)
+	}
+	c.must("POST", "/api/instance/bootstrap", map[string]string{
+		"username": "root", "password": "correct horse battery"})
+	c.must("POST", "/api/auth/signin", map[string]string{
+		"username": "root", "password": "correct horse battery"})
+
+	if ap := appearance(); ap["title"] != "" || ap["icon"] != "" {
+		t.Fatalf("a new instance has title %q and icon %q, want Campfire's", ap["title"], ap["icon"])
+	}
+	if code, _ := c.do("GET", "/api/instance/icon", nil); code != http.StatusNotFound {
+		t.Fatalf("the icon of an instance without one returned %d", code)
+	}
+
+	c.must("PUT", "/api/instance/appearance", map[string]any{"title": "  Worldchan  "})
+	if code, out := c.do("PUT", "/api/instance/appearance", map[string]any{"title": strings.Repeat("x", 61)}); code != http.StatusBadRequest {
+		t.Fatalf("a title of 61 characters returned %d %v", code, out)
+	}
+	if code, out := c.do("PUT", "/api/instance/appearance", map[string]any{"title": "two\nlines"}); code != http.StatusBadRequest {
+		t.Fatalf("a title of two lines returned %d %v", code, out)
+	}
+
+	code, out := upload(png)
+	if code != http.StatusOK || out["icon"] == "" {
+		t.Fatalf("upload: %d %v", code, out)
+	}
+	if code, out := upload([]byte("<html><script>alert(1)</script>")); code != http.StatusBadRequest {
+		t.Fatalf("a page sent as an icon returned %d %v", code, out)
+	}
+	if code, out := upload(append(png, make([]byte, 512<<10)...)); code != http.StatusBadRequest {
+		t.Fatalf("an icon over the limit returned %d %v", code, out)
+	}
+
+	// Signed out, as on the sign-in screen.
+	c.must("POST", "/api/auth/signout", nil)
+	ap := appearance()
+	if ap["title"] != "Worldchan" || ap["icon"] != out["icon"] {
+		t.Fatalf("signed out: title %q icon %q, want Worldchan and %q", ap["title"], ap["icon"], out["icon"])
+	}
+	get := func(path string) (*http.Response, []byte) {
+		res, err := c.http.Get(c.base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return res, body
+	}
+	if res, body := get(ap["icon"].(string)); !bytes.Equal(body, png) || res.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("read back %d bytes as %q", len(body), res.Header.Get("Content-Type"))
+	}
+
+	c.must("POST", "/api/auth/signin", map[string]string{
+		"username": "root", "password": "correct horse battery"})
+	code, out = upload(svg)
+	if code != http.StatusOK || out["icon"] == ap["icon"] {
+		t.Fatalf("an SVG icon: %d %v, want a new address", code, out)
+	}
+	res, body := get(out["icon"].(string))
+	if !bytes.Equal(body, svg) || res.Header.Get("Content-Type") != "image/svg+xml" ||
+		!strings.Contains(res.Header.Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("an SVG icon read back as %q with policy %q",
+			res.Header.Get("Content-Type"), res.Header.Get("Content-Security-Policy"))
+	}
+
+	if out := c.must("DELETE", "/api/instance/icon", nil); out["icon"] != "" || out["title"] != "Worldchan" {
+		t.Fatalf("after removing the icon: %v", out)
+	}
+	if code, _ := c.do("GET", "/api/instance/icon", nil); code != http.StatusNotFound {
+		t.Fatalf("a removed icon returned %d", code)
+	}
+}
