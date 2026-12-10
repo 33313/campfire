@@ -1147,6 +1147,19 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .icon-hex { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .icon-hex .input { width: 96px; height: 24px; font-family: var(--mono); font-size: 11.5px; }
+/* The browser's own colour picker, drawn as a square swatch. With no colour
+   typed it shows none rather than the black it holds. */
+.icon-hex input[type="color"] {
+  width: 20px; height: 20px; flex: 0 0 20px; padding: 0; cursor: pointer;
+  background: none; border: 1px solid var(--border-strong);
+}
+.icon-hex input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.icon-hex input[type="color"]::-webkit-color-swatch { border: none; border-radius: 0; }
+.icon-hex input[type="color"]::-moz-color-swatch { border: none; border-radius: 0; }
+.icon-hex input.empty::-webkit-color-swatch { background: none !important; }
+.icon-hex input.empty::-moz-color-swatch { background: none !important; }
+.icon-hex input[type="color"]:focus-visible { outline: 1px solid var(--accent); }
+.icon-warn { grid-column: 1 / -1; margin: 0; font-size: 11.5px; color: var(--muted); }
 .icon-set-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 14px; }
 .icon-set-form .field { display: flex; flex-direction: column; gap: 4px; }
 .icon-set-form .input { width: 160px; }

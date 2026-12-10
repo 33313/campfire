@@ -163,8 +163,8 @@ by the API, so a key may be added but never renamed or removed. Path data is in
   chip on most cards outshouts the priority glyph beside it.
 
 The sixteen colours are one step of lightness and saturation for the warm page, in hue order. Red is
-left out (late, P1) and so is the accent orange (selected). A custom `#rrggbb` must stand at least
-3:1 off `surface`, the floor every palette colour clears.
+left out (late, P1) and so is the accent orange (selected). A custom `#rrggbb` is warned about,
+not refused, when it stands less than 3:1 off `surface`, the floor every palette colour clears.
 
 | Key | Hex | Key | Hex |
 |---|---|---|---|

@@ -1,0 +1,3 @@
+kind: Changed
+body: A hex bucket colour with less than 3:1 contrast on a card is accepted with a warning instead of refused.
+time: 2026-12-10T22:41:01.36787853+01:00

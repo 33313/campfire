@@ -237,9 +237,10 @@ Icon and colour keys are stored on every bucket and named by the API. After v1 a
 MUST NOT be renamed or removed.
 
 An instance administrator decides what the pickers offer. They MAY hide groups of the built-in icons
-and colours of the palette, and MAY let a bucket take any colour as `#rrggbb` that reads on a card, or
-no colour at all. Hiding is presentation: a bucket that carries a hidden icon or colour keeps it, and
-its key stays valid. A hex colour that does not stand 3:1 off the card is refused.
+and colours of the palette, and MAY let a bucket take any colour as `#rrggbb`, or no colour at all.
+Hiding is presentation: a bucket that carries a hidden icon or colour keeps it, and its key stays
+valid. A hex colour that stands less than 3:1 off the card is accepted; the picker warns that it may
+be hard to read.
 
 An instance administrator MAY also add **icon sets** of the instance's own, as SVGs, each under a
 prefix they choose. An icon's key is `prefix.name`, its name taken from its file, so it can never

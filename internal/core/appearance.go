@@ -2,10 +2,8 @@ package core
 
 import (
 	"context"
-	"math"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/33313/campfire/internal/store"
@@ -85,16 +83,10 @@ func subset(field string, keys, set []string) ([]string, error) {
 
 var hexColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// surface is the card a bucket's colour is read on (DESIGN.md §4).
-const surface = "#1a1715"
-
-// minContrast is the least a colour may stand off the card: WCAG's floor for
-// large text and for the parts of a control, which a 9.5px chip is held to.
-const minContrast = 3.0
-
 // validColour says whether a bucket may be given c, and gives it back as it
 // is stored. A palette key is always valid; #rrggbb only while the instance
-// takes it, and only if it reads on a card.
+// takes it. One that is hard to read on a card is the picker's to warn about,
+// not the server's to refuse (DEV-176).
 func validColour(ctx context.Context, q store.Q, c string) (string, error) {
 	if c == "" || store.ValidColour(c) {
 		return c, nil
@@ -109,30 +101,5 @@ func validColour(ctx context.Context, q store.Q, c string) (string, error) {
 	if ap.ColourMode != "hex" {
 		return "", invalidField("color", "this instance takes only the bucket colours")
 	}
-	c = strings.ToLower(c)
-	if contrast(c, surface) < minContrast {
-		return "", invalidField("color", "%s is too dark to read on a card", c)
-	}
-	return c, nil
-}
-
-// contrast is WCAG 2's contrast ratio between two #rrggbb colours.
-func contrast(a, b string) float64 {
-	la, lb := luminance(a), luminance(b)
-	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
-}
-
-func luminance(hex string) float64 {
-	var l float64
-	for i, w := range []float64{0.2126, 0.7152, 0.0722} {
-		v, _ := strconv.ParseUint(hex[1+2*i:3+2*i], 16, 8)
-		c := float64(v) / 255
-		if c <= 0.04045 {
-			c /= 12.92
-		} else {
-			c = math.Pow((c+0.055)/1.055, 2.4)
-		}
-		l += w * c
-	}
-	return l
+	return strings.ToLower(c), nil
 }

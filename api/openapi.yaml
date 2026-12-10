@@ -98,7 +98,7 @@ paths:
   /api/instance/appearance:
     put:
       operationId: setAppearance
-      summary: Hide built-in icon groups and palette colours from pickers, and say whether buckets take a colour from the palette, any readable hex, or none
+      summary: Hide built-in icon groups and palette colours from pickers, and say whether buckets take a colour from the palette, any hex, or none
       x-agent: false
       requestBody:
         required: true

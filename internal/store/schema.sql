@@ -241,7 +241,7 @@ CREATE INDEX comments_item ON comments (item_id, id);
 -- hidden and the colours are the palette.
 CREATE TABLE appearance (
     id             INTEGER PRIMARY KEY CHECK (id = 1),
-    -- palette: the sixteen. hex: those and any #rrggbb that reads on a card.
+    -- palette: the sixteen. hex: those and any #rrggbb.
     -- off: no colour is offered.
     colour_mode    TEXT    NOT NULL CHECK (colour_mode IN ('palette', 'hex', 'off')),
     -- Space-separated keys: built-in icon groups, and palette colours.
