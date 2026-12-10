@@ -5,6 +5,27 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.3.0 - 2026-12-10
+
+### Added
+
+- Escape, or a click on empty space, clears the selection on the board and the backlog.
+- Automatic updates are turned on and off in Administration → Instance.
+- The hex colour field of a bucket has a colour picker.
+
+### Changed
+
+- The update check runs every three hours instead of once a day, so a failed check no longer hides a release for a day.
+- A hex bucket colour with less than 3:1 contrast on a card is accepted with a warning instead of refused.
+
+### Deprecated
+
+- updates.automatic in the configuration file. It applies until automatic updates are first set in Administration → Instance.
+
+### Fixed
+
+- A primary button is the same height as the buttons beside it.
+
 ## v1.2.1 - 2026-11-27
 
 ### Fixed

@@ -1,3 +1,0 @@
-kind: Changed
-body: The update check runs every three hours instead of once a day, so a failed check no longer hides a release for a day.
-time: 2026-12-10T22:32:10.795060284+01:00
