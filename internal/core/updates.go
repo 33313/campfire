@@ -20,11 +20,14 @@ func (s *Service) SetAutomaticUpdates(ctx context.Context, a Actor, on bool) err
 	if err := RequireInstanceAdmin(a); err != nil {
 		return err
 	}
-	was, err := s.AutomaticUpdates(ctx)
-	if err != nil {
-		return err
-	}
 	return s.write(ctx, a, func(t *wtx) error {
+		was, set, err := store.AutomaticUpdates(ctx, t.Tx)
+		if err != nil {
+			return err
+		}
+		if !set {
+			was = s.AutomaticUpdatesDefault
+		}
 		if err := store.SetAutomaticUpdates(ctx, t.Tx, on); err != nil {
 			return err
 		}

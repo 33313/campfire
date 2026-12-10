@@ -365,7 +365,7 @@
                       <dt class="field-label">Automatic updates</dt>
                       <dd>
                         <button class="toggle" class:on={updates?.automatic} aria-label="Automatic updates"
-                                aria-pressed={!!updates?.automatic} disabled={!updates?.check || !!updates.unavailable}
+                                aria-pressed={!!updates?.automatic} disabled={!updates?.automatic && (!updates?.check || !!updates.unavailable)}
                                 onclick={() => setAutomatic(!updates.automatic)}><i></i></button>
                       </dd>
                     {#if updates?.latest}
