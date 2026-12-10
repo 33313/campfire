@@ -1,4 +1,5 @@
-// Package updates asks GitHub, once a day, whether a newer release exists.
+// Package updates asks GitHub, every three hours, whether a newer release
+// exists.
 //
 // The checker keeps release discovery separate from installing a binary.
 package updates
@@ -19,7 +20,9 @@ import (
 // releases need no token.
 const LatestURL = "https://api.github.com/repos/33313/campfire/releases/latest"
 
-const interval = 24 * time.Hour
+// Often enough that a check failed while the network was down (at boot, say)
+// does not hide a release for long (DEV-172). One small request each time.
+const interval = 3 * time.Hour
 
 type Release struct {
 	Version string    `json:"version"`
@@ -40,7 +43,7 @@ type Checker struct {
 
 func New(current string) *Checker { return &Checker{Current: current, URL: LatestURL} }
 
-// Run checks now and then once a day until ctx ends.
+// Run checks now and then every interval until ctx ends.
 func (c *Checker) Run(ctx context.Context, checked func()) {
 	c.mu.Lock()
 	c.running = true

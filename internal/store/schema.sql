@@ -250,6 +250,14 @@ CREATE TABLE appearance (
     theme_settings TEXT    NOT NULL DEFAULT '{}'
 ) STRICT;
 
+-- How the instance runs, as an instance administrator set it (DEV-172): one
+-- row. With no row, the configuration file's deprecated updates.automatic
+-- decides.
+CREATE TABLE instance_settings (
+    id                INTEGER PRIMARY KEY CHECK (id = 1),
+    automatic_updates INTEGER NOT NULL CHECK (automatic_updates IN (0, 1))
+) STRICT;
+
 -- An instance's own bucket icons (DEV-79), uploaded by an administrator as a
 -- set under a prefix they choose. A bucket stores its icon as prefix.name, so
 -- a set's key can never collide with a built-in one, which has no dot. A

@@ -73,10 +73,12 @@ type Images struct {
 }
 
 type Updates struct {
-	// Check asks GitHub once a day whether a newer release exists, and the
-	// administration screen says so. It sends nothing but the request.
+	// Check asks GitHub every three hours whether a newer release exists, and
+	// the administration screen says so. It sends nothing but the request.
 	Check bool `json:"check"`
 	// Automatic installs checked releases on writable standalone binaries.
+	// Deprecated: an administrator sets it in Administration → Instance
+	// (DEV-172). Until one does, this applies.
 	Automatic bool `json:"automatic"`
 }
 

@@ -276,7 +276,10 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	changes := make(chan func() error, 1)
 	var changeMu sync.Mutex
 	exe, updateErr := updates.Executable(buildVersion())
-	apiServer.AutomaticUpdates = cfg.Updates.Automatic && updateErr == nil
+	svc.AutomaticUpdatesDefault = cfg.Updates.Automatic
+	if cfg.Updates.Automatic {
+		log.Print("updates.automatic is deprecated: it applies until automatic updates are set in Administration → Instance, then delete it")
+	}
 	if updateErr != nil {
 		apiServer.UpdateUnavailable = updateErr.Error()
 	} else {
@@ -361,7 +364,12 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	if cfg.Updates.Check {
 		go apiServer.Updates.Run(ctx, func() {
 			status := apiServer.Updates.Status()
-			if apiServer.AutomaticUpdates && status.Newer && status.Error == "" {
+			if !status.Newer || status.Error != "" || apiServer.InstallUpdate == nil {
+				return
+			}
+			if on, err := svc.AutomaticUpdates(ctx); err != nil {
+				log.Printf("automatic update: %v", err)
+			} else if on {
 				if err := apiServer.InstallUpdate(ctx); err != nil {
 					log.Printf("automatic update: %v", err)
 				}

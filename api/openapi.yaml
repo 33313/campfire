@@ -54,6 +54,22 @@ paths:
         "204": { description: Update staged }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setUpdates
+      summary: Turn automatic updates on or off; on needs the update check and a binary the instance can replace
+      x-agent: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [automatic]
+              properties: { automatic: { type: boolean } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
 
   /api/themes:
     get:

@@ -45,7 +45,6 @@ type Server struct {
 	MaxImage          int64
 	Updates           *updates.Checker
 	InstallUpdate     func(context.Context) error
-	AutomaticUpdates  bool
 	UpdateUnavailable string
 	Forges            *forge.Client
 }
