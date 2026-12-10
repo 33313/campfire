@@ -114,7 +114,7 @@
           </form>
           {#if ratio !== null && ratio < 3}
             <p class="icon-warn" role="status">
-              Low contrast on a card: {Math.floor(ratio * 10) / 10}:1, under the 3:1 every palette colour meets.
+              Low contrast on a card: {Math.floor(ratio * 10) / 10}:1, under 3:1. It may be hard to read.
             </p>
           {/if}
         {/if}
