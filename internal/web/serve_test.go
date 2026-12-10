@@ -8,6 +8,34 @@ import (
 	"testing/fstest"
 )
 
+// DEV-184: the page carries the instance's tab title and icon, so a tab shows
+// them before the client starts. A change is in the next page served, under a
+// new ETag, so a browser holding the old page fetches it again.
+func TestThePageCarriesTheTab(t *testing.T) {
+	c := handler(fstest.MapFS{
+		"index.html": {Data: []byte(`<!doctype html><title>{{.Title}}</title><link rel="icon" href="{{.Icon}}">`)},
+	})
+	page := func() (string, string) {
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, httptest.NewRequest("GET", "/SOL-42", nil))
+		return w.Body.String(), w.Header().Get("ETag")
+	}
+
+	body, before := page()
+	if !strings.Contains(body, "<title>Campfire</title>") || !strings.Contains(body, `href="/mark.svg"`) {
+		t.Fatalf("an instance without its own tab served %s", body)
+	}
+	c.SetTab(Tab{Title: "Worldchan </title><script>", Icon: "/api/instance/icon?v=7"})
+	body, after := page()
+	if !strings.Contains(body, "<title>Worldchan &lt;/title&gt;&lt;script&gt;</title>") ||
+		!strings.Contains(body, `href="/api/instance/icon?v=7"`) {
+		t.Fatalf("the instance's tab, escaped, was not served: %s", body)
+	}
+	if after == before {
+		t.Fatal("the page changed under the same ETag")
+	}
+}
+
 func TestTheClientIsCompressedAndRevalidated(t *testing.T) {
 	h := handler(fstest.MapFS{
 		"index.html": {Data: []byte("<!doctype html><script src=/app.js></script>")},
@@ -38,6 +66,10 @@ func TestTheClientIsCompressedAndRevalidated(t *testing.T) {
 	}
 	if api := get("/api/nothing"); api.Code != http.StatusNotFound {
 		t.Fatalf("an unknown API path was %d, not 404", api.Code)
+	}
+
+	if raw := get("/index.html"); strings.Contains(raw.Body.String(), "{{") {
+		t.Fatal("the page was served as the template it is built from")
 	}
 
 	unbuilt := httptest.NewRecorder()
