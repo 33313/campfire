@@ -5,6 +5,12 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.4.0 - 2026-12-11
+
+### Added
+
+- Instance administrators can set the browser tab's title and upload its icon under Administration → Appearance.
+
 ## v1.3.0 - 2026-12-10
 
 ### Added
