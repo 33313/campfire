@@ -74,6 +74,36 @@ func TestEveryPastVersionMigrates(t *testing.T) {
 	}
 }
 
+// A file written by DEV-178's build before v1.3.0 is at version 4 with the tab
+// columns and without v1.3.0's instance_settings. It migrates to the schema a
+// new file gets, keeping its tab title.
+func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	old, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{schemaAt(t, 3), migrations[3], `PRAGMA user_version = 4`,
+		`INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, title) VALUES (1, 'palette', '', '', 'Worldchan')`} {
+		if _, err := old.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if shape(t, db) != shape(t, Testing(t)) {
+		t.Fatal("the migrated file's schema is not a new file's")
+	}
+	if ap, err := GetAppearance(t.Context(), db.R); err != nil || ap.Title != "Worldchan" {
+		t.Fatalf("the tab title is %q after migrating: %v", ap.Title, err)
+	}
+}
+
 // schemaAt is the schema a binary wrote at version v.
 func schemaAt(t *testing.T, v int) string {
 	t.Helper()

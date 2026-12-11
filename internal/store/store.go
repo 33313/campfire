@@ -198,6 +198,11 @@ CREATE TABLE instance_settings (
     id                INTEGER PRIMARY KEY CHECK (id = 1),
     automatic_updates INTEGER NOT NULL CHECK (automatic_updates IN (0, 1))
 ) STRICT;
+`, `
+ALTER TABLE appearance ADD COLUMN title TEXT NOT NULL DEFAULT '';
+ALTER TABLE appearance ADD COLUMN icon_type TEXT NOT NULL DEFAULT '';
+ALTER TABLE appearance ADD COLUMN icon BLOB;
+ALTER TABLE appearance ADD COLUMN icon_at INTEGER NOT NULL DEFAULT 0;
 `}
 
 // Version is the schema version this binary writes. A file records its own in
@@ -263,7 +268,22 @@ func (d *DB) migrate(snapshot func(*DB, int) error) error {
 	}
 	defer tx.Rollback()
 	for v := max(from, 1); v < Version(); v++ {
-		if _, err := tx.Exec(migrations[v-1]); err != nil {
+		step := migrations[v-1]
+		if v == 4 {
+			// A build of DEV-178 from before v1.3.0 (PR #155) gave the tab
+			// columns version 4, which v1.3.0 gave instance_settings. A file it
+			// wrote is at version 4 with the columns and without the table:
+			// what it lacks is v1.3.0's step, not this one.
+			var tab int
+			if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info('appearance') WHERE name = 'title'`).
+				Scan(&tab); err != nil {
+				return err
+			}
+			if tab > 0 {
+				step = migrations[2]
+			}
+		}
+		if _, err := tx.Exec(step); err != nil {
 			return fmt.Errorf("migrating %s from version %d: %w", d.Path, v, err)
 		}
 	}

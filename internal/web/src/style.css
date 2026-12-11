@@ -1164,6 +1164,7 @@ input[type="range"] { accent-color: var(--accent); }
 .icon-set-form .field { display: flex; flex-direction: column; gap: 4px; }
 .icon-set-form .input { width: 160px; }
 .icon-set-skipped { margin: 4px 0 0; padding-left: 16px; }
+.tab-icon { display: flex; align-items: center; gap: 10px; }
 .icon-field { display: flex; align-items: center; gap: 8px; cursor: pointer; text-align: left; }
 .icon-field-colour { color: var(--muted); }
 .pop-search { height: 28px; margin: 2px 2px 4px; }

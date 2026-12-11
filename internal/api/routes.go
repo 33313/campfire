@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"time"
 
@@ -22,6 +23,9 @@ func (s *Server) routes() {
 	s.handle("GET /api/themes", s.getThemes)
 	s.handle("PUT /api/themes/{scope}", s.setThemes)
 	s.handle("PUT /api/instance/appearance", s.setAppearance)
+	s.handle("GET /api/instance/icon", s.getTabIcon)
+	s.handle("PUT /api/instance/icon", s.setTabIcon)
+	s.handle("DELETE /api/instance/icon", s.removeTabIcon)
 	s.handle("GET /api/instance/data", s.getData)
 	s.handle("POST /api/instance/data", s.moveData)
 	s.handle("POST /api/icon-sets", s.createIconSet)
@@ -174,6 +178,29 @@ func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Ac
 		return nil, err
 	}
 	return s.svc.SetAppearance(r.Context(), a, in)
+}
+
+// The browser tab's icon (DEV-178). The body of an upload is the icon itself,
+// as with a picture.
+
+func (s *Server) getTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	img, err := s.svc.TabIcon(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return file{img.ContentType, img.Data}, nil
+}
+
+func (s *Server) setTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	data, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		return nil, &core.Error{Code: core.CodeInvalid, Message: "the upload was incomplete; try again"}
+	}
+	return s.svc.SetTabIcon(r.Context(), a, data)
+}
+
+func (s *Server) removeTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	return s.svc.RemoveTabIcon(r.Context(), a)
 }
 
 // An instance's own bucket icons (DEV-79).

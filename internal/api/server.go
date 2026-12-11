@@ -118,13 +118,19 @@ type file struct {
 
 // sendFile sends a picture. One never changes under its id, so the browser
 // keeps it. nosniff and the sandbox keep a browser from taking one for
-// anything but a picture, even opened on its own.
+// anything but a picture, even opened on its own. An SVG (only ever a tab
+// icon) may style itself and embed pictures and fonts of its own, as some
+// browsers hold an image to its policy, but runs no script.
 func sendFile(w http.ResponseWriter, f file) {
 	h := w.Header()
 	h.Set("Content-Type", f.contentType)
 	h.Set("Cache-Control", "private, max-age=31536000, immutable")
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	csp := "default-src 'none'; sandbox"
+	if f.contentType == "image/svg+xml" {
+		csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox"
+	}
+	h.Set("Content-Security-Policy", csp)
 	w.Write(f.data)
 }
 

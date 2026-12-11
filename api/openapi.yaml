@@ -32,7 +32,7 @@ paths:
   /api/instance:
     get:
       operationId: getInstance
-      summary: Whether the instance needs its first account, the icon and colour sets, the instance's own icon sets and how they are all offered, how long a hidden tab keeps its stream, and the largest picture it takes
+      summary: Whether the instance needs its first account, the icon and colour sets, the instance's own icon sets and how they are all offered, the browser tab's title and icon address (empty for Campfire's), how long a hidden tab keeps its stream, and the largest picture it takes
       x-agent: false
       security: []
       responses:
@@ -98,7 +98,7 @@ paths:
   /api/instance/appearance:
     put:
       operationId: setAppearance
-      summary: Hide built-in icon groups and palette colours from pickers, and say whether buckets take a colour from the palette, any hex, or none
+      summary: Hide built-in icon groups and palette colours from pickers, say whether buckets take a colour from the palette, any hex, or none, and set the browser tab's title
       x-agent: false
       requestBody:
         required: true
@@ -108,6 +108,43 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Ok" }
         "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/instance/icon:
+    get:
+      operationId: getTabIcon
+      summary: The browser tab's icon, as it was uploaded; 404 while the instance uses Campfire's
+      x-agent: false
+      security: []
+      responses:
+        "200":
+          description: The icon
+          content:
+            image/*: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setTabIcon
+      summary: Replace the browser tab's icon. The body is the icon itself, at most 512KB; the reply is the appearance
+      x-agent: false
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/x-icon: { schema: { type: string, format: binary } }
+          image/svg+xml: { schema: { type: string, format: binary } }
+          image/gif: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeTabIcon
+      summary: Put Campfire's icon back on the browser tab; the reply is the appearance
+      x-agent: false
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/instance/data:
@@ -1070,6 +1107,7 @@ components:
         colourMode: { type: string, enum: [palette, hex, off] }
         hiddenGroups: { type: array, items: { type: string, enum: [planning, signals, work, places] } }
         hiddenColours: { type: array, items: { type: string } }
+        title: { type: string, maxLength: 60, description: "The browser tab's title; empty for Campfire" }
 
     NewIconSet:
       type: object
