@@ -258,12 +258,32 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 
 	bus := stream.NewBus()
 	svc := core.New(db)
+	// The page carries the instance's tab title and icon (DEV-184). It is
+	// built at startup and again after an instance change, which is rare, so
+	// a page load reads nothing. The lock keeps an older read from being
+	// stored after a newer one.
+	client := web.Handler()
+	var tabMu sync.Mutex
+	setTab := func() {
+		tabMu.Lock()
+		defer tabMu.Unlock()
+		ap, err := svc.Appearance(context.Background())
+		if err != nil {
+			log.Printf("reading the tab title and icon: %v", err)
+			return
+		}
+		client.SetTab(web.Tab{Title: ap.Title, Icon: ap.Icon})
+	}
+	setTab()
 	// Events are published after the transaction that wrote them has
 	// committed, so a client that refetches on the notification finds the
-	// change already there.
+	// change already there, and so does setTab.
 	svc.Notify = func(e store.Event) {
 		bus.Publish(stream.Notification{
 			Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID})
+		if e.Kind == store.EvInstance {
+			setTab()
+		}
 	}
 
 	mux := http.NewServeMux()
@@ -334,7 +354,7 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 		// reachable (SPEC.md §14.6).
 		log.Print("agent interface (MCP) is off; enable it in the configuration file")
 	}
-	mux.Handle("/", web.Handler())
+	mux.Handle("/", client)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

@@ -1,8 +1,9 @@
 // The browser tab's title and icon (DEV-178): the instance's own where an
-// administrator set them, Campfire's otherwise.
+// administrator set them, Campfire's otherwise. The server writes them into
+// the page (DEV-184); this keeps the tab in step with a change made since.
 
-/** Campfire's mark, as index.html gives it. */
-export const MARK_ICON = document.querySelector("link[rel='icon']")?.getAttribute("href") ?? "";
+/** Campfire's mark, as the server falls back to it. */
+export const MARK_ICON = "/mark.svg";
 
 export function applyTab({ title, icon }) {
   document.title = title || "Campfire";
