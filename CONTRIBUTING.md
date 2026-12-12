@@ -1,6 +1,6 @@
 # Contributing
 
-Building, testing and the package map are in the [README](README.md#contributing).
+Building, testing, the comment lint and the package map are in the [README](README.md#contributing).
 
 ## Specification
 
