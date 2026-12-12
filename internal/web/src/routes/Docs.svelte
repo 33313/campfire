@@ -1,7 +1,4 @@
 <script>
-  // How Campfire works, inside it (DEV-80): one page, written as Markdown in
-  // docs.md and read like a description. The rail lists its sections and
-  // follows the scroll; /docs#filtering opens at a section.
 
   import { tick } from "svelte";
   import text from "../docs.md?raw";
@@ -21,7 +18,6 @@
     history.replaceState(history.state, "", `#${id}`);
   }
 
-  // The section in view is the last one whose heading has passed the top.
   function spy() {
     const top = body.getBoundingClientRect().top + 24;
     active = heads().findLast((h) => h.getBoundingClientRect().top <= top)?.id || SECTIONS[0].id;

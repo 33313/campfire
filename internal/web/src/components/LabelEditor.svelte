@@ -1,27 +1,16 @@
 <script>
-  // Labels, added the same way wherever they are added: the chips and the box
-  // you type in on one line, and the labels that already exist offered as you
-  // type so a second spelling of one is not the easiest thing to do. The
-  // ticket page and the create dialog both use it.
-  //
-  // The box waits behind a quiet "+" (DEV-100): the same one click, since the
-  // "+" opens it already focused, and no empty box sitting among the chips.
 
   import { tick } from "svelte";
   import { app } from "../lib/state.svelte.js";
   import { NAV } from "../lib/icons.js";
   import Icon from "./Icon.svelte";
 
-  // `draft` is bindable so a form can add whatever is still in the box when it
-  // is submitted: what was typed and not confirmed was still meant to be one.
   let { labels = [], draft = $bindable(""), onadd, onremove } = $props();
 
-  let active = $state(0); // which suggestion the keyboard is on
-  let open = $state(false); // the box is up, not the "+"
+  let active = $state(0);
+  let open = $state(false);
   let plus = $state();
 
-  // Escape puts the "+" back and the focus on it, so the keyboard is not
-  // dropped on the page.
   async function shut() {
     draft = "";
     open = false;
@@ -29,8 +18,6 @@
     plus?.focus();
   }
 
-  // Labels are created by typing them: there is no registry to pick from first
-  // (SPEC.md §8.1). The list is a shortcut to an existing one, never a gate.
   let matches = $derived.by(() => {
     const typed = draft.trim().toLowerCase();
     if (!typed) return [];
@@ -62,7 +49,7 @@
     } else if (e.key === "Escape") {
       shut();
     } else if (e.key === "Backspace" && !draft && labels.length) {
-      onremove(labels[labels.length - 1]); // the box is empty: take the last chip
+      onremove(labels[labels.length - 1]);
     } else {
       active = 0;
     }
@@ -79,9 +66,6 @@
       </button>
     </span>
   {/each}
-  <!-- No placeholder: the box sits among the chips it makes, which says what
-       it is better than grey words inside it do. It stays up while it holds
-       text, which a form still adds when it is submitted. -->
   {#if open || draft}
     <input class="label-input" aria-label="Labels" bind:value={draft} onkeydown={key}
            use:focus onblur={() => setTimeout(() => { active = 0; open = false; }, 0)} />
@@ -94,8 +78,6 @@
   {#if matches.length}
     <div class="label-suggestions" role="listbox">
       {#each matches as name, i}
-        <!-- The typed part is shown as typed, so it is obvious which existing
-             label is being offered and how much of it is already there. -->
         <button class="label-suggestion" class:on={i === active} role="option"
                 aria-selected={i === active} onmousedown={() => add(name)}>
           <b>{name.slice(0, draft.trim().length)}</b><span>{name.slice(draft.trim().length)}</span>

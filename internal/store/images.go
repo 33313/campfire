@@ -6,9 +6,6 @@ import (
 	"errors"
 )
 
-// Pictures pasted into descriptions and comments (DEV-40). Nothing refers to
-// one but the Markdown that shows it.
-
 type Image struct {
 	ContentType string
 	Data        []byte

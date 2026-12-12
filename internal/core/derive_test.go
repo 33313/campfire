@@ -6,9 +6,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §6.5: a clone copies title, description, priority, assignee, bucket
-// and labels; enters the default state; takes the cloning user as reporter;
-// and carries a "relates to" relation to the ticket it came from.
 func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 	w := newWorld(t)
 	bucket := w.bucket(w.sol, w.marta, "Release 1.0")
@@ -57,7 +54,6 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 	if len(comments) != 0 {
 		t.Fatal("the clone copied the source's comments")
 	}
-	// The edge back to the source is the only relation it is created with.
 	if len(clone.Relations) != 1 {
 		t.Fatalf("clone relations %+v", clone.Relations)
 	}
@@ -66,9 +62,6 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 	}
 }
 
-// SPEC.md §6.5: a split gives a title per new ticket, each carrying a "follows
-// up" relation to the source and a "relates to" to its siblings (DEV-94), and
-// never deletes or absorbs the source.
 func TestSplitLeavesTheSourceReachable(t *testing.T) {
 	w := newWorld(t)
 	src := w.ticket(w.sol, w.marta, "too big")
@@ -93,11 +86,9 @@ func TestSplitLeavesTheSourceReachable(t *testing.T) {
 	if res.Source.StateRole != store.RoleDefault {
 		t.Fatal("the source's state changed without being asked")
 	}
-	// Each new ticket allocated its own identifier, one at a time.
 	if res.New[0].Identifier == res.New[1].Identifier {
 		t.Fatal("two new tickets share an identifier")
 	}
-	// The tickets that replaced it are reachable from it.
 	source, _ := w.GetItem(w.ctx, w.marta, src.ID)
 	if len(source.Relations) != 2 {
 		t.Fatalf("the source shows %d relations", len(source.Relations))
@@ -128,8 +119,6 @@ func TestOnlyTicketsAreClonedOrSplit(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
-// SPEC.md §6.5: an item in a bulk edit that the actor may not edit MUST be
-// refused on its own and MUST NOT abort the rest.
 func TestBulkEditRefusesPerItemAndContinues(t *testing.T) {
 	w := newWorld(t)
 	mine := w.ticket(w.sol, w.marta, "mine")
@@ -155,8 +144,6 @@ func TestBulkEditRefusesPerItemAndContinues(t *testing.T) {
 	}
 }
 
-// Every item touched by a bulk edit writes its own event. A bulk operation
-// writes no summary event (SPEC.md §6.5).
 func TestBulkEditWritesOneEventPerItem(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "one")
@@ -185,8 +172,6 @@ func TestBulkEditWritesOneEventPerItem(t *testing.T) {
 	}
 }
 
-// A bulk move goes through the same transition as a single move, rejection
-// reason included (SPEC.md §6.5).
 func TestBulkMoveAppliesTheOrdinaryTransition(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "one")
@@ -207,7 +192,6 @@ func TestBulkMoveAppliesTheOrdinaryTransition(t *testing.T) {
 			t.Fatalf("%s: reason %q, actual end %d", it.Identifier, it.RejectReason, it.ActualEnd)
 		}
 	}
-	// Without a reason the whole selection is refused, item by item.
 	c := w.ticket(w.sol, w.marta, "three")
 	res, _ = w.ApplyBulkEdit(w.ctx, w.marta, BulkEdit{
 		ItemIDs: []int64{c.ID}, Field: BulkState, Value: rejected.ID})
@@ -219,7 +203,6 @@ func TestBulkMoveAppliesTheOrdinaryTransition(t *testing.T) {
 func TestBulkEditRejectsUnknownFields(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "one")
-	// Title, description, planned end and labels are deferred (SPEC.md §3.3).
 	for _, field := range []string{"title", "description", "plannedEnd", "labels"} {
 		_, err := w.ApplyBulkEdit(w.ctx, w.marta, BulkEdit{
 			ItemIDs: []int64{it.ID}, Field: field, Value: 1})

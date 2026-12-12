@@ -1,9 +1,4 @@
 <script>
-  // The audit log.
-  //
-  // Ordered by sequence number, never by timestamp, and paginated by keyset —
-  // so the footer offers "load older from 41192", never a page number
-  // (SPEC.md §10).
 
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
@@ -24,21 +19,18 @@
   import PickDialog from "../dialogs/PickDialog.svelte";
   import FormDialog from "../dialogs/FormDialog.svelte";
 
-  // The fields the log writes; anything filterable is a real column.
   const FIELDS = ["state", "assignee", "priority", "bucket", "label",
     "title", "description", "plannedEnd", "member", "name"];
 
   let team = $derived(app.team);
-  let scope = $state("team");      // team | instance
+  let scope = $state("team");
   let agentOnly = $state(false);
   let actorId = $state(0);
   let fieldFilter = $state("");
-  let itemFilter = $state(null);   // { id, identifier }
+  let itemFilter = $state(null);
   let events = $state([]);
   let cursor = $state(0);
   let error = $state(null);
-  // Set when live activity arrived while older pages were on screen: reloading
-  // would throw them away, so the refresh is offered rather than taken.
   let stale = $state(false);
   let paged = $state(false);
 
@@ -100,8 +92,6 @@
   }
 
   function exportRows() {
-    // A one-way copy of what is on screen; the log itself is never edited or
-    // deleted.
     navigator.clipboard?.writeText(events.map((e) => [e.seq, e.at, e.actorName,
       e.itemIdentifier, e.field, e.oldValue, e.newValue, e.teamShortCode].join("\t")).join("\n"));
     toast(`${events.length} rows copied`);
@@ -174,8 +164,6 @@
               <span style="display:flex;align-items:center;gap:6px">
                 <Avatar name={e.actorName} />
                 <span style="font-size:12.5px">{actorName(e)}</span>
-                <!-- An agent's actions are distinguishable at a glance and
-                     filterable in the log (SPEC.md §14.4). -->
                 {#if e.agentName}
                   <span title="agent: {e.agentName}" style="color:var(--accent);display:flex">
                     <Icon body={NAV.agent} size={11} />

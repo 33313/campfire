@@ -6,8 +6,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// AutomaticUpdates says whether a checked release is installed without
-// waiting for an administrator (DEV-172).
 func (s *Service) AutomaticUpdates(ctx context.Context) (bool, error) {
 	on, set, err := store.AutomaticUpdates(ctx, s.DB.R)
 	if err != nil || !set {

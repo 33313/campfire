@@ -1,18 +1,3 @@
-// Package csql is the Campfire Simple Query Language: the one way a filter is
-// written down, by the filter bar, by a saved view or by an agent (SPEC.md
-// §9.2).
-//
-//	assignee in (marta, me) and (bucket = DEV-6 or label = roses) and not priority = 4
-//
-// A query is conditions joined by and, or and not, with parentheses. A
-// condition is a field, an operator and a value; the fields and what they take
-// are in SPEC.md §9.2. != is exactly not =, none is the value of an empty
-// field, and #12 names a thing by its id, which is how a saved view stores it.
-//
-// The package parses, prints and compiles to SQL. The client has a parser of
-// its own for suggestions and instant errors (internal/web/src/lib/csql.js);
-// testdata/corpus.json holds what both must say, message for message.
-// Turning names into ids needs the database, so that is behind Resolver.
 package csql
 
 import (
@@ -23,11 +8,10 @@ import (
 	"time"
 )
 
-// Field is what a field takes.
 type Field struct {
-	Ops      []string // in the order they are offered
-	Nullable bool     // takes none
-	Named    bool     // its values name things the resolver looks up
+	Ops      []string
+	Nullable bool
+	Named    bool
 }
 
 var (
@@ -35,7 +19,6 @@ var (
 	dayOps   = []string{"=", "!=", "<", "<=", ">", ">="}
 )
 
-// Fields, in the order they are offered.
 var Fields = []string{"assignee", "reporter", "label", "bucket", "priority", "state", "team",
 	"kind", "created", "started", "completed", "due", "text"}
 
@@ -59,17 +42,15 @@ func isDay(field string) bool {
 	return field == "created" || field == "started" || field == "completed" || field == "due"
 }
 
-// Node is And, Or, Not or Cond.
 type Node interface{ node() }
 
 type And struct{ Of []Node }
 type Or struct{ Of []Node }
 type Not struct{ X Node }
 
-// Cond is one field compared with values.
 type Cond struct {
 	Field  string
-	Op     string // = != < <= > >= ~ !~ in "not in"
+	Op     string
 	Values []*Value
 	Pos    int
 }
@@ -79,23 +60,18 @@ func (Or) node()    {}
 func (Not) node()   {}
 func (*Cond) node() {}
 
-// Value is one value as written, normalised, and what it resolved to.
 type Value struct {
-	Raw    string // keywords lower-cased, priorities as their number
-	Quoted bool
-	Pos    int
-	ID     int64 // the referent once resolved; a priority's number; an #id as written
-	Ref    bool  // written as #id
-	Me     bool  // the reader, whoever that is: kept as me, never an id
-	None   bool  // the empty value
-	// A day, once resolved in the reader's zone: its date, and its first and
-	// last-plus-one microsecond.
+	Raw      string
+	Quoted   bool
+	Pos      int
+	ID       int64
+	Ref      bool
+	Me       bool
+	None     bool
 	Day      string
 	From, To int64
 }
 
-// Error is a query that does not parse or names something that is not there.
-// Pos and End are byte offsets into the query, for underlining.
 type Error struct {
 	Msg      string
 	Pos, End int
@@ -107,10 +83,8 @@ func errAt(pos, end int, format string, args ...any) *Error {
 	return &Error{Msg: fmt.Sprintf(format, args...), Pos: pos, End: end}
 }
 
-// Lexing --------------------------------------------------------------------
-
 type tok struct {
-	kind byte // w word, s string, # ref, p punctuation or operator, 0 end
+	kind byte
 	text string
 	pos  int
 	end  int
@@ -179,8 +153,6 @@ func lex(src string) ([]tok, error) {
 	return append(out, tok{pos: len(src), end: len(src)}), nil
 }
 
-// Parsing -------------------------------------------------------------------
-
 type parser struct {
 	toks []tok
 	i    int
@@ -206,8 +178,6 @@ func describe(t tok) string {
 	return strconv.Quote(t.text)
 }
 
-// Parse reads a query, checking every value that needs no database. An empty
-// query is nil: no condition at all.
 func Parse(src string) (Node, error) {
 	toks, err := lex(src)
 	if err != nil {
@@ -409,20 +379,13 @@ func (p *parser) value(field string) (*Value, error) {
 	return v, nil
 }
 
-// Resolving -----------------------------------------------------------------
-
-// Resolver turns a name into the id of what it names, or an error saying why
-// it cannot, and says what today is for the reader.
 type Resolver interface {
 	Resolve(field, name string) (int64, error)
 	Me() int64
 	StateExists(name string) bool
-	// Now is the reading moment in the reader's zone.
 	Now() time.Time
 }
 
-// Resolve gives every value what it means for this reader, and returns the
-// first value that names nothing as an Error pointing at it.
 func Resolve(n Node, r Resolver) error {
 	return walk(n, func(c *Cond) error {
 		for _, v := range c.Values {
@@ -454,7 +417,6 @@ func Resolve(n Node, r Resolver) error {
 	})
 }
 
-// resolveDay is the start of the day a value names, in now's zone.
 func resolveDay(raw string, now time.Time) time.Time {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	switch {
@@ -496,15 +458,11 @@ func walk(n Node, fn func(*Cond) error) error {
 	return nil
 }
 
-// Ref is one thing a query names by id.
 type Ref struct {
 	Field string
 	ID    int64
 }
 
-// Refs lists what a resolved query names by id, which is what a saved view
-// keeps beside its text so a referenced label is never reaped and a deleted
-// referent can be named.
 func Refs(n Node) []Ref {
 	var out []Ref
 	seen := map[Ref]bool{}
@@ -524,10 +482,6 @@ func Refs(n Node) []Ref {
 	return out
 }
 
-// Printing ------------------------------------------------------------------
-
-// Canonical prints a resolved query as a saved view stores it: referents as
-// #ids, so a rename changes nothing; me, none and days as written.
 func Canonical(n Node) string {
 	return render(n, func(field string, v *Value) string {
 		if fields[field].Named && v.ID != 0 && !v.Me && !v.None {
@@ -537,9 +491,6 @@ func Canonical(n Node) string {
 	})
 }
 
-// Format prints a query for people, naming each #id by name(field, id). A
-// name it cannot give stays an #id. With a nil name it is the query as
-// written, normalised: the form both parsers' corpus compares.
 func Format(n Node, name func(field string, id int64) (string, bool)) string {
 	return render(n, func(field string, v *Value) string {
 		if v.Ref && name != nil {
@@ -558,12 +509,8 @@ func printed(v *Value) string {
 	return Quote(v.Raw)
 }
 
-// Reserved are the words a query gives a meaning of its own. No username,
-// label, team or work state may be one, so a filter never has to tell
-// assignee = none from a user called none (SPEC.md §9.2).
 var Reserved = []string{"and", "or", "not", "in", "none", "me", "today"}
 
-// IsReserved reports whether a name is one of Reserved, in any case.
 func IsReserved(name string) bool {
 	for _, w := range Reserved {
 		if strings.EqualFold(strings.TrimSpace(name), w) {
@@ -573,7 +520,6 @@ func IsReserved(name string) bool {
 	return false
 }
 
-// Quote leaves a value bare when it reads back as the same word.
 func Quote(s string) string {
 	bare := s != ""
 	for i := 0; i < len(s); i++ {
@@ -593,8 +539,6 @@ func Quote(s string) string {
 func render(n Node, val func(string, *Value) string) string {
 	var b strings.Builder
 	var walk func(Node, int)
-	// Precedence: or 1, and 2, not 3. A child binding looser than its parent
-	// is bracketed.
 	walk = func(n Node, outer int) {
 		switch n := n.(type) {
 		case Or:
@@ -648,15 +592,6 @@ func render(n Node, val func(string, *Value) string) string {
 	return b.String()
 }
 
-// Compiling -----------------------------------------------------------------
-
-// Compile turns a resolved query into a SQL condition over the item query's
-// aliases: i for the item, s for its work state.
-//
-// A comparison with a NULL column is NULL, which a WHERE reads as false, but
-// whose not is NULL too: not would not mean what it says. Conditions under a
-// not are wrapped to be false instead; the rest are left bare, so SQLite can
-// still use the column's index.
 func Compile(n Node) (string, []any) {
 	var args []any
 	var walk func(Node, bool) string
@@ -711,7 +646,7 @@ func cond(c *Cond, args *[]any, negated bool) string {
 			arg(v.ID)
 			return "i.state_id = ?"
 		case c.Field == "state":
-			arg(strings.ToLower(v.Raw)) // as store.Fold: the database never folds case
+			arg(strings.ToLower(v.Raw))
 			return "s.name_folded = ?"
 		case c.Field == "kind":
 			arg(v.Raw)
@@ -749,8 +684,6 @@ func cond(c *Cond, args *[]any, negated bool) string {
 			return "NOT " + safe(s)
 		}
 	default:
-		// < <= > >=: a priority by its number (lower is higher: priority <= 2
-		// is P1 and P2), a due date as text, any other day by its bounds.
 		v := c.Values[0]
 		switch c.Field {
 		case "priority":

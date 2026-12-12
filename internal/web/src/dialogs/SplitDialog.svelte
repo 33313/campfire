@@ -1,7 +1,6 @@
 <script>
   import Dialog from "../components/Dialog.svelte";
 
-  /** Split — one ticket becomes several. */
   let { item, close } = $props();
 
   let lines = $state(["", ""]);

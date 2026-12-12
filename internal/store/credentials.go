@@ -6,11 +6,6 @@ import (
 	"errors"
 )
 
-// Sessions and agent tokens are credentials, not entities (SPEC.md §4, §14.2).
-// Both live in the database rather than in process memory, which is what makes
-// a restart invisible instead of a mass logout and revocation effective on the
-// next call (SPEC.md §13.2 rule 5).
-
 type Session struct {
 	ID         int64
 	UserID     int64
@@ -29,8 +24,6 @@ func CreateSession(ctx context.Context, q Q, userID int64, tokenHash string, now
 	return res.LastInsertId()
 }
 
-// SessionByToken returns a live session, or ErrNotFound if it is absent or
-// expired. Expiry is applied in the statement so that no caller can forget it.
 func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Session, error) {
 	var s Session
 	err := q.QueryRowContext(ctx, `
@@ -59,16 +52,12 @@ func DeleteUserSessions(ctx context.Context, q Q, userID int64) error {
 	return err
 }
 
-// DeleteOtherUserSessions ends every session for the account except one. A
-// password change has no reason to sign the person making it out.
 func DeleteOtherUserSessions(ctx context.Context, q Q, userID, keepID int64) error {
 	_, err := q.ExecContext(ctx,
 		`DELETE FROM sessions WHERE user_id = ? AND id <> ?`, userID, keepID)
 	return err
 }
 
-// ReapExpiredSessions is the lazy cleanup of SPEC.md §13.2 rule 6: there are
-// no background jobs, so expired rows go on a write that was happening anyway.
 func ReapExpiredSessions(ctx context.Context, q Q, now int64) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now)
 	return err
@@ -93,9 +82,6 @@ func CreateAgentToken(ctx context.Context, q Q, userID int64, name, tokenHash st
 	return res.LastInsertId()
 }
 
-// AgentTokenByHash returns a token that has not been revoked. A revoked token
-// authenticates nothing on the very next call, because nothing about it is
-// held in the process.
 func AgentTokenByHash(ctx context.Context, q Q, tokenHash string) (AgentToken, error) {
 	var t AgentToken
 	var lastUsed, revoked sql.NullInt64
@@ -135,8 +121,6 @@ func RevokeAgentToken(ctx context.Context, q Q, id, now int64) error {
 	return err
 }
 
-// ListAgentTokens returns one user's tokens, or every token when userID is 0,
-// which is how an instance administrator revokes any of them (SPEC.md §14.2).
 func ListAgentTokens(ctx context.Context, q Q, userID int64) ([]AgentToken, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, user_id, name, created_at, last_used_at, revoked_at
@@ -159,13 +143,10 @@ func ListAgentTokens(ctx context.Context, q Q, userID int64) ([]AgentToken, erro
 	return out, rows.Err()
 }
 
-// A one-time link is how an account is created or a password is reset. No flow
-// depends on email delivery (SPEC.md §5.1), so an administrator issues the
-// link and hands it over out of band.
 type OneTimeLink struct {
 	ID        int64
-	Kind      string // "invite" or "reset"
-	UserID    int64  // the account a reset targets; 0 for an invitation
+	Kind      string
+	UserID    int64
 	CreatedBy int64
 	CreatedAt int64
 	ExpiresAt int64
@@ -183,7 +164,6 @@ func CreateOneTimeLink(ctx context.Context, q Q, l OneTimeLink, tokenHash string
 	return res.LastInsertId()
 }
 
-// OneTimeLinkByToken finds a live link.
 func OneTimeLinkByToken(ctx context.Context, q Q, tokenHash string, now int64) (OneTimeLink, error) {
 	var l OneTimeLink
 	var userID, usedAt sql.NullInt64
@@ -199,9 +179,6 @@ func OneTimeLinkByToken(ctx context.Context, q Q, tokenHash string, now int64) (
 	return l, err
 }
 
-// UseOneTimeLink marks a link spent. It reports ErrNotFound when the link was
-// already used, so that two clients racing on one invitation cannot both win:
-// the invariant is held by the statement, not by a prior read (rule 1).
 func UseOneTimeLink(ctx context.Context, q Q, id, now int64) error {
 	res, err := q.ExecContext(ctx,
 		`UPDATE one_time_links SET used_at = ? WHERE id = ? AND used_at IS NULL`, now, id)
@@ -218,19 +195,12 @@ func UseOneTimeLink(ctx context.Context, q Q, id, now int64) error {
 	return nil
 }
 
-// ReapOneTimeLinks removes links that are spent or expired. Lazy cleanup on a
-// write, because there are no background jobs (SPEC.md §13.2 rule 6).
 func ReapOneTimeLinks(ctx context.Context, q Q, now int64) error {
 	_, err := q.ExecContext(ctx,
 		`DELETE FROM one_time_links WHERE expires_at <= ? OR used_at IS NOT NULL`, now)
 	return err
 }
 
-// RateLimit records one attempt against bucket and reports whether the caller
-// is now over limit within the window.
-//
-// The counter is a row, not a map in the process (rule 5), so a restart does
-// not clear a lockout and every worker sees the same count.
 func RateLimit(ctx context.Context, q Q, bucket string, limit int, now, window int64) (bool, error) {
 	_, err := q.ExecContext(ctx, `
 		INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1)

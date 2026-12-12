@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-// PullTarget derives an API target only from a known hosted forge or a
-// connection an administrator configured. The submitted link is never fetched.
 func PullTarget(f Forge, link *url.URL) (string, int64, bool) {
 	base, err := url.Parse(f.URL)
 	if err != nil || base.Scheme != link.Scheme || !strings.EqualFold(base.Host, link.Host) {
@@ -46,7 +44,6 @@ func PullTarget(f Forge, link *url.URL) (string, int64, bool) {
 }
 
 func (c *Client) PullRequestByNumber(ctx context.Context, f Forge, repo string, number int64) (PullRequest, error) {
-	// Do not leave the trusted API host on a redirect from a repository.
 	httpClient := *c.HTTP
 	httpClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 || req.URL.Scheme != via[0].URL.Scheme || req.URL.Host != via[0].URL.Host {

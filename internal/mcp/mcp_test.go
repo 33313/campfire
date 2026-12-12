@@ -77,8 +77,6 @@ func (h *harness) rpc(method string, params any, token string) map[string]any {
 	return out
 }
 
-// call runs a tool and returns its decoded result, failing the test if the
-// tool reported an error.
 func (h *harness) call(name string, args map[string]any) map[string]any {
 	h.t.Helper()
 	out := h.rpc("tools/call", map[string]any{"name": name, "arguments": args}, h.token)
@@ -116,9 +114,6 @@ func textOf(result map[string]any) string {
 	return s
 }
 
-// SPEC.md §14.1: every tool corresponds to exactly one operation in the
-// OpenAPI document, and the tool list is derived from that correspondence over
-// the exposed subset. A tool without an operation must not exist.
 func TestToolsMatchTheExposedOperations(t *testing.T) {
 	doc, err := os.ReadFile("../../api/openapi.yaml")
 	if err != nil {
@@ -159,8 +154,6 @@ func TestToolsMatchTheExposedOperations(t *testing.T) {
 	}
 }
 
-// SPEC.md §14.3: the exclusions are a property of the interface. An excluded
-// operation has no tool at all, rather than a rule refusing it.
 func TestExcludedOperationsHaveNoTool(t *testing.T) {
 	h := newHarness(t)
 	out := h.rpc("tools/list", nil, h.token)
@@ -181,7 +174,6 @@ func TestExcludedOperationsHaveNoTool(t *testing.T) {
 			t.Errorf("%s is exposed to agents", forbidden)
 		}
 	}
-	// And calling one by name is "no such tool", not "forbidden".
 	out = h.rpc("tools/call", map[string]any{"name": "delete_item",
 		"arguments": map[string]any{"itemId": 1}}, h.token)
 	rpcErr, _ := out["error"].(map[string]any)
@@ -200,8 +192,6 @@ func TestUnauthenticatedCallsAreRefused(t *testing.T) {
 	}
 }
 
-// A revoked token stops working on the next call, because no session or
-// permission state is held in the process (SPEC.md §14.2).
 func TestRevocationTakesEffectImmediately(t *testing.T) {
 	h := newHarness(t)
 	h.call("list_teams", map[string]any{})
@@ -241,7 +231,6 @@ func TestInitializeAndToolsList(t *testing.T) {
 	}
 }
 
-// An agent does what a member does, through the same handlers.
 func TestAnAgentCanRunAnOrdinaryDay(t *testing.T) {
 	h := newHarness(t)
 
@@ -286,8 +275,6 @@ func TestAnAgentCanRunAnOrdinaryDay(t *testing.T) {
 		t.Fatalf("split produced %v", split["new"])
 	}
 
-	// Rejecting needs a reason, and the tool error says so rather than
-	// failing the protocol.
 	msg := h.callErr("move_item", map[string]any{"itemId": itemID, "stateId": byRole["rejected"]})
 	if !strings.Contains(msg, "reason") {
 		t.Fatalf("a reasonless rejection reported %q", msg)
@@ -295,7 +282,6 @@ func TestAnAgentCanRunAnOrdinaryDay(t *testing.T) {
 	h.call("move_item", map[string]any{
 		"itemId": itemID, "stateId": byRole["rejected"], "reason": "cancelled"})
 
-	// Every mutation records the token it arrived on (SPEC.md §14.4).
 	logPage := h.call("get_log", map[string]any{"teamId": h.team.ID, "agentOnly": true})
 	events := logPage["events"].([]any)
 	if len(events) == 0 {
@@ -309,8 +295,6 @@ func TestAnAgentCanRunAnOrdinaryDay(t *testing.T) {
 	}
 }
 
-// Team and user pictures are left out of every tool result; pictures in an
-// item's description stay, because they can be part of the work.
 func TestResultsLeaveOutTeamAndUserPictures(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
@@ -351,15 +335,9 @@ func TestResultsLeaveOutTeamAndUserPictures(t *testing.T) {
 	}
 }
 
-// The agent holds exactly its user's permissions, resolved at the time of the
-// call — not the ones the token was issued with.
 func TestAnAgentIsBoundedByItsUsersPermissions(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	// A second team the agent's user does not belong to. Their agent can
-	// still write there, because an instance administrator acts as a team
-	// administrator anywhere — the agent holds the user's permissions, not
-	// fewer and not more.
 	other, err := h.svc.CreateTeam(ctx, h.admin, "Terra", "TER")
 	if err != nil {
 		t.Fatal(err)
@@ -369,7 +347,6 @@ func TestAnAgentIsBoundedByItsUsersPermissions(t *testing.T) {
 	}
 	h.call("create_item", map[string]any{"kind": "ticket", "teamId": other.ID, "title": "as admin"})
 
-	// A plain member of no team cannot write anywhere.
 	marta, err := h.svc.CreateUser(ctx, h.admin, "marta", "correct horse battery", "", false)
 	if err != nil {
 		t.Fatal(err)
@@ -387,7 +364,6 @@ func TestAnAgentIsBoundedByItsUsersPermissions(t *testing.T) {
 	if result["isError"] != true || !strings.Contains(textOf(result), "forbidden") {
 		t.Fatalf("an outsider's agent was allowed to write: %s", textOf(result))
 	}
-	// But reading is instance-wide, for the agent as for the person.
 	out = h.rpc("tools/call", map[string]any{
 		"name": "list_teams", "arguments": map[string]any{},
 	}, issued.Token)
@@ -396,8 +372,6 @@ func TestAnAgentIsBoundedByItsUsersPermissions(t *testing.T) {
 	}
 }
 
-// Every argument a tool advertises is one it reads, and one it does not
-// advertise is refused: arguments are decoded strictly.
 func TestToolsReadExactlyWhatTheyAdvertise(t *testing.T) {
 	h := newHarness(t)
 	zero := map[string]any{"integer": 0, "string": "", "boolean": false, "array": []any{}}

@@ -1,19 +1,15 @@
 <script>
-  // Right-click on a view in the sidebar: where a view is changed or deleted,
-  // apart from the screens that only use it. Same panel as the card menu.
 
   import { untrack } from "svelte";
   import { editView, deleteView } from "../lib/views.js";
 
   let { view, x, y, onclose } = $props();
 
-  // Copied out of the props: the menu closes before the dialog it opens.
   const target = untrack(() => view);
   let el = $state(null);
 
-  // Closes when you look away from it or press Escape, like the card menu.
   $effect(() => {
-    el.querySelector("button").focus(); // so a menu opened from the keyboard is in reach
+    el.querySelector("button").focus();
     const away = (e) => { if (!el?.contains(e.target)) onclose(); };
     const key = (e) => e.key === "Escape" && onclose();
     addEventListener("pointerdown", away, true);

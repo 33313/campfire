@@ -75,8 +75,6 @@ func ListTeams(ctx context.Context, q Q, includeArchived bool) ([]Team, error) {
 }
 
 func RenameTeam(ctx context.Context, q Q, id int64, name string) error {
-	// The short code is not here on purpose: it is set at creation and MUST
-	// NOT change (SPEC.md §5.3).
 	_, err := q.ExecContext(ctx, `UPDATE teams SET name = ?, name_folded = ? WHERE id = ?`,
 		name, Fold(name), id)
 	return err
@@ -93,14 +91,6 @@ func ArchiveTeam(ctx context.Context, q Q, id, now int64) error {
 	return err
 }
 
-// NextItemNumber increments a team's counter and returns the new value in one
-// statement (SPEC.md §13.2 rule 2). RETURNING makes it atomic; the caller runs
-// it inside the inserting transaction, and UNIQUE (origin_team_id, number) is
-// the backstop.
-//
-// SELECT max(number) + 1 followed by an insert is forbidden even under a
-// single writer: a duplicate identifier is unrecoverable once it is in URLs,
-// branch names and messages.
 func NextItemNumber(ctx context.Context, q Q, teamID int64) (int64, error) {
 	var n int64
 	err := q.QueryRowContext(ctx,
@@ -112,14 +102,11 @@ func NextItemNumber(ctx context.Context, q Q, teamID int64) (int64, error) {
 	return n, err
 }
 
-// Membership. A user may belong to any number of teams with a different role
-// in each (SPEC.md §5.2).
-
 type Member struct {
 	TeamID   int64  `json:"teamId"`
 	UserID   int64  `json:"userId"`
 	Username string `json:"username"`
-	Role     string `json:"role"` // "admin" or "member"
+	Role     string `json:"role"`
 	AddedAt  int64  `json:"addedAt"`
 }
 
@@ -137,7 +124,6 @@ func RemoveMember(ctx context.Context, q Q, teamID, userID int64) error {
 	return err
 }
 
-// MemberRole returns "" when the user is not in the team.
 func MemberRole(ctx context.Context, q Q, teamID, userID int64) (string, error) {
 	var role string
 	err := q.QueryRowContext(ctx,

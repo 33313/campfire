@@ -1,8 +1,4 @@
 <script>
-  // The board shows every state except the default one and the rejected one;
-  // the backlog shows the default state. Rejected items reach neither. The two
-  // share their filter bar, their selection and their bulk actions, because
-  // they are one view split by state (SPEC.md §7.2).
 
   import { untrack, tick } from "svelte";
   import { flip } from "svelte/animate";
@@ -40,45 +36,30 @@
   let board = $state(null);
   let error = $state(null);
   let selected = $state([]);
-  let focused = $state(null); // { item, comments } for the preview aside
-  let menu = $state(null);    // { item, ids, x, y } for the right-click menu
-  let drag = $state(null);   // { ids, x, y, live, target } while a card is held
-  let landing = $state([]);  // cards hidden under the held copy until it lands on them
-  let ghost = null;          // the held copy (ghost.js)
-  let held = null;           // the card it was picked up from
-  // Escape during a drag calls the drag off and keeps the selection it carried.
+  let focused = $state(null);
+  let menu = $state(null);
+  let drag = $state(null);
+  let landing = $state([]);
+  let ghost = null;
+  let held = null;
   $effect(() => clearAway(() => { if (!drag) selected = []; }));
 
-  // A view preference, private to this browser: it decides what is drawn,
-  // never what is true.
   let key = $derived(`buckets:${teamId}:board`);
   let showBuckets = $state(untrack(() => !!pref(key)));
-  // Items done for more than three days are hidden unless this is on
-  // (SPEC.md §7.2); a long Done column is history, not work.
   let doneKey = $derived(`done:${teamId}:board`);
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let allDone = $state(untrack(() => !!pref(doneKey)));
 
-  // What the board shows: the filter bar's query and the header's search, as
-  // last accepted, and-ed with the views switched on in the sidebar, which go
-  // by id so the server applies what each one stores (SPEC.md §9.4). A query
-  // being tried is not applied until the server accepts it, so a refused one
-  // never rides along with the next request (SPEC.md §9.2).
   let applied = $state({ csql: "", text: "" });
   const ask = latest();
-  let drawn = ""; // what the board on screen was asked with
+  let drawn = "";
   const asking = (filter) => JSON.stringify([filter, viewsOn().map((v) => [v.id, v.query]), showBuckets, allDone]);
 
-  // Anything that changes what to ask redraws: a view switched or edited, a
-  // toggle. Once, however it changed.
   $effect(() => {
     const now = asking(applied);
     untrack(() => { if (now !== drawn) load(); });
   });
 
-  // A card that changes column travels there, whoever moved it: a drop, a bulk
-  // move, or a teammate's change arriving on the stream. One that arrives from
-  // nowhere, or leaves for nowhere, fades.
   const [send, receive] = crossfade({
     duration: () => ms(GLIDE), easing: easeOut,
     fallback: (node, p) => fade(node, { duration: p.instant ? 0 : ms(QUICK) }),
@@ -86,11 +67,6 @@
   let rejected = new Set();
   const leaveCard = (node, params) => rejected.has(params.key) ? burnRejected(node) : send(node, params);
 
-  // A card that was open work a moment ago and is now in the final state
-  // feeds the fire once it has landed (embers.js). Only one that was on the
-  // board before: a filter that brings finished work into view has finished
-  // nothing. Each comes with the column it is now in, because that is where to
-  // look for it — its old card may still be fading out of another.
   function finished(before, after) {
     const open = new Set(before.columns.filter((c) => c.state.role !== "final")
       .flatMap((c) => (c.items || []).map((i) => i.id)));
@@ -98,17 +74,11 @@
       .flatMap((c) => (c.items || []).filter((i) => open.has(i.id)).map((i) => [i.id, c.state.id]));
   }
 
-  // The search and the buckets toggle are clauses of the board's own, and-ed
-  // with the reader's query.
   const composed = (filter) => conjoin(filter.csql,
     filter.text && `text ~ ${quote(filter.text)}`, !showBuckets && "kind = ticket");
   const fetchBoard = (filter, signal) => api.getBoard(teamId,
     { csql: composed(filter).query, viewIds: viewsOn().map((v) => v.id), tz: TZ }, allDone, 100, signal);
 
-  // Coming back to the board draws it at once, as it was last shown, and asks
-  // again behind it: a 304 when nothing changed, and when something did, the
-  // cards travel to where they are now (SPEC.md §12.4). The team and its
-  // states are still asked for once a visit.
   let known = false;
   {
     const was = [peek(() => api.getTeam(teamId)), peek(() => api.listWorkStates(teamId)),
@@ -120,9 +90,6 @@
     }
   }
 
-  /** Asks for the board with a filter, the applied one unless another is being
-      tried. Resolves to what became of it: { ok }, { error } for a query the
-      server refused, or { superseded } when a newer request took its place. */
   async function load(filter = applied) {
     const key = asking(filter);
     const shown = board;
@@ -130,13 +97,12 @@
       if (!known) [team, states] = await Promise.all([api.getTeam(teamId), api.listWorkStates(teamId)]);
       known = true;
       const next = await fetchBoard(filter, signal);
-      // The same filter asked again keeps what left it; a new one starts afresh.
       const rejected = key === drawn && shown ? await keep(shown, next) : [];
       return { next, rejected };
     });
     if (res.superseded) return res;
     if (res.error) {
-      if (res.error.field === "query") { // the board stays as it was
+      if (res.error.field === "query") {
         const { offset } = composed(filter);
         res.error.span &&= res.error.span.map((n) => n - offset);
         return res;
@@ -154,7 +120,6 @@
         const done = finished(before, board);
         if (done.length) {
           await tick();
-          // A run finished together feeds the fire one after another.
           setTimeout(() => done.slice(0, 6).forEach(([id, state], i) => kindle(
             document.querySelector(`.column-body[data-state="${state}"] .card[data-id="${id}"]`),
             i * 0.09)), ms(GLIDE));
@@ -168,23 +133,11 @@
     return { ok: true };
   }
 
-  // What is on the board, by identifier: its cards and the buckets they wear.
   let onScreen = $derived(new Set((board?.columns || []).flatMap((c) => c.items || [])
     .flatMap((i) => [i.identifier, i.bucketIdentifier])));
-  // Its own team's changes, and another team's to what is on it. A bucket's
-  // progress counts tickets of any team, so with buckets shown every item
-  // event counts.
   $effect(() => onNotify(refresh, (n) => n.teamId === teamId || touches(n, onScreen, teamId)
     || (showBuckets && n.kind.startsWith("item."))));
 
-  // A card that stops matching the filter while you look at it does not
-  // vanish: it goes where it went, as any move does — into Done, kindling —
-  // and stays there, faded, until the filter, a view or a toggle changes.
-  // The cards on screen that the new board left out are looked up; those
-  // still on this board are put in their column, by rank, marked kept.
-  // ponytail: ten looked up per refresh; past that, the rest vanish as they
-  // would have. A kept card is looked up again on each refresh, so it follows
-  // a later move too.
   async function keep(shown, next) {
     const there = new Set(next.columns.flatMap((c) => (c.items || []).map((i) => i.id)));
     const gone = shown.columns.flatMap((c) => c.items || []).filter((i) => !there.has(i.id)).slice(0, 10);
@@ -193,7 +146,7 @@
     const columns = new Map(next.columns.map((c) => [c.state.id, c]));
     for (const item of found) {
       const col = item && item.teamId === teamId && columns.get(item.stateId);
-      if (!col) continue; // deleted, rejected, or back in the backlog: gone from the board itself
+      if (!col) continue;
       const items = (col.items ||= []);
       const at = items.findIndex((i) => i.rank > item.rank);
       items.splice(at < 0 ? items.length : at, 0, { ...item, kept: true });
@@ -202,15 +155,11 @@
       .map((i) => i.id);
   }
 
-  // A click previews the card beside the board rather than leaving it.
   async function preview(item) {
     if (focused?.item.id === item.id) { focused = null; return; }
     try { focused = await fetchPreview(item.id); } catch (err) { failure(err); }
   }
 
-  // A change of yours in flight is not cancelled by a refresh from the
-  // stream: the refresh waits for it and runs after. Your own next change
-  // does cancel it, since the newest of yours wins.
   let trying = 0;
   let again = false;
   async function apply(filter) {
@@ -228,8 +177,6 @@
     allDone = on;
     setPref(doneKey, on);
   }
-  // A Shift range runs in reading order: down each column, then the next one,
-  // the order a drag carries a selection in.
   let anchor = null;
   function choose(id, range) {
     const order = (board?.columns || []).flatMap((c) => (c.items || []).map((i) => i.id));
@@ -243,21 +190,11 @@
     selected = keepAfter(selected, new Set(board.columns.flatMap((c) => (c.items || []).map((i) => i.id))));
   }
 
-  // Right-clicking a card outside the selection makes that card the selection:
-  // a menu that names one ticket and edits five others is a trap.
   function openMenu(item, x, y) {
     if (!selected.includes(item.id)) selected = [item.id];
     menu = { item, ids: [...selected], x, y };
   }
 
-  // Dragging is the pointer's, not the browser's. Native drag and drop draws a
-  // ghost of its own, flickers its drop target on every child the pointer
-  // crosses, and gives nothing to hang an insertion line on.
-  //
-  // What the drag carries: the whole selection when the card under the pointer
-  // is part of it, and that card alone otherwise. Board order, not selection
-  // order, so a run of cards lands the way it was read rather than the way it
-  // was clicked.
   function grab(item, e) {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const ids = !selected.includes(item.id) ? [item.id]
@@ -271,15 +208,13 @@
     addEventListener("keydown", escape);
   }
 
-  // A press only becomes a drag once the pointer has travelled, so a click
-  // stays a click.
   function move(e) {
     if (!drag.live) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
       drag.live = true;
       getSelection()?.removeAllRanges();
       document.body.classList.add("grabbing");
-      ghost = lift(held, drag.x, drag.y, drag.ids.length); // held where it was pressed
+      ghost = lift(held, drag.x, drag.y, drag.ids.length);
     }
     ghost.move(e.clientX, e.clientY);
     pointer = { x: e.clientX, y: e.clientY };
@@ -287,23 +222,15 @@
     if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
   }
 
-  // Held near the top or bottom of the screen, the screen scrolls, every
-  // column together; near the left or right of the board, the board does
-  // (DEV-69). The nearer the edge, the faster, up to EDGE_SPEED at it and past
-  // it, until the pointer is EDGE beyond it: over the filter bar still
-  // scrolls, over the screen header does not. The pointer is still while it
-  // scrolls, so the drop line is aimed again every frame, at whatever is now
-  // under it.
-  const EDGE = 48;          // px, the zone either side of an edge
-  const EDGE_SPEED = 1100;  // px a second, at the edge
+  const EDGE = 48;
+  const EDGE_SPEED = 1100;
   let scrolling = 0, last = 0, pointer = { x: 0, y: 0 };
-  const carry = { x: 0, y: 0 }; // what a frame moved short of a whole pixel
+  const carry = { x: 0, y: 0 };
 
-  /** How hard to scroll for a pointer at `at` between `lo` and `hi`: -1 to 1. */
   function pull(at, lo, hi) {
     const zone = Math.min(EDGE, (hi - lo) / 4);
     const depth = at < lo + zone ? (at - lo - zone) / zone : at > hi - zone ? (at - hi + zone) / zone : 0;
-    if (Math.abs(depth) > 1 + EDGE / zone) return 0; // well past the edge: out of the zone
+    if (Math.abs(depth) > 1 + EDGE / zone) return 0;
     return Math.sign(depth) * Math.min(1, Math.abs(depth)) ** 2;
   }
 
@@ -335,9 +262,6 @@
     scrolling = requestAnimationFrame(autoscroll);
   }
 
-  // Where a drop would land: between the two cards around the pointer, by
-  // their midpoints, with the held cards left out — a card is not its own
-  // neighbour. `top` is where the line is drawn, in the gap between them.
   function targetAt(x, y) {
     const body = document.elementFromPoint(x, y)?.closest(".column")?.querySelector(".column-body");
     if (!body) return null;
@@ -361,14 +285,12 @@
     drop(target, ids);
   }
 
-  // The click that ends a drag is not a click on the card.
   function swallowClick() {
     const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
     addEventListener("click", eat, { capture: true, once: true });
     setTimeout(() => removeEventListener("click", eat, { capture: true }));
   }
 
-  // Let go anywhere but a column, or Escape, and the card goes back home.
   function cancel() {
     if (drag?.live) drag.target = null;
     release();
@@ -382,25 +304,12 @@
     removeEventListener("pointercancel", cancel);
     removeEventListener("keydown", escape);
   }
-  // Escape calls the drag off with the button still down: the click its
-  // release makes later is not a click on the card either.
   function escape(e) {
     if (e.key !== "Escape") return;
     if (drag?.live) addEventListener("pointerup", swallowClick, { capture: true, once: true });
     cancel();
   }
 
-  // One call per card, each ranked after the one before it and before the
-  // card under the line, so the run keeps its order and lands where the line
-  // was. The first one names the card above the line too: naming only the one
-  // below ranked it anywhere above that card, usually at the top.
-  //
-  // A refusal stops the run: the ones already moved stay moved, and the toast
-  // says why.
-  //
-  // The held copy then settles onto the card it was lifted from, wherever that
-  // card now is — its new place, or its old one if the move was refused or
-  // called off — and the card shows again under it.
   async function drop(target, ids) {
     const copy = ghost;
     const home = ids.includes(+held.dataset.id) ? +held.dataset.id : ids[0];
@@ -418,9 +327,6 @@
       await load();
       await tick();
     }
-    // Looked for in the column it went to, then the one it came from. The copy
-    // leaving the old column is still in the page, fading, and on a move to
-    // the right it comes first: the held card flew back to where it started.
     const at = (state) => state &&
       document.querySelector(`.column-body[data-state="${state}"] .card[data-id="${home}"]`);
     const spot = at(target?.stateId) || at(origin);
@@ -444,8 +350,6 @@
     {/snippet}
   </ScreenHeader>
 
-  <!-- The selection bar takes the filter bar's place rather than a row of
-       its own, so starting a selection moves nothing on the screen. -->
   <div class="toolbar">
     <div inert={selected.length > 0}>
       <FilterBar {teamId} {applied} {apply} {showBuckets} {setShowBuckets} {allDone} {setAllDone} />
@@ -473,8 +377,6 @@
                   <i class="drop-line" style:top="{drag.target.top}px"></i>
                 {/if}
                 {#each col.items || [] as item (item.id)}
-                  <!-- A card that has just been carried somewhere does not also
-                       travel there: the copy in the hand already did. -->
                   <div class="card-slot" class:landing={landing.includes(item.id)} class:kept={item.kept}
                        title={item.kept ? "No longer matches the filter. Hidden when the filter changes." : null}
                        in:receive={{ key: landing.includes(item.id) ? -item.id : item.id,

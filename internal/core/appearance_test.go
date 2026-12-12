@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// DEV-79: hiding is the pickers' business. A hidden colour stays valid, and a
-// hex colour is taken only while the instance says so, and only if it reads.
 func TestAppearanceHidesFromPickersOnly(t *testing.T) {
 	w := newWorld(t)
 	b := w.bucket(w.sol, w.marta, "Release 1.0")
@@ -45,7 +43,6 @@ func TestAppearanceHidesFromPickersOnly(t *testing.T) {
 	if got.Color != "#ff88cc" {
 		t.Fatalf("stored %q, want it lower-cased", got.Color)
 	}
-	// Hard to read on a card, and still the owner's call (DEV-176).
 	dark := "#2a2420"
 	if _, err := w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Color: &dark}); err != nil {
 		t.Fatalf("a low-contrast hex colour was refused: %v", err)

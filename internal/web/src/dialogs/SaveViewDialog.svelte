@@ -4,17 +4,12 @@
   import FilterEditor from "../components/FilterEditor.svelte";
   import { failure } from "../lib/ui.svelte.js";
 
-  // A view's name, its filter and its pins. A new view starts from the query
-  // it was saved from; an existing one from what it stores. The filter is
-  // edited as in the filter bar, chips or CSQL, but nothing runs until Save;
-  // a query the server cannot read is shown here, where it can be fixed, and
-  // the dialog stays.
   let { view = null, query: start = "", save, close } = $props();
 
   const from = untrack(() => view);
   let name = $state(from?.name ?? "");
-  let query = $state(from ? from.query : untrack(() => start)); // as the chips last set it
-  let draft = $state("");                                         // what the editor holds now
+  let query = $state(from ? from.query : untrack(() => start));
+  let draft = $state("");
   let pinBoard = $state(from ? from.pinBoard : true);
   let pinBacklog = $state(from ? from.pinBacklog : false);
   let error = $state(null);
@@ -25,7 +20,6 @@
     try {
       close(await save({ name: name.trim(), query: draft, pinBoard, pinBacklog }));
     } catch (err) {
-      // Shown while the query it was about is still the one in the editor.
       if (err.field === "query") error = { message: err.message, span: err.span, query: draft };
       else failure(err);
     } finally {

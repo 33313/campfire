@@ -19,9 +19,6 @@ type fixture struct {
 	events []store.Event
 }
 
-// newFixture opens a fresh database with one instance administrator signed in.
-// Every other actor in a test is created through the ordinary operations, so
-// the tests exercise the same path the interfaces do.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
@@ -33,9 +30,6 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, ctx: context.Background(), Service: New(db)}
 	f.Notify = func(e store.Event) { f.events = append(f.events, e) }
 
-	// The first account is made directly: CreateUser needs an administrator,
-	// and an empty instance has none. This is the same bootstrap first run
-	// performs (SPEC.md §13.1).
 	u, err := f.Bootstrap(f.ctx, "root", "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
@@ -55,8 +49,6 @@ func (f *fixture) user(username string) Actor {
 
 func (f *fixture) team(name, code string, admin Actor) *store.Team {
 	f.t.Helper()
-	// CreateTeam makes its creator a team administrator, so a team is created
-	// by the instance administrator and then handed over.
 	team, err := f.CreateTeam(f.ctx, f.admin, name, code)
 	if err != nil {
 		f.t.Fatalf("create team %s: %v", name, err)
@@ -85,7 +77,6 @@ func (f *fixture) state(team *store.Team, role string) store.WorkState {
 	return st
 }
 
-// code asserts the error is a core.Error with the given code.
 func requireCode(t *testing.T, err error, want Code) {
 	t.Helper()
 	e, ok := err.(*Error)

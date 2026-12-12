@@ -1,9 +1,4 @@
 <script>
-  // Team settings.
-  //
-  // There is no ticket types tab, and there never will be: a ticket is
-  // described by the bucket it sits in, its title and its description
-  // (SPEC.md §5.3).
 
   import { api } from "../lib/api.js";
   import { app, reloadContext } from "../lib/state.svelte.js";
@@ -48,8 +43,6 @@
       [team, states, members] = await Promise.all([
         api.getTeam(teamId), api.listWorkStates(teamId), api.listMembers(teamId),
       ]);
-      // A live notification reloads this screen. Follow the server only while
-      // the field is untouched, or a rename in progress is typed over.
       if (teamName === loadedName) teamName = team.name;
       loadedName = team.name;
       error = null;
@@ -59,7 +52,6 @@
   }
 
   load();
-  // Its own team's changes, and the users its members are.
   $effect(() => onNotify(load, (n) => !n.teamId || n.teamId === teamId));
 
   const guard = async (fn) => {
@@ -78,8 +70,6 @@
     return `Board column ${board.indexOf(s) + 1}`;
   }
 
-  // A drop renumbers every state whose position changed. The role is sent back
-  // unchanged: the handler refuses any change leaving a role unfilled.
   function dropOn(target) {
     if (!dragged || dragged.id === target.id) return;
     const order = states.filter((s) => s.id !== dragged.id);

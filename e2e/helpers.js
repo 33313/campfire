@@ -1,24 +1,15 @@
-// Every test works in a team of its own, so it sees nothing another test made
-// and runs alone (-g) or in any order.
-
 export const ROOT = { username: "root", password: "correct horse battery" };
 
-// A 2×2 PNG.
 export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNBgAAEnICff5q7YNAAAAAElFTkSuQmCC", "base64");
 
-// The JSON a write answered, or a throw naming what was refused, so a failed
-// setup fails here and not at a locator further on.
 async function ok(res) {
   if (!res.ok()) throw new Error(`${res.url()}: ${res.status()} ${await res.text()}`);
   return res.json();
 }
 
-// Signs the page in as root, bootstrapping the instance first if no test has,
-// and makes a new team. page.request shares the page's cookies, so its writes
-// are root's.
 export async function newTeam(page) {
-  await page.request.post("/api/instance/bootstrap", { data: ROOT }); // refused once there is an account
+  await page.request.post("/api/instance/bootstrap", { data: ROOT });
   await ok(await page.request.post("/api/auth/signin", { data: ROOT }));
   const shortCode = Array.from({ length: 5 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("");
   const team = await ok(await page.request.post("/api/teams", { data: { name: `Team ${shortCode}`, shortCode } }));

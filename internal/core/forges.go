@@ -12,19 +12,8 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// Forges (DEV-114). An instance administrator connects GitHub, Forgejo or
-// GitLab with an access token. From then on a pull request whose title names
-// an item, at its start or its end, is listed on that item, and its state
-// with it.
-//
-// Pull requests are written by nobody: the events carry no actor, the way
-// the forge, not a user, made the change.
-
-// CheckToken tries a forge's token, and says whose it is: a token that does
-// not work is refused before it is kept.
 type CheckToken func(context.Context, store.Forge) (account string, err error)
 
-// Forges are the connections, for the administration screen.
 func (s *Service) Forges(ctx context.Context, a Actor) ([]store.Forge, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -36,7 +25,6 @@ func (s *Service) Forges(ctx context.Context, a Actor) ([]store.Forge, error) {
 	return out, err
 }
 
-// Forge is one connection, token included, for a caller about to read it.
 func (s *Service) Forge(ctx context.Context, a Actor, id int64) (store.Forge, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return store.Forge{}, err
@@ -44,23 +32,16 @@ func (s *Service) Forge(ctx context.Context, a Actor, id int64) (store.Forge, er
 	return s.LoadForge(ctx, id)
 }
 
-// LoadForge is one connection with its secrets, for checking a delivery,
-// which carries no session.
 func (s *Service) LoadForge(ctx context.Context, id int64) (store.Forge, error) {
 	f, err := store.LoadForge(ctx, s.DB.R, id)
 	return f, mapErr(err)
 }
 
-// LoadForges is every connection with its secrets, for reading them on a
-// timer.
 func (s *Service) LoadForges(ctx context.Context) ([]store.Forge, error) {
 	out, err := store.ListForges(ctx, s.DB.R)
 	return out, mapErr(err)
 }
 
-// forgeURL is the address a forge of this kind is reached at: its hosted one
-// when none is given, otherwise a scheme and a host, and a path for one
-// served under one.
 func forgeURL(kind, raw string) (string, error) {
 	def, ok := forge.Hosted(kind)
 	if !ok {
@@ -76,8 +57,6 @@ func forgeURL(kind, raw string) (string, error) {
 	return u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/"), nil
 }
 
-// AddForge keeps a connection whose token `check` accepts, and makes the
-// secret its webhook signs with.
 func (s *Service) AddForge(ctx context.Context, a Actor, f store.Forge, check CheckToken) (store.Forge, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return f, err
@@ -122,8 +101,6 @@ func newSecret() string {
 	return hex.EncodeToString(b)
 }
 
-// RotateForgeSecret makes a new webhook secret, to be shown once. Deliveries
-// signed with the old one are refused from now on.
 func (s *Service) RotateForgeSecret(ctx context.Context, a Actor, id int64) (string, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return "", err
@@ -139,8 +116,6 @@ func (s *Service) RotateForgeSecret(ctx context.Context, a Actor, id int64) (str
 	return secret, err
 }
 
-// SetForgeToken replaces a connection's token with one `check` accepts,
-// keeping its webhook.
 func (s *Service) SetForgeToken(ctx context.Context, a Actor, id int64, token string, check CheckToken) error {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return err
@@ -165,7 +140,6 @@ func (s *Service) SetForgeToken(ctx context.Context, a Actor, id int64, token st
 	})
 }
 
-// DeleteForge stops reading a forge. Its pull requests stay on their items.
 func (s *Service) DeleteForge(ctx context.Context, a Actor, id int64) error {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return err
@@ -179,7 +153,6 @@ func (s *Service) DeleteForge(ctx context.Context, a Actor, id int64) error {
 	})
 }
 
-// MarkSynced records how a sync of a forge ended.
 func (s *Service) MarkSynced(ctx context.Context, id int64, syncErr error) error {
 	msg := ""
 	if syncErr != nil {
@@ -190,15 +163,6 @@ func (s *Service) MarkSynced(ctx context.Context, id int64, syncErr error) error
 	})
 }
 
-// ApplyPullRequest brings one pull request's links up to date with its
-// title, `identifiers` being the items the title names. Items it changes are
-// notified, so open screens refetch, but nothing is written to the log: the
-// forge is the record of what happened to a pull request.
-//
-// A delivery for a forge that is gone is dropped. One older than what is
-// stored is dropped too: deliveries arrive out of order, and a sync reads
-// what a webhook already wrote. A pull request that names no item is not
-// kept at all.
 func (s *Service) ApplyPullRequest(ctx context.Context, forgeID int64, pr store.PullRequest, identifiers []string) error {
 	return s.write(ctx, Actor{}, func(t *wtx) error {
 		if _, err := store.LoadForge(ctx, t.Tx, forgeID); errors.Is(err, store.ErrNotFound) {
@@ -206,7 +170,7 @@ func (s *Service) ApplyPullRequest(ctx context.Context, forgeID int64, pr store.
 		} else if err != nil {
 			return err
 		}
-		want := map[int64]int64{} // item → its team
+		want := map[int64]int64{}
 		for _, id := range identifiers {
 			if it, err := store.ItemByIdentifier(ctx, t.Tx, id); err == nil {
 				want[it.ID] = it.TeamID
@@ -218,9 +182,8 @@ func (s *Service) ApplyPullRequest(ctx context.Context, forgeID int64, pr store.
 		if err != nil {
 			return err
 		}
-		// A poll re-reads what it already has; only a newer copy is news.
 		newer := prID == 0 || pr.UpdatedAt > at
-		var have map[int64]int64 // item → its team, as want
+		var have map[int64]int64
 		if prID != 0 {
 			if have, err = store.PullRequestItems(ctx, t.Tx, prID); err != nil {
 				return err
@@ -258,7 +221,6 @@ func (s *Service) ApplyPullRequest(ctx context.Context, forgeID int64, pr store.
 				return err
 			}
 		}
-		// A pull request that no longer names anything is no longer kept.
 		return store.DeletePullRequestIfUnlinked(ctx, t.Tx, prID)
 	})
 }

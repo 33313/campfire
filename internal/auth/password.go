@@ -1,5 +1,3 @@
-// Package auth holds the credential primitives: password hashing, opaque
-// tokens, and the second factor. It knows nothing about the database.
 package auth
 
 import (
@@ -13,23 +11,16 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2id parameters. Roughly 64 MiB and a few tens of milliseconds on an
-// ordinary machine, which is the right shape for a sign-in on a self-hosted
-// instance: expensive enough to matter offline, cheap enough that a team of
-// fifty signing in at nine o'clock does not notice.
 const (
 	argonTime    = 2
-	argonMemory  = 64 * 1024 // KiB
+	argonMemory  = 64 * 1024
 	argonThreads = 4
 	argonKeyLen  = 32
 	saltLen      = 16
 )
 
-// ErrBadHash is returned when a stored hash cannot be parsed.
 var ErrBadHash = errors.New("password hash is malformed")
 
-// HashPassword returns an encoded argon2id hash carrying its own parameters,
-// so that raising them later leaves existing hashes verifiable.
 func HashPassword(password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
@@ -42,7 +33,6 @@ func HashPassword(password string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
-// VerifyPassword reports whether password matches encoded.
 func VerifyPassword(encoded, password string) (bool, error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {

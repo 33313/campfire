@@ -1,7 +1,3 @@
-// Package updates asks GitHub, every three hours, whether a newer release
-// exists.
-//
-// The checker keeps release discovery separate from installing a binary.
 package updates
 
 import (
@@ -16,12 +12,8 @@ import (
 	"time"
 )
 
-// LatestURL is the releases API for this repository. A public repository's
-// releases need no token.
 const LatestURL = "https://api.github.com/repos/33313/campfire/releases/latest"
 
-// Often enough that a check failed while the network was down (at boot, say)
-// does not hide a release for long (DEV-172). One small request each time.
 const interval = 3 * time.Hour
 
 type Release struct {
@@ -30,10 +22,9 @@ type Release struct {
 	Checked time.Time `json:"checked"`
 }
 
-// Checker holds what the last check found.
 type Checker struct {
 	Current string
-	URL     string // LatestURL, or a test server
+	URL     string
 
 	mu      sync.Mutex
 	running bool
@@ -43,7 +34,6 @@ type Checker struct {
 
 func New(current string) *Checker { return &Checker{Current: current, URL: LatestURL} }
 
-// Run checks now and then every interval until ctx ends.
 func (c *Checker) Run(ctx context.Context, checked func()) {
 	c.mu.Lock()
 	c.running = true
@@ -102,10 +92,9 @@ func (c *Checker) fetch(ctx context.Context) (*Release, error) {
 	return &Release{Version: body.TagName, URL: body.HTMLURL, Checked: time.Now()}, nil
 }
 
-// Status is what the administration screen shows.
 type Status struct {
 	Current string   `json:"current"`
-	Check   bool     `json:"check"` // updates.check
+	Check   bool     `json:"check"`
 	Latest  *Release `json:"latest,omitempty"`
 	Newer   bool     `json:"newer"`
 	Error   string   `json:"error,omitempty"`
@@ -121,8 +110,6 @@ func (c *Checker) Status() Status {
 	return s
 }
 
-// Newer reports whether release is later than current. A build that is not a
-// version at all ("dev") is never behind: it says nothing rather than guess.
 func Newer(release, current string) bool {
 	r, rPre, ok1 := parse(release)
 	c, cPre, ok2 := parse(current)
@@ -134,8 +121,6 @@ func Newer(release, current string) bool {
 			return r[i] > c[i]
 		}
 	}
-	// v1.2.0 is later than v1.2.0-rc1, and than a build ahead of v1.1.x,
-	// which Go stamps v1.1.1-0.<time>-<commit>.
 	return !rPre && cPre
 }
 

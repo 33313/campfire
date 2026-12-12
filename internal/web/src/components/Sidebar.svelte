@@ -24,15 +24,11 @@
     { icon: "log", label: "Log", href: "/log" },
   ] : []);
 
-  // The backlog count and the views are the sidebar's own, beside whatever
-  // screen is showing, so it hears of its team's changes itself.
   const mine = (n) => !!app.team && n.teamId === app.team.id;
   $effect(() => onNotify(refreshBacklogCount, mine));
   $effect(() => onNotify(() => reloadViews().catch(() => {}),
     (n) => mine(n) && n.kind.startsWith("saved_view.")));
 
-  // A link made before views were switches names one as ?view=: it switches
-  // that view on, and the address goes back to the plain screen.
   $effect(() => {
     const id = +route.search.get("view");
     if (!id || !app.views.some((v) => v.id === id)) return;
@@ -40,9 +36,6 @@
     navigate(route.path, true);
   });
 
-  // The view whose menu is open, and where. A click switches a view on or
-  // off; changing or deleting it is behind a right-click (or the keyboard's
-  // menu key, which fires the same event at no pointer position).
   let viewMenu = $state(null);
   function openViewMenu(e, view) {
     if (!canEditView(view)) return;
@@ -51,19 +44,9 @@
     viewMenu = { view, x: e.clientX || r.left + 16, y: e.clientY || r.bottom };
   }
 
-  // Switching team is a drop-down under the name it changes, not a modal: a
-  // modal takes the whole screen away to answer a question about the sidebar,
-  // and there is nothing to confirm.
   let open = $state(false);
   let menu = $state(null);
 
-  // A drop-down closes when you look away from it. The pointer check is on the
-  // way down and ignores its own panel, or a click on an option would close the
-  // menu before the option was chosen.
-  //
-  // <details> would carry the open state for free, but only hides its panel
-  // through a user-agent rule that any display of ours overrides, so the panel
-  // is drawn when it is open and absent when it is not.
   $effect(() => {
     if (!open) return;
     const away = (e) => { if (!menu?.contains(e.target)) open = false; };
@@ -85,8 +68,6 @@
 
 <aside class="sidebar">
   <div class="sidebar-head">
-    <!-- The fire is lit while the stream is live and flares on each change that
-         arrives; it burns down while the stream is away. -->
     <div class="brand" title={stream.status === "live" ? "Live" : stream.status}>
       {#key stream.beat}
         <Mark size={19} lit={stream.status === "live"} crackle={stream.beat > 0} />
@@ -118,8 +99,6 @@
                 : "You are not in a team."}
             </p>
           {/each}
-          <!-- An instance with no teams has nothing else to offer here, and the
-               administration screen is not where a new administrator looks first. -->
           {#if app.user.isAdmin}
             <button class="team-option" onclick={createTeam}>
               <Icon body={NAV.plus} size={11} />
@@ -150,7 +129,6 @@
           <button class="btn quiet small" style="height:18px;padding:0 4px;font-size:11px"
                   onclick={() => app.viewsOn.forEach((id) => toggleView(id, false))}>All off</button>
         {/if}
-        <!-- A new view starts from no filter; its dialog picks one. -->
         <button class="btn quiet small" title="New view" aria-label="New view"
                 style="height:18px;padding:0 4px" onclick={() => saveNewView(teamId, "")}>
           <Icon body={NAV.plus} size={11} />
@@ -159,8 +137,6 @@
       {#each app.views as v}
         {@const gone = v.missing || []}
         {@const lit = app.viewsOn.includes(v.id)}
-        <!-- A switch, not a place: Board stays where you are, and the views
-             that are on stack onto it. -->
         <button class="nav-item view-switch" class:lit aria-pressed={lit} onclick={() => useView(v)}
                 oncontextmenu={(e) => openViewMenu(e, v)}
                 title={canEditView(v) ? "Right-click to edit or delete" : null}>
@@ -180,8 +156,6 @@
 
   <div class="sidebar-foot">
     {#if teamId}
-      <!-- Its settings are a button on the team's page, as Account is on a
-           profile, so the place stays marked while they are open. -->
       <a class="nav-item"
          class:on={[`/t/${teamId}/profile`, `/t/${teamId}/settings`].includes(route.path)}
          href="/t/{teamId}/profile">
@@ -199,9 +173,6 @@
         <span class="label">Administration</span>
       </a>
     {/if}
-    <!-- Your profile, not your settings: the block shows who you are, and that
-         is the page it goes to. Settings is a button on the profile. Signing
-         out sits beside who you are signed in as. -->
     <div class="whoami">
       <a class="who-link" href="/users/{app.user.username}">
         <Avatar name={app.user.username} size="big" />

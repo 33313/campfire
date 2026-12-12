@@ -1,11 +1,4 @@
 <script>
-  // Campfire's mark: a flame over two crossed logs. It is lit while the live
-  // stream is up and burns down to embers while it is not, so the one piece of
-  // branding on screen is also the one status light nobody has to look for.
-  //
-  // `burning` keeps it flickering: the loader and the sign-in screen, where
-  // there is nothing else to look at. `crackle` flares it once — the sidebar
-  // keys it on the stream, so it flares when anything changes.
   let { size = 16, lit = true, burning = false, crackle = false } = $props();
 </script>
 

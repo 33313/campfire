@@ -6,9 +6,6 @@ import (
 	"errors"
 )
 
-// Comments are markdown, flat, editable, and may be written by any
-// authenticated user regardless of team membership (SPEC.md §5.2, §6.1).
-
 type Comment struct {
 	ID         int64  `json:"id"`
 	ItemID     int64  `json:"itemId"`
@@ -52,8 +49,6 @@ func DeleteComment(ctx context.Context, q Q, id int64) error {
 	return err
 }
 
-// ListComments is keyset-paginated by id, oldest first: a comment thread is
-// read from the top and grows at the bottom.
 func ListComments(ctx context.Context, q Q, itemID, afterID int64, limit int) ([]Comment, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT c.id, c.item_id, c.author_id, u.username, c.body, c.created_at, c.updated_at

@@ -1,17 +1,3 @@
-// Descriptions and comments are Markdown (SPEC.md §6.1), and are read
-// rendered (DEV-76).
-//
-// micromark is CommonMark plus GitHub's tables, strikethrough, task lists and
-// bare links. It escapes any HTML in the text and drops a link whose address
-// would run script, so what it returns is safe to set as HTML. Then three
-// things are done to it:
-//   - an identifier of a team on this instance, SOL-42, links to its item;
-//   - a link off the instance opens in a new tab;
-//   - a picture from off the instance becomes a link to it. Drawing it would
-//     have every reader's browser fetch from a third party, which is why an
-//     avatar is never a URL either. One pasted here (DEV-40) is drawn, and
-//     opens at full size in a new tab.
-
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { app } from "./state.svelte.js";
@@ -22,11 +8,8 @@ const away = (url) => new URL(url, location.href).origin !== location.origin;
 
 export const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/** The HTML for a Markdown text. `anchors` gives each section heading an id
-    to link to: only for a text of ours, as one in a description could take an
-    id the page already has. */
 export function markdown(text, anchors = false) {
-  const t = document.createElement("template"); // inert: nothing in it loads
+  const t = document.createElement("template");
   t.innerHTML = micromark(text || "", OPTIONS);
   const page = t.content;
   if (anchors) for (const h of page.querySelectorAll("h2")) h.id = slug(h.textContent);

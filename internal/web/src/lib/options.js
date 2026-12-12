@@ -1,5 +1,3 @@
-// The option lists the pick and bulk-edit dialogs are handed.
-
 import { offeredBuckets } from "./catalog.svelte.js";
 import { api } from "./api.js";
 import { app } from "./state.svelte.js";
@@ -15,10 +13,6 @@ export function priorityOptions() {
   return [1, 2, 3, 4].map((p) => ({ value: p, label: PRIORITY[p].name, icon: { priority: p } }));
 }
 
-// The buckets picked most often come first (DEV-92). Counted in this browser,
-// so the order costs no query.
-// ponytail: per browser; count tickets per bucket on the server if the order
-// should follow the person from one machine to another.
 const PICKS = "bucketPicks";
 export const byUse = (list) => {
   const n = pref(PICKS, {});
@@ -30,7 +24,6 @@ export function usedBucket(id) {
   setPref(PICKS, n);
 }
 
-/** The buckets to offer; `keep` is the one a card is in, offered done or not. */
 export async function bucketOptions(keep = 0) {
   const list = await offeredBuckets();
   const kept = keep && !list.some((b) => b.id === keep) && await api.getItem(keep).catch(() => null);

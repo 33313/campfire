@@ -1,13 +1,3 @@
-// The values a filter is written with — users, labels, buckets, work states,
-// teams — kept in the client for suggestions and chips (SPEC.md §9.2).
-//
-// The rule that keeps it honest: an event that can change a list marks it
-// stale, and a stale list is refetched the next time something needs it, not
-// when the event arrives. A busy board costs nothing until someone opens a
-// chip. A "too far behind" reset, or a query the server refuses for a name we
-// offered, marks every list stale. And the server resolves every name itself,
-// so a stale list can only leave out a suggestion, never change a result.
-
 import { api } from "./api.js";
 import { app } from "./state.svelte.js";
 import { PRIORITY } from "./icons.js";
@@ -18,10 +8,8 @@ export const lists = $state({ buckets: null, states: null });
 const stale = new Set(["buckets", "states"]);
 const inflight = {};
 let offeredRequest;
-let statesOf = null; // the team the states are of: another team's are stale
+let statesOf = null;
 
-// Which lists an event kind can change. A notification does not say whether
-// an item is a bucket, so every item event marks the buckets.
 const MARKS = {
   "item.created": ["buckets"], "item.updated": ["buckets"], "item.deleted": ["buckets"],
   "item.label_added": ["labels"], "item.label_removed": ["labels"],
@@ -30,12 +18,10 @@ const MARKS = {
   "user.created": ["users"], "user.updated": ["users"],
 };
 
-/** The stream's notice of an event: the lists it can change are stale. */
 export function notice(kind) {
   for (const list of MARKS[kind] || []) stale.add(list);
 }
 
-/** Everything is stale: after a reset, or a name the server did not know. */
 export function staleAll() {
   for (const list of ["users", "labels", "teams", "buckets", "states"]) stale.add(list);
 }
@@ -50,13 +36,10 @@ const FETCH = {
     lists.states = statesOf ? (await api.listWorkStates(statesOf)) || [] : [];
   },
 };
-// ponytail: buckets come in one page of 200; past that, switch the bucket
-// list to a prefix search on the server.
 
 const LIST = { assignee: "users", reporter: "users", label: "labels", bucket: "buckets",
   state: "states", team: "teams" };
 
-/** Makes sure what a field's values come from is fresh. Call from a handler or an effect. */
 export function ensure(field) {
   refresh(LIST[field]);
 }
@@ -68,24 +51,17 @@ function refresh(list) {
   inflight[list] = FETCH[list]().catch(() => stale.add(list)).finally(() => delete inflight[list]);
 }
 
-/** Every bucket, fresh: what the log's bucket ids and a chosen bucket name. */
 export async function buckets() {
   refresh("buckets");
   await inflight.buckets;
   return lists.buckets || [];
 }
 
-/** The buckets a picker offers, fresh: the server leaves out done ones. */
 export function offeredBuckets() {
-  // Time can hide a bucket without an item event, so revalidate on open.
   return offeredRequest ||= api.listItems({ csql: "kind = bucket", hideDoneBuckets: true }, "", 200)
     .then((page) => page.items || []).catch(() => []).finally(() => { offeredRequest = null; });
 }
 
-/**
- * The values a field offers, as the tokens a query writes them with: a
- * label to show, and a note. Reads only; `ensure` is what fetches.
- */
 export function values(field) {
   switch (field) {
     case "assignee": case "reporter":
@@ -111,7 +87,6 @@ export function values(field) {
 
 const tok = (name) => ({ token: quote(name), label: name });
 
-/** How a chip shows one of its tokens. */
 export function labelOf(field, token) {
   const v = values(field).find((x) => x.token === token);
   if (v) return field === "priority" ? `P${token}` : v.label;

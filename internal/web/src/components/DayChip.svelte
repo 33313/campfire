@@ -3,9 +3,6 @@
   import { NAV } from "../lib/icons.js";
   import { dismiss, under } from "../lib/dismiss.js";
 
-  // A date field of the filter, as a chip: a preset, or a range of days typed
-  // in. Days are the reader's (SPEC.md §9.2). `value` is the chips' state for
-  // the field: { from, to }, { before } or { none }.
   let { field, title, value = null, onchange } = $props();
 
   const PRESETS = {
@@ -42,7 +39,6 @@
     return v.from ? `from ${v.from}` : `until ${v.to}`;
   }
 
-  // Only a plain day goes into the inputs; a relative one is a preset's.
   const plain = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : "");
 
   function show() {

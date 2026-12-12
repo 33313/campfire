@@ -1,5 +1,4 @@
 <script>
-  // Shared inline team picture; the sidebar leaves the fallback blank.
   let { team, size = 24, showCode = true } = $props();
   let dimensions = $derived(`width:${size}px;height:${size}px;flex-basis:${size}px`);
 </script>

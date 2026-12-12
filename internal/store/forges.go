@@ -7,15 +7,10 @@ import (
 	"strconv"
 )
 
-// The forges pull requests are read from (DEV-114), and the pull requests
-// whose titles name items.
-
-// Forge is one connection. Neither the token nor the webhook secret is ever
-// sent to a client; the secret is shown once, when it is made.
 type Forge struct {
 	ID            int64  `json:"id"`
 	Kind          string `json:"kind"`
-	Mode          string `json:"mode"` // poll or webhook
+	Mode          string `json:"mode"`
 	URL           string `json:"url"`
 	Account       string `json:"account"`
 	Token         string `json:"-"`
@@ -38,7 +33,6 @@ func CreateForge(ctx context.Context, q Q, f Forge) (int64, error) {
 	return res.LastInsertId()
 }
 
-// SetForgeToken replaces a token that expired or was revoked.
 func SetForgeToken(ctx context.Context, q Q, id int64, account, token string) error {
 	res, err := q.ExecContext(ctx, `UPDATE forges SET account = ?, token = ? WHERE id = ?`, account, token, id)
 	if err != nil {
@@ -50,8 +44,6 @@ func SetForgeToken(ctx context.Context, q Q, id int64, account, token string) er
 	return nil
 }
 
-// SetForgeSecret replaces a webhook secret that was lost or leaked. A polled
-// forge has none to replace: ErrNotFound.
 func SetForgeSecret(ctx context.Context, q Q, id int64, secret string) error {
 	res, err := q.ExecContext(ctx, `UPDATE forges SET webhook_secret = ? WHERE id = ? AND mode = 'webhook'`, secret, id)
 	if err != nil {
@@ -82,7 +74,6 @@ func LoadForge(ctx context.Context, q Q, id int64) (Forge, error) {
 	return scanForge(q.QueryRowContext(ctx, `SELECT `+forgeColumns+` FROM forges WHERE id = ?`, id))
 }
 
-// ListForges is every forge, oldest first, secrets included.
 func ListForges(ctx context.Context, q Q) ([]Forge, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+forgeColumns+` FROM forges ORDER BY created_at, id`)
 	if err != nil {
@@ -100,8 +91,6 @@ func ListForges(ctx context.Context, q Q) ([]Forge, error) {
 	return out, rows.Err()
 }
 
-// DeleteForge returns the address it was at, or ErrNotFound. Pull requests
-// stay on the items they name.
 func DeleteForge(ctx context.Context, q Q, id int64) (string, error) {
 	var url string
 	err := q.QueryRowContext(ctx, `DELETE FROM forges WHERE id = ? RETURNING url`, id).Scan(&url)
@@ -117,7 +106,6 @@ func MarkSynced(ctx context.Context, q Q, id, at int64, syncErr string) error {
 	return err
 }
 
-// PullRequest is one pull request as an item shows it.
 type PullRequest struct {
 	ID        int64  `json:"id"`
 	Remote    string `json:"-"`
@@ -131,11 +119,8 @@ type PullRequest struct {
 	Manual    bool   `json:"manual,omitempty"`
 }
 
-// Ref is how a pull request is named in the log: acme/web#12.
 func (p PullRequest) Ref() string { return p.Repo + "#" + strconv.FormatInt(p.Number, 10) }
 
-// PullRequestByRemote is the stored pull request's id and updated_at, or 0s
-// when there is none.
 func PullRequestByRemote(ctx context.Context, q Q, remote string) (id, updatedAt int64, err error) {
 	err = q.QueryRowContext(ctx, `SELECT id, updated_at FROM pull_requests WHERE remote = ?`, remote).Scan(&id, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -144,9 +129,6 @@ func PullRequestByRemote(ctx context.Context, q Q, remote string) (id, updatedAt
 	return id, updatedAt, err
 }
 
-// UpsertPullRequest writes a pull request unless the stored copy is newer,
-// in one statement (SPEC.md §13.2 rule 1). It returns the pull request's id,
-// or 0 when this copy was not written.
 func UpsertPullRequest(ctx context.Context, q Q, p PullRequest) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx, `
@@ -165,8 +147,6 @@ func UpsertPullRequest(ctx context.Context, q Q, p PullRequest) (int64, error) {
 	return id, err
 }
 
-// PullRequestItems is the items a pull request is linked to, each with its
-// team.
 func PullRequestItems(ctx context.Context, q Q, prID int64) (map[int64]int64, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT i.id, i.team_id FROM item_pull_requests ip JOIN items i ON i.id = ip.item_id
@@ -204,7 +184,6 @@ func DeletePullRequestIfUnlinked(ctx context.Context, q Q, prID int64) error {
 	return err
 }
 
-// ItemPullRequests is what an item's detail view lists, newest first.
 func ItemPullRequests(ctx context.Context, q Q, itemID int64) ([]PullRequest, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, p.repo, p.number, p.title, p.url, p.state, p.author, p.updated_at, 0

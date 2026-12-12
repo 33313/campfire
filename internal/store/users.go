@@ -6,8 +6,6 @@ import (
 	"errors"
 )
 
-// ErrNotFound is returned by every lookup in this package when the row is
-// absent. Callers turn it into a 404 or a "no such user" as appropriate.
 var ErrNotFound = errors.New("not found")
 
 type User struct {
@@ -39,8 +37,6 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	return u, nil
 }
 
-// CreateUser inserts a user, folding the case-insensitive columns here rather
-// than leaving it to the database (SPEC.md §13.2 rule 4).
 func CreateUser(ctx context.Context, q Q, u User) (int64, error) {
 	res, err := q.ExecContext(ctx, `
 		INSERT INTO users (username, username_folded, password_hash, email, email_folded,
@@ -64,8 +60,6 @@ func UserByUsername(ctx context.Context, q Q, username string) (User, error) {
 		`SELECT `+userColumns+` FROM users WHERE username_folded = ?`, Fold(username)))
 }
 
-// ListUsers returns users after the given id, in id order, at most limit.
-// Keyset, like every unbounded list (SPEC.md §13.2 rule 9).
 func ListUsers(ctx context.Context, q Q, afterID int64, limit int) ([]User, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT `+userColumns+` FROM users WHERE id > ? ORDER BY id LIMIT ?`, afterID, limit)
@@ -84,14 +78,11 @@ func ListUsers(ctx context.Context, q Q, afterID int64, limit int) ([]User, erro
 	return out, rows.Err()
 }
 
-// TeamBadge is one membership as the administration screen's users table
-// shows it: "SOL admin, TERRA member".
 type TeamBadge struct {
 	ShortCode string `json:"shortCode"`
 	Role      string `json:"role"`
 }
 
-// MembershipBadges returns every user's memberships, keyed by user id.
 func MembershipBadges(ctx context.Context, q Q) (map[int64][]TeamBadge, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT m.user_id, t.short_code, m.role
@@ -114,8 +105,6 @@ func MembershipBadges(ctx context.Context, q Q) (map[int64][]TeamBadge, error) {
 	return out, rows.Err()
 }
 
-// LastSeen returns each user's most recent session activity, keyed by user
-// id. A user with no session does not appear.
 func LastSeen(ctx context.Context, q Q) (map[int64]int64, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT user_id, max(last_used_at) FROM sessions GROUP BY user_id`)

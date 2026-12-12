@@ -94,7 +94,6 @@ func TestState(t *testing.T) {
 			t.Errorf("%+v reads %s, want %s", p, got, want)
 		}
 	}
-	// Forgejo says merged in a word.
 	if got := (pullJSON{State: "closed", Merged: true}).value(Forge{}, "a/b").State; got != "merged" {
 		t.Errorf("merged reads %s", got)
 	}
@@ -110,9 +109,6 @@ func TestState(t *testing.T) {
 	}
 }
 
-// fake plays one forge: two repositories, pull requests in one of them
-// paged two at a time, the other's refused, and a token it takes in the
-// forge's own header.
 func fake(t *testing.T, kind string) (*Client, Forge) {
 	var srv *httptest.Server
 	pulls := map[string]string{
@@ -204,7 +200,6 @@ func TestDelivery(t *testing.T) {
 		t.Fatalf("an unsigned delivery gave %v", err)
 	}
 
-	// Forgejo, posting a form, as either forge may be told to.
 	c, f = fake(t, Forgejo)
 	form := "payload=" + url.QueryEscape(pr)
 	h = http.Header{"X-Forgejo-Event": {"pull_request"}, "X-Forgejo-Signature": {sign("s3cret", form)},
@@ -213,7 +208,6 @@ func TestDelivery(t *testing.T) {
 		t.Fatalf("Forgejo: %+v, %v", got, err)
 	}
 
-	// GitLab names the merge request; it is read back for its author.
 	c, f = fake(t, GitLab)
 	hook := `{"object_kind":"merge_request","user":{"username":"someone else"},
 		"project":{"id":10,"path_with_namespace":"acme/web"},"object_attributes":{"id":1,"iid":3}}`
@@ -227,8 +221,6 @@ func TestDelivery(t *testing.T) {
 	}
 }
 
-// GitHub refuses with a 403 when the rate limit runs out: that fails the
-// sync, rather than reading as a repository the token may not see.
 func TestRateLimitIsNotSkipped(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

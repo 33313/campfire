@@ -6,9 +6,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §5.3: a short code is set at creation and MUST NOT change, and MUST
-// NOT be reused after a team is archived — reuse would mint identifiers
-// colliding with the archived team's.
 func TestShortCodesAreUniqueAndSurviveArchival(t *testing.T) {
 	f := newFixture(t)
 	team := f.team("Solstice", "SOL", f.admin)
@@ -28,7 +25,6 @@ func TestShortCodeValidation(t *testing.T) {
 	}
 }
 
-// SPEC.md §7.1: a team MUST always have all four roles filled.
 func TestATeamAlwaysHasAllFourRoles(t *testing.T) {
 	f := newFixture(t)
 	team := f.team("Solstice", "SOL", f.admin)
@@ -37,7 +33,6 @@ func TestATeamAlwaysHasAllFourRoles(t *testing.T) {
 	err := f.UpdateWorkState(f.ctx, f.admin, final.ID, "Done", "", 0)
 	requireCode(t, err, CodeInvalid)
 
-	// The role is still where it was.
 	if got := f.state(team, store.RoleFinal); got.ID != final.ID {
 		t.Fatal("the rolled-back update took the role away anyway")
 	}
@@ -85,8 +80,6 @@ func TestOnlyTeamAdministratorsChangeATeam(t *testing.T) {
 	}
 }
 
-// SPEC.md §5.2: an instance administrator acts as a team administrator
-// anywhere, without being a member of the team.
 func TestInstanceAdministratorActsAsTeamAdministratorAnywhere(t *testing.T) {
 	f := newFixture(t)
 	marta := f.user("marta")
@@ -103,8 +96,6 @@ func TestInstanceAdministratorActsAsTeamAdministratorAnywhere(t *testing.T) {
 	}
 }
 
-// SPEC.md §5.2: a user may belong to any number of teams, with a different
-// role in each.
 func TestRolesAreIndependentPerTeam(t *testing.T) {
 	f := newFixture(t)
 	marta := f.user("marta")
@@ -119,8 +110,6 @@ func TestRolesAreIndependentPerTeam(t *testing.T) {
 	requireCode(t, f.RenameTeam(f.ctx, marta, ter.ID, "Terra II"), CodeForbidden)
 }
 
-// A team's picture and description are a team administrator's to write, and
-// anyone's to read (DEV-36).
 func TestTeamProfileIsTheTeamAdministrators(t *testing.T) {
 	w := newWorld(t)
 	if err := w.SetTeamProfile(w.ctx, w.marta, w.sol.ID, "", "we fix boilers"); err == nil {

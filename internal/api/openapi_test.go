@@ -7,13 +7,6 @@ import (
 	"testing"
 )
 
-// SPEC.md §11: the OpenAPI document is the definition of the interface rather
-// than documentation generated from it. That only holds if the two cannot
-// drift, which is what this test is for.
-//
-// SPEC.md §14.1 leans on the same correspondence: every MCP tool must
-// correspond to exactly one operation in the document, and a tool without an
-// operation must not exist.
 func TestEveryRouteHasAnOperationAndViceVersa(t *testing.T) {
 	doc, err := os.ReadFile("../../api/openapi.yaml")
 	if err != nil {
@@ -47,8 +40,6 @@ func TestEveryRouteHasAnOperationAndViceVersa(t *testing.T) {
 	}
 }
 
-// Every operation must say whether an agent can reach it, because the agent
-// tool list is derived from that (SPEC.md §14.3).
 func TestEveryOperationDeclaresAgentExposure(t *testing.T) {
 	doc, err := os.ReadFile("../../api/openapi.yaml")
 	if err != nil {
@@ -77,9 +68,6 @@ func TestEveryOperationDeclaresAgentExposure(t *testing.T) {
 	}
 }
 
-// parseOperations reads "METHOD /path" pairs out of the document's paths
-// section. The file is ours and its shape is fixed, so this is a scanner
-// rather than a YAML dependency.
 func parseOperations(t *testing.T, doc string) map[string]bool {
 	t.Helper()
 	methods := map[string]bool{"get": true, "post": true, "put": true, "patch": true, "delete": true}
@@ -92,7 +80,7 @@ func parseOperations(t *testing.T, doc string) map[string]bool {
 			continue
 		}
 		if inPaths && len(line) > 0 && line[0] != ' ' && line[0] != '#' {
-			break // a new top-level key, so the paths section is over
+			break
 		}
 		if !inPaths {
 			continue

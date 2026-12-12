@@ -8,18 +8,12 @@ import (
 	"strings"
 )
 
-// Appearance is how bucket icons and colours are offered (DEV-79), and the
-// browser tab's title and icon (DEV-178).
 type Appearance struct {
 	ColourMode    string   `json:"colourMode"`
 	HiddenGroups  []string `json:"hiddenGroups"`
 	HiddenColours []string `json:"hiddenColours"`
-	// Title is empty for Campfire's own.
-	Title string `json:"title"`
-	// Icon is the address of the instance's own tab icon, empty for
-	// Campfire's mark. It changes whenever the icon does, so the icon can be
-	// kept by the browser for good.
-	Icon string `json:"icon"`
+	Title         string   `json:"title"`
+	Icon          string   `json:"icon"`
 }
 
 func GetAppearance(ctx context.Context, q Q) (Appearance, error) {
@@ -49,7 +43,6 @@ func SetAppearance(ctx context.Context, q Q, a Appearance) error {
 	return err
 }
 
-// TabIcon is the instance's own tab icon, or ErrNotFound while it has none.
 func TabIcon(ctx context.Context, q Q) (Image, error) {
 	var img Image
 	err := q.QueryRowContext(ctx, `SELECT icon_type, icon FROM appearance WHERE icon_type != ''`).
@@ -60,7 +53,6 @@ func TabIcon(ctx context.Context, q Q) (Image, error) {
 	return img, err
 }
 
-// SetTabIcon replaces the tab icon; an empty img removes it.
 func SetTabIcon(ctx context.Context, q Q, img Image, now int64) error {
 	_, err := q.ExecContext(ctx, `
 		INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, icon_type, icon, icon_at)

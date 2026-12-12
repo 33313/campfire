@@ -8,9 +8,6 @@ import (
 	"testing/fstest"
 )
 
-// DEV-184: the page carries the instance's tab title and icon, so a tab shows
-// them before the client starts. A change is in the next page served, under a
-// new ETag, so a browser holding the old page fetches it again.
 func TestThePageCarriesTheTab(t *testing.T) {
 	c := handler(fstest.MapFS{
 		"index.html": {Data: []byte(`<!doctype html><title>{{.Title}}</title><link rel="icon" href="{{.Icon}}">`)},

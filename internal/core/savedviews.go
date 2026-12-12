@@ -9,15 +9,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// A saved view is a name attached to a CSQL query (SPEC.md §9.4). It
-// introduces no new filter dimension and no new permission concept.
-//
-// Ownership is one team, set at creation. Creating, editing and deleting are
-// ordinary edit permission — any member or administrator of the owning team —
-// because naming a filter is not an administrative act, and a creator-based
-// rule would strand every view whose author leaves. Every authenticated user
-// may read and apply any view: reading is instance-wide.
-
 type ViewInput struct {
 	TeamID     int64  `json:"teamId"`
 	Name       string `json:"name"`
@@ -26,10 +17,8 @@ type ViewInput struct {
 	Query      string `json:"query"`
 }
 
-// viewQuery is a view's query as stored: canonical, its referents by #id, and
-// those referents; and as the log records it, written as it was typed.
 func (s *Service) viewQuery(ctx context.Context, a Actor, q string) (canonical, typed string, refs []store.Ref, err error) {
-	n, err := s.parseQuery(ctx, a, q, time.UTC) // days stay relative when stored
+	n, err := s.parseQuery(ctx, a, q, time.UTC)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -75,8 +64,6 @@ func (s *Service) CreateSavedView(ctx context.Context, a Actor, in ViewInput) (*
 	return out, err
 }
 
-// UpdateSavedView rewrites a view. Every mutation writes an event: creation,
-// rename, query change, pinning and deletion (SPEC.md §9.4).
 func (s *Service) UpdateSavedView(ctx context.Context, a Actor, id int64, in ViewInput) (*store.SavedView, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
@@ -177,11 +164,6 @@ func (s *Service) ListSavedViews(ctx context.Context, a Actor, teamID int64) ([]
 	return list(v, mapErr(err))
 }
 
-// SavedViewFilter is the filter a stored view applies: its query, which
-// reads `me` as whoever applies it.
-//
-// A view owned by SOL may filter on TERRA's tickets: the owning team governs
-// where the view is listed, not what it may match (SPEC.md §9.4).
 func (s *Service) SavedViewFilter(ctx context.Context, a Actor, id int64) (Filter, error) {
 	if err := requireUser(a); err != nil {
 		return Filter{}, err

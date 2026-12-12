@@ -9,10 +9,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §13.3 rule 4: the restore path MUST be exercised in continuous
-// integration. A backup that has never been restored is not a backup — so this
-// test takes a snapshot, changes the database, restores, and checks the change
-// is gone and the earlier data is back.
 func TestSnapshotAndRestoreRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "campfire.db")
@@ -58,8 +54,6 @@ func TestSnapshotAndRestoreRoundTrip(t *testing.T) {
 	}
 }
 
-// The write-ahead log of the replaced database must not survive the restore:
-// it belongs to a different file with different pages.
 func TestRestoreRemovesTheOldWriteAheadLog(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "campfire.db")
@@ -77,7 +71,6 @@ func TestRestoreRemovesTheOldWriteAheadLog(t *testing.T) {
 	seed(t, db, "b")
 	db.Close()
 
-	// Leave a stale write-ahead log behind, as an unclean shutdown would.
 	if err := os.WriteFile(dbPath+"-wal", []byte("stale"), 0o600); err != nil {
 		t.Fatal(err)
 	}

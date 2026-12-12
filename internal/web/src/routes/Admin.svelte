@@ -1,5 +1,4 @@
 <script>
-  // Instance administration.
 
   import { api } from "../lib/api.js";
   import { onNotify } from "../lib/stream.svelte.js";
@@ -30,7 +29,6 @@
     { id: "backup", label: "Backup and restore" },
     { id: "integrations", label: "Integrations" },
   ];
-  // The sections before DEV-136, for a ?tab= link made then.
   const MOVED = { users: "people", teams: "people", updates: "instance", preferences: "instance" };
 
   const query = new URLSearchParams(location.search);
@@ -57,7 +55,6 @@
         api.getData().catch(() => null),
       ]);
       loaded = true;
-      // A new forge has never been read: read it now, once.
       for (const f of forges || []) {
         if (!f.syncedAt && !autoSynced.has(f.id)) { autoSynced.add(f.id); sync(f); }
       }
@@ -74,8 +71,6 @@
     try { await fn(); await load(); } catch (err) { failure(err); }
   };
 
-  // What the bucket pickers offer (DEV-79). Hiding leaves a picker only: a
-  // bucket that wears a hidden icon or colour keeps it.
   const GROUP_NAMES = { planning: "Planning", signals: "Signals", work: "Work", places: "Places" };
   const MODES = [
     ["palette", "Palette", "The 16 palette colours, minus any hidden below."],
@@ -90,7 +85,6 @@
     try { app.appearance = await api.setAppearance(body); } catch (err) { failure(err); }
   }
 
-  // The browser tab's title and icon (DEV-178).
   let tabTitle = $state(app.appearance.title);
   async function saveTabTitle(e) {
     e.preventDefault();
@@ -109,8 +103,6 @@
     try { app.appearance = await api.removeTabIcon(); } catch (err) { failure(err); }
   }
 
-  // The instance's own icon sets. A prefix is the administrator's to choose:
-  // it is the first half of every key in the set, and never changes.
   let setName = $state("");
   let setPrefix = $state("");
   let setFiles = $state([]);
@@ -141,7 +133,6 @@
     if (ok) try { await api.deleteIconSet(set.id); await reloadSets(); } catch (err) { failure(err); }
   }
 
-  // Forges (DEV-114).
   const FORGES = {
     github: { name: "GitHub", token: "Token scope: pull requests read (classic: repo).",
       hook: "Add the webhook to an organisation or repository (Settings → Webhooks), with Pull requests events. Personal GitHub accounts have no webhooks; use polling." },
@@ -150,8 +141,6 @@
     gitlab: { name: "GitLab", token: "Token scope: read_api.",
       hook: "Add the webhook to a project or group (Settings → Webhooks), with Merge request events." },
   };
-  // What the form offers: the hosted forges, whose address the server knows,
-  // and the self-hosted ones, at the one you give.
   const CHOICES = [
     { id: "github", kind: "github", name: "GitHub", hosted: true },
     { id: "gitlab", kind: "gitlab", name: "GitLab", hosted: true },
@@ -160,8 +149,6 @@
     { id: "gitlab-own", kind: "gitlab", name: "GitLab, self-hosted" },
     { id: "github-own", kind: "github", name: "GitHub Enterprise" },
   ];
-  // GitHub and GitLab are polled or send webhooks. Forgejo takes webhooks
-  // everywhere, profiles included, so it only sends them.
   const pollable = (kind) => kind !== "forgejo";
   let choice = $state(CHOICES[0]);
   let forgeURL = $state("");
@@ -185,7 +172,6 @@
     } catch (err) { failure(err); }
   }
 
-  // The webhook secret is shown once; rotating makes a new one.
   function showSecret(f, secret) {
     return openModal(ShowOnceDialog, {
       title: "Webhook secret",
@@ -228,14 +214,9 @@
     if (ok) guard(() => api.deleteForge(f.id));
   }
 
-  // The backup and update endpoints send RFC 3339 times, not the epoch
-  // microseconds the rest of the API does. Written as everywhere else, not in
-  // the browser's locale, which may write 10.09.31.
   const micros = (t) => Date.parse(t) * 1000;
   const at = (t) => when(micros(t), true);
 
-  // The Instance section's side: one row per thing that can be on or off,
-  // each opening the section that changes it.
   let status = $derived([
     { label: "Snapshots", on: !!snapshots?.enabled, tab: "backup",
       note: !snapshots?.enabled ? "off" : `every ${snapshots.interval}` + (snapshots.snapshots?.length
@@ -265,7 +246,6 @@
     if (res) guard(() => api.createUser(res));
   }
 
-  // A one-time link is shown once; only its hash is kept.
   function showLink(title, invitation) {
     return openModal(ShowOnceDialog, {
       title,
@@ -304,7 +284,6 @@
     try { updates = await api.setAutomaticUpdates(on); } catch (err) { failure(err); }
   }
 
-  // Moving the data restarts the server. Poll until it answers with its directory.
   let moveTo = $state("");
   let moving = $state(false);
   async function moveData(e) {
@@ -334,7 +313,6 @@
     failure("The server has not come back. Check its log.");
   }
 
-  // A moment in this browser's zone, as the datetime input writes it.
   let moment = $state("");
   const local = (t) => {
     const d = new Date(t);
@@ -506,8 +484,6 @@
                           <option value="admin" selected={u.isAdmin}>Administrator</option>
                         </select>
                       </td>
-                      <!-- A membership is "SOL admin"; the code is what the rest
-                           of the interface names a team by. -->
                       <td class="explain">
                         {(u.teams || []).length
                           ? u.teams.map((t) => `${t.shortCode} ${t.role}`).join(", ")

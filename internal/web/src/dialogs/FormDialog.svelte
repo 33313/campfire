@@ -3,7 +3,6 @@
   import Dialog from "../components/Dialog.svelte";
   import { pictures } from "../lib/pictures.js";
 
-  /** A short form in a dialog. Closes with the field values, keyed by name. */
   let { title, fields, explain = null, action = "Save", consequence = null,
         destructive = false, wide = false, close } = $props();
 

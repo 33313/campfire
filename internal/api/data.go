@@ -7,19 +7,13 @@ import (
 	"github.com/33313/campfire/internal/core"
 )
 
-// Data is the instance's data directory (DEV-116).
 type Data struct {
-	Database  string
-	Config    string
-	Snapshots string
-	// MovesSnapshots is true when the snapshots move with the database.
+	Database       string
+	Config         string
+	Snapshots      string
 	MovesSnapshots bool
-	// Fixed is true when the deployment sets the data directory, as the
-	// container image does.
-	Fixed bool
-	// Move validates dir and requests the move. The server restarts to apply
-	// it.
-	Move func(dir string) error
+	Fixed          bool
+	Move           func(dir string) error
 }
 
 func (s *Server) getData(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

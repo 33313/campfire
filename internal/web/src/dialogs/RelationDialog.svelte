@@ -4,8 +4,6 @@
   import RelationList from "../components/RelationList.svelte";
   import { RELATION_LABELS } from "../lib/icons.js";
 
-  /** Add a relation from `item`: a kind, and the other item found by search.
-      Closes with { kind, other }. */
   let { item, close } = $props();
 
   let kind = $state("blocks");

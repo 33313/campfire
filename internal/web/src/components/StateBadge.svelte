@@ -1,7 +1,6 @@
 <script>
   import StatePip from "./StatePip.svelte";
 
-  /** A work state named in a bordered mono box, with a pip on terminal states. */
   let { name, role = null } = $props();
 </script>
 

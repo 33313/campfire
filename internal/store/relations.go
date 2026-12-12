@@ -6,8 +6,6 @@ import (
 	"errors"
 )
 
-// A fixed set of relation types; users cannot define new ones (SPEC.md §8.2).
-// Each edge is stored once, directed, and displayed from both ends.
 const (
 	RelBlocks     = "blocks"
 	RelFollowsUp  = "follows_up"
@@ -15,7 +13,6 @@ const (
 	RelRelatesTo  = "relates_to"
 )
 
-// inverseLabel names the edge as seen from its far end.
 var inverseLabel = map[string]string{
 	RelBlocks:     "blocked_by",
 	RelFollowsUp:  "followed_up_by",
@@ -28,9 +25,6 @@ func ValidRelationKind(kind string) bool {
 	return ok
 }
 
-// StoredRelation is the edge a kind names, seen from the item it is added
-// from: blocked_by is a blocks edge pointing the other way, so it comes back
-// as blocks, reversed.
 func StoredRelation(kind string) (stored string, reversed, ok bool) {
 	if ValidRelationKind(kind) {
 		return kind, false, true
@@ -43,12 +37,6 @@ func StoredRelation(kind string) (stored string, reversed, ok bool) {
 	return "", false, false
 }
 
-// Relation is one edge as shown on one item's detail view. Kind is already
-// resolved to the direction the viewer is looking from: an item that is
-// blocked reports "blocked_by".
-//
-// A relation carries no lifecycle meaning. A blocked-by edge is information
-// and MUST NOT prevent any transition (SPEC.md §8.2).
 type Relation struct {
 	ID         int64  `json:"id"`
 	Kind       string `json:"kind"`
@@ -86,8 +74,6 @@ func RemoveRelation(ctx context.Context, q Q, id int64) error {
 	return err
 }
 
-// ItemRelations returns every edge touching the item, in both directions, each
-// labelled as the viewer sees it.
 func ItemRelations(ctx context.Context, q Q, itemID int64) ([]Relation, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT r.id, r.kind, r.from_item_id = ?, o.id, ot.short_code, o.number, o.title,

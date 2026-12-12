@@ -14,9 +14,6 @@ import (
 	"time"
 )
 
-// fakeForgejo plays a Forgejo whose token "tok" (or "tok2") is marta's and
-// sees one repository with one pull request. It answers as GitHub Enterprise
-// too, under /api/v3.
 func fakeForgejo(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a := r.Header.Get("Authorization"); a != "token tok" && a != "token tok2" && a != "Bearer tok" {
@@ -48,7 +45,7 @@ func (c *client) deliver(path, secret, body string) int {
 	req, _ := http.NewRequest("POST", c.base+path, bytes.NewReader([]byte(body)))
 	req.Header.Set("X-Forgejo-Event", "pull_request")
 	req.Header.Set("X-Forgejo-Signature", hex.EncodeToString(mac.Sum(nil)))
-	res, err := http.DefaultClient.Do(req) // a forge carries no session
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -70,7 +67,6 @@ func TestForgeToPullRequests(t *testing.T) {
 		return prs
 	}
 
-	// A token the forge refuses is not kept.
 	if code, out := c.do("POST", "/api/forges", map[string]string{"kind": "forgejo", "mode": "webhook", "url": fj.URL, "token": "nope"}); code != 400 {
 		t.Fatalf("a bad token got %d %v", code, out)
 	}
@@ -80,8 +76,6 @@ func TestForgeToPullRequests(t *testing.T) {
 	}
 	hook, secret := fmt.Sprintf("/api/forges/%d/webhook", id(f["id"])), f["webhookSecret"].(string)
 
-	// A delivery signed with the forge's secret is taken; one that is not is
-	// refused.
 	pr := `{"action":"opened","repository":{"full_name":"acme/web"},
 		"pull_request":{"id":500,"number":1,"title":"SOL-1: the work","state":"open","draft":true,
 		"html_url":"https://forge.test/acme/web/pulls/1","updated_at":"2026-10-06T00:00:00Z","user":{"login":"marta"}}}`
@@ -95,7 +89,6 @@ func TestForgeToPullRequests(t *testing.T) {
 		t.Fatalf("the ticket lists %v", prs)
 	}
 
-	// A sync finds what no delivery brought.
 	synced := c.must("POST", fmt.Sprintf("/api/forges/%d/sync", id(f["id"])), nil)
 	if synced["syncError"] != nil || synced["syncedAt"] == nil {
 		t.Fatalf("sync %v", synced)
@@ -104,7 +97,6 @@ func TestForgeToPullRequests(t *testing.T) {
 		t.Fatalf("after a sync the ticket lists %v", item())
 	}
 
-	// The secret is shown once, never again.
 	if list := c.must("GET", "/api/forges", nil)["list"].([]any); list[0].(map[string]any)["webhookSecret"] != nil {
 		t.Fatalf("the list shows the secret: %v", list)
 	}
@@ -115,7 +107,6 @@ func TestForgeToPullRequests(t *testing.T) {
 		t.Fatalf("a new token showed the secret: %v", again)
 	}
 
-	// Rotated: the old secret stops working, the new one is shown once.
 	rotated := c.must("POST", fmt.Sprintf("/api/forges/%d/secret", id(f["id"])), nil)["webhookSecret"].(string)
 	if rotated == secret || c.deliver(hook, secret, pr) != http.StatusUnauthorized {
 		t.Fatal("the old secret still works")
@@ -125,7 +116,6 @@ func TestForgeToPullRequests(t *testing.T) {
 		t.Fatalf("a delivery with the new secret got %d", code)
 	}
 
-	// Removed: its deliveries go nowhere, and what it listed stays.
 	c.must("DELETE", fmt.Sprintf("/api/forges/%d", id(f["id"])), nil)
 	if list := c.must("GET", "/api/forges", nil)["list"].([]any); len(list) != 0 {
 		t.Fatalf("forges %v", list)
@@ -138,8 +128,6 @@ func TestForgeToPullRequests(t *testing.T) {
 	}
 }
 
-// A polled forge is read on a timer, as often as it asked; a webhook one is
-// left to its webhook.
 func TestPollReadsPolledForges(t *testing.T) {
 	c, _, srv := newTestServer(t)
 	fake := fakeForgejo(t)
@@ -153,7 +141,6 @@ func TestPollReadsPolledForges(t *testing.T) {
 	if gh["webhookSecret"] != nil || hooked["webhookSecret"] == nil {
 		t.Fatalf("secrets: polled %v, webhook %v", gh["webhookSecret"], hooked["webhookSecret"])
 	}
-	// A polled forge refuses deliveries: nothing could sign them.
 	if code := c.deliver(fmt.Sprintf("/api/forges/%d/webhook", id(gh["id"])), "", `{}`); code != http.StatusUnauthorized {
 		t.Fatalf("a delivery to a polled forge got %d", code)
 	}
@@ -171,7 +158,6 @@ func TestPollReadsPolledForges(t *testing.T) {
 	if first[id(gh["id"])] == nil || first[id(hooked["id"])] != nil {
 		t.Fatalf("after a poll, synced %v", first)
 	}
-	// Not due again until its 15 minutes are up.
 	if again := synced(time.Now().Add(14 * time.Minute)); again[id(gh["id"])] != first[id(gh["id"])] {
 		t.Fatal("polled before it was due")
 	}

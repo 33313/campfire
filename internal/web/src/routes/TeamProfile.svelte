@@ -1,11 +1,4 @@
 <script>
-  // A team as the rest of the instance sees it, at /t/<id>/profile: its
-  // picture, what it does, who is in it, and what it has been doing.
-  //
-  // The same page as a person's profile, for the same reason: reading is
-  // instance-wide (SPEC.md §3.2). A team administrator edits the picture and
-  // the description where they are read; everything else about a team is in
-  // its settings.
 
   import { api } from "../lib/api.js";
   import { app, reloadContext } from "../lib/state.svelte.js";
@@ -44,14 +37,11 @@
   }
 
   load();
-  ensure("bucket"); // the bucket ids the activity carries resolve against this
-  // Its own team's changes, and the users its members are.
+  ensure("bucket");
   $effect(() => onNotify(load, (n) => !n.teamId || n.teamId === teamId));
 
   let acting = $derived(app.user.isAdmin
     || app.teams.some((m) => m.teamId === teamId && m.role === "admin"));
-
-  // Editing -----------------------------------------------------------------
 
   const DESCRIPTION = 1000;
 
@@ -62,7 +52,7 @@
     try {
       await api.updateTeam(teamId, body);
       await load();
-      await reloadContext(teamId); // the team list is where the sidebar reads it
+      await reloadContext(teamId);
       return true;
     } catch (err) {
       failure(err);

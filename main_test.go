@@ -15,10 +15,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// The subcommand is read whether it leads or follows the flags. Reading it
-// only in the leading position left "campfire -config x snapshot" starting a
-// server, which is how CI's snapshot step came to bind a port instead of
-// writing a file.
 func TestSubcommandIsReadOnEitherSideOfTheFlags(t *testing.T) {
 	for _, args := range [][]string{
 		{"init", "-config", "%s"},
@@ -38,8 +34,6 @@ func TestSubcommandIsReadOnEitherSideOfTheFlags(t *testing.T) {
 	}
 }
 
-// The version is asked for most when something is wrong, so a configuration
-// file that does not parse must not stand in the way of it.
 func TestVersionNeedsNoConfiguration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.json")
 	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
@@ -64,8 +58,6 @@ func TestAnArgumentNothingReadsIsRefused(t *testing.T) {
 	}
 }
 
-// -data sets the directory for the configuration file, and the default
-// directory for the database and snapshots.
 func TestDataDirectoryHoldsEverything(t *testing.T) {
 	dir := t.TempDir()
 	if err := run([]string{"init", "-data", dir}); err != nil {
@@ -80,8 +72,6 @@ func TestDataDirectoryHoldsEverything(t *testing.T) {
 	}
 }
 
-// DEV-116: moving the data copies the database and snapshots, points the
-// configuration file at the copy, and keeps the old files.
 func TestMovingTheDataDirectory(t *testing.T) {
 	old, to := t.TempDir(), filepath.Join(t.TempDir(), "elsewhere")
 	configPath := filepath.Join(old, "campfire.json")
@@ -139,9 +129,6 @@ func TestMovingTheDataDirectory(t *testing.T) {
 	}
 }
 
-// SPEC.md §13.3: the restore path is exercised in CI. A snapshot taken from
-// the command line is restored over later writes and brings back exactly what
-// it held. Restoring to a moment is internal/backup's TestReplicaRestoresToAMoment.
 func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "campfire.db")
@@ -195,7 +182,6 @@ func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 	}
 	create("after the snapshot")
 
-	// A bare name is looked up in the snapshot directory.
 	if err := run([]string{"-config", cfg, "restore", filepath.Base(taken[0].Path)}); err != nil {
 		t.Fatal(err)
 	}
@@ -213,9 +199,6 @@ func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 	})
 }
 
-// Opening an older file snapshots it before migrating. That snapshot restores
-// with the older schema, a newer binary's file is refused with its name, and
-// restoring it with this binary migrates it again, through the same path.
 func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "campfire.db")
@@ -254,7 +237,7 @@ func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {
 		oldDB.Close()
 		t.Fatal(err)
 	}
-	oldDB.Close() // a v1 file from before versions were recorded
+	oldDB.Close()
 	if err := run([]string{"-config", cfg, "check"}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,8 +266,6 @@ func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {
 	}
 }
 
-// A moment is written with its zone or in this machine's, and -at belongs to
-// restore alone.
 func TestRestoreAtReadsAMoment(t *testing.T) {
 	for _, s := range []string{"2026-10-03T14:05:00+02:00", "2026-10-03 14:05", "2026-10-03 14:05:09"} {
 		if _, err := parseMoment(s); err != nil {

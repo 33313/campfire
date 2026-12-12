@@ -1,7 +1,6 @@
 <script>
   import Dialog from "../components/Dialog.svelte";
 
-  /** A destructive confirm that states its consequence before it happens. */
   let { title, lines = [], counts = null, confirmWord = null,
         consequence = "Permanent", action = "Delete", close } = $props();
 

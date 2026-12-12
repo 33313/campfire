@@ -1,34 +1,23 @@
 name: release
 
-# A merge into main that carries change files is a release (CONTRIBUTING.md
-# "Releases"). The change files' kinds set the version. The release is a commit that turns
-# them into CHANGELOG.md, its tag, the binaries on a GitHub release, and the
-# container image.
 on:
   push:
     branches: [main]
 
-# One release at a time, never cancelled halfway. Merges that land during a run
-# queue behind it, and GitHub keeps only the newest queued run. That loses
-# nothing: a run releases every change file on main, not only its own merge's.
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
   release:
-    # The release commit is pushed with the deploy key, and a push with a
-    # deploy key starts workflows. It has nothing left to release.
     if: ${{ !startsWith(github.event.head_commit.message, 'Release v') }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write # the GitHub release
-      packages: write # the image on ghcr.io
+      contents: write
+      packages: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      # main as it is now, not the commit that started this run: a run that
-      # queued behind another releases on top of that one's release commit.
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -42,8 +31,6 @@ jobs:
             echo "go=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A release commit whose GitHub release is missing, or still a draft,
-          # is one whose publishing failed. Rerunning this workflow finishes it.
           v=$(ls .changes | sed -n 's/^\(v.*\)\.md$/\1/p' | sort -V | tail -1)
           if [ -n "$v" ] && [ "$(git log -1 --format=%s)" = "Release $v" ] &&
              [ "$(gh release view "$v" --json isDraft -q .isDraft 2>/dev/null)" != false ]; then
@@ -65,8 +52,6 @@ jobs:
           node-version: "22"
           cache: npm
 
-      # Committed and tagged here, pushed only once the binaries have built: a
-      # build that fails leaves main as it was, and a rerun starts over.
       - name: Version and changelog
         if: steps.plan.outputs.cut
         run: |
@@ -84,15 +69,10 @@ jobs:
         if: steps.plan.outputs.go
         run: ./build.sh release "$VERSION"
 
-      # The commit and its tag land together or not at all. If main moved
-      # while this ran, the push is refused, and the run the move queued
-      # releases these change files along with its own.
       - name: Push the release commit
         if: steps.plan.outputs.cut
         run: git push --atomic origin HEAD:main "refs/tags/$VERSION"
 
-      # The image goes before the GitHub release: a published release is what
-      # marks the whole thing done.
       - uses: docker/setup-qemu-action@v4
         if: steps.plan.outputs.go
       - uses: docker/setup-buildx-action@v4
@@ -126,14 +106,11 @@ jobs:
           push: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          # BuildKit's default provenance attestation is an extra manifest per
-          # platform, which the registry lists as platform unknown/unknown.
           provenance: false
 
       - name: Publish the GitHub release
         if: steps.plan.outputs.go
         run: |
-          # A draft is what a failed upload leaves behind.
           gh release delete "$VERSION" --yes 2>/dev/null || true
           tail -n +2 ".changes/$VERSION.md" > "$RUNNER_TEMP/notes.md"
           gh release create "$VERSION" dist/* --verify-tag --title "$VERSION" \

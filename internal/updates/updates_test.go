@@ -43,7 +43,6 @@ func TestCheckReadsTheLatestRelease(t *testing.T) {
 	}
 }
 
-// A failed check says why, and keeps what the last good one found.
 func TestAFailedCheckKeepsTheLastAnswer(t *testing.T) {
 	ok := true
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -2,9 +2,6 @@
   import Dialog from "../components/Dialog.svelte";
   import { toast } from "../lib/ui.svelte.js";
 
-  /** A secret shown once: only its hash is kept. `install` is an optional
-      second line — the command that installs the secret somewhere, which
-      needs the two copy buttons told apart. */
   let { title, explain, value, copyLabel = "Copy", install = "", close } = $props();
 
   const copy = (text) => { navigator.clipboard?.writeText(text); toast("Copied"); };

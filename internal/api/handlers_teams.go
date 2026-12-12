@@ -27,9 +27,6 @@ func (s *Server) getTeam(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	return s.svc.Team(r.Context(), a, id)
 }
 
-// updateTeam changes the name, the picture and the
-// description. The short code is not here: it is set at creation and MUST NOT
-// change (SPEC.md §5.3).
 func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -48,8 +45,6 @@ func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, a core.Actor
 			return nil, err
 		}
 	}
-	// The picture and the description are written together; one left out of
-	// the body keeps what the team has.
 	if in.Avatar != nil || in.Description != nil {
 		t, err := s.svc.Team(r.Context(), a, id)
 		if err != nil {
@@ -159,8 +154,6 @@ func (s *Server) deleteState(w http.ResponseWriter, r *http.Request, a core.Acto
 	return nil, s.svc.DeleteWorkState(r.Context(), a, id)
 }
 
-// filterFrom reads a filter out of the query string: a CSQL query in csql
-// (SPEC.md §9.2), the saved views switched on, and the reader's time zone.
 func filterFrom(r *http.Request) core.Filter {
 	return core.Filter{
 		Query:   r.URL.Query().Get("csql"),

@@ -12,19 +12,8 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// Forges (DEV-114): GitHub, Forgejo and GitLab, read with an access token
-// and heard from by a webhook.
-
-// syncWindow is how far back a sync reads pull requests.
 const syncWindow = 90 * 24 * time.Hour
 
-// A forge is either polled, as often as its administrator chose, or told of
-// changes by its webhook. GitHub takes no webhook on a personal account, nor
-// GitLab, on its free tier, on a group: polling is what reaches those, and
-// any forge that cannot reach this instance.
-
-// PollForges looks every minute for polled forges that are due, until ctx
-// ends.
 func (s *Server) PollForges(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -38,10 +27,6 @@ func (s *Server) PollForges(ctx context.Context) {
 	}
 }
 
-// pollOnce reads each polled forge that is due over the whole window. That
-// costs no more requests than reading only what changed, one per repository
-// either way, and re-applying a pull request that did not change is a no-op.
-// How it ended shows on the administration screen.
 func (s *Server) pollOnce(ctx context.Context, now time.Time) {
 	forges, err := s.svc.LoadForges(ctx)
 	if err != nil {
@@ -59,7 +44,6 @@ func toForge(f store.Forge) forge.Forge {
 	return forge.Forge{Kind: f.Kind, URL: f.URL, Token: f.Token, Secret: f.WebhookSecret}
 }
 
-// checkToken asks the forge whose the token is.
 func (s *Server) checkToken(ctx context.Context, f store.Forge) (string, error) {
 	return s.Forges.Account(ctx, toForge(f))
 }
@@ -87,8 +71,6 @@ func (s *Server) addForge(w http.ResponseWriter, r *http.Request, a core.Actor) 
 	return withSecret{f, f.WebhookSecret}, nil
 }
 
-// withSecret is a forge with its webhook secret: sent once, when it is made.
-// A polled forge has none.
 type withSecret struct {
 	store.Forge
 	WebhookSecret string `json:"webhookSecret,omitempty"`
@@ -106,8 +88,6 @@ func (s *Server) rotateForgeSecret(w http.ResponseWriter, r *http.Request, a cor
 	return map[string]string{"webhookSecret": secret}, nil
 }
 
-// setForgeToken replaces a token that expired, keeping the webhook the forge
-// already delivers to.
 func (s *Server) setForgeToken(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -133,10 +113,6 @@ func (s *Server) deleteForge(w http.ResponseWriter, r *http.Request, a core.Acto
 	return nil, s.svc.DeleteForge(r.Context(), a, id)
 }
 
-// syncForge reads back the pull requests of the last syncWindow: what a forge
-// that cannot reach the instance has to be asked for, and what a lost
-// delivery left behind. It runs to the end even if the browser stops
-// waiting, and records how it ended.
 func (s *Server) syncForge(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -171,8 +147,6 @@ func storePR(p forge.PullRequest) store.PullRequest {
 		State: p.State, Author: p.Author, UpdatedAt: p.UpdatedAt.UnixMicro()}
 }
 
-// forgeWebhook takes a forge's deliveries. It is the one route that trusts a
-// secret instead of a session: each forge's own, made when it was connected.
 func (s *Server) forgeWebhook(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := pathID(r, "id")
 	if err != nil {

@@ -10,11 +10,7 @@ import (
 	"github.com/33313/campfire/internal/updates"
 )
 
-// Every route here corresponds to exactly one operation in api/openapi.yaml.
-// The MCP tool list is derived from the same correspondence over the exposed
-// subset (SPEC.md §14.1, §14.3).
 func (s *Server) routes() {
-	// Instance and authentication.
 	s.handle("GET /api/instance", s.getInstance)
 	s.handle("POST /api/instance/bootstrap", s.bootstrap)
 	s.handle("GET /api/instance/updates", s.getUpdates)
@@ -40,7 +36,6 @@ func (s *Server) routes() {
 	s.handle("POST /api/auth/totp/enable", s.enableTOTP)
 	s.handle("POST /api/auth/totp/disable", s.disableTOTP)
 
-	// Users and credentials.
 	s.handle("GET /api/users", s.listUsers)
 	s.handle("GET /api/users/{username}/profile", s.profile)
 	s.handle("POST /api/users", s.createUser)
@@ -52,7 +47,6 @@ func (s *Server) routes() {
 	s.handle("POST /api/agent-tokens", s.issueAgentToken)
 	s.handle("DELETE /api/agent-tokens/{id}", s.revokeAgentToken)
 
-	// Teams, membership and work states.
 	s.handle("GET /api/teams", s.listTeams)
 	s.handle("POST /api/teams", s.createTeam)
 	s.handle("GET /api/teams/{id}", s.getTeam)
@@ -66,7 +60,6 @@ func (s *Server) routes() {
 	s.handle("PATCH /api/states/{id}", s.updateState)
 	s.handle("DELETE /api/states/{id}", s.deleteState)
 
-	// Views over items.
 	s.handle("GET /api/teams/{id}/board", s.board)
 	s.handle("GET /api/teams/{id}/backlog", s.backlog)
 	s.handle("GET /api/teams/{id}/views", s.listViews)
@@ -75,7 +68,6 @@ func (s *Server) routes() {
 	s.handle("DELETE /api/views/{id}", s.deleteView)
 	s.handle("GET /api/buckets", s.bucketIndex)
 
-	// Items.
 	s.handle("GET /api/items", s.listItems)
 	s.handle("GET /api/items/suggestions", s.suggestItems)
 	s.handle("POST /api/items", s.createItem)
@@ -105,13 +97,11 @@ func (s *Server) routes() {
 	s.handle("GET /api/lookup/{identifier}", s.lookup)
 	s.handle("GET /api/labels", s.listLabels)
 
-	// Snapshots.
 	s.handle("GET /api/snapshots", s.listSnapshots)
 	s.handle("POST /api/snapshots", s.createSnapshot)
 	s.handle("DELETE /api/snapshots/{name}", s.deleteSnapshot)
 	s.handle("POST /api/restore", s.restoreSnapshot)
 
-	// Forges (DEV-114).
 	s.handle("GET /api/forges", s.listForges)
 	s.handle("POST /api/forges", s.addForge)
 	s.handle("PATCH /api/forges/{id}", s.setForgeToken)
@@ -120,14 +110,9 @@ func (s *Server) routes() {
 	s.handle("POST /api/forges/{id}/sync", s.syncForge)
 	s.handle("POST /api/forges/{id}/webhook", s.forgeWebhook)
 
-	// The audit log, and the stream that resumes from it.
 	s.handle("GET /api/log", s.log)
-	// Live updates are not described by the OpenAPI document, which does not
-	// usefully describe a long-lived stream. Their contract is SPEC.md §12.
 	s.mux.HandleFunc("GET /api/stream", s.streamHandler)
 }
-
-// Instance and authentication.
 
 func (s *Server) getInstance(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	needs, err := s.svc.NeedsBootstrap(r.Context())
@@ -170,8 +155,6 @@ func (s *Server) setThemes(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return nil, s.svc.SetThemeSettings(r.Context(), a, r.PathValue("scope"), in)
 }
 
-// setAppearance hides icon groups and colours from pickers and picks the
-// colour mode (DEV-79).
 func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	var in core.AppearancePatch
 	if err := decode(r, &in); err != nil {
@@ -179,9 +162,6 @@ func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Ac
 	}
 	return s.svc.SetAppearance(r.Context(), a, in)
 }
-
-// The browser tab's icon (DEV-178). The body of an upload is the icon itself,
-// as with a picture.
 
 func (s *Server) getTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	img, err := s.svc.TabIcon(r.Context())
@@ -202,8 +182,6 @@ func (s *Server) setTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor
 func (s *Server) removeTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	return s.svc.RemoveTabIcon(r.Context(), a)
 }
-
-// An instance's own bucket icons (DEV-79).
 
 func (s *Server) createIconSet(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	var in core.NewIconSet
@@ -233,7 +211,6 @@ func (s *Server) deleteIconSet(w http.ResponseWriter, r *http.Request, a core.Ac
 	return nil, s.svc.DeleteIconSet(r.Context(), a, id)
 }
 
-// getUpdates says which version this is and whether a newer release exists.
 func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -252,8 +229,6 @@ func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor
 	}{s.Updates.Status(), automatic && s.InstallUpdate != nil, s.UpdateUnavailable}, nil
 }
 
-// setUpdates turns automatic updates on or off (DEV-172). On needs the check
-// running and a binary this instance can replace.
 func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -308,8 +283,6 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, a core.Actor) (a
 	}
 	if res.Token != "" {
 		s.setSession(w, r, res.Token)
-		// The token travels in the cookie only; echoing it into the body would
-		// put a credential somewhere a script can read it.
 		res.Token = ""
 	}
 	return res, nil
@@ -389,8 +362,6 @@ func (s *Server) disableTOTP(w http.ResponseWriter, r *http.Request, a core.Acto
 	return nil, s.svc.DisableTOTP(r.Context(), a, in.Password)
 }
 
-// Users and credentials.
-
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	return s.svc.ListUsers(r.Context(), a, queryInt(r, "after"), int(queryInt(r, "limit")))
 }
@@ -434,8 +405,6 @@ func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request, a core.Ac
 	return nil, s.svc.UpdateProfile(r.Context(), a, in.Email, in.Avatar, in.Bio)
 }
 
-// A user as everyone else sees them, addressed by the name in the URL rather
-// than an id: the address a profile link carries is /users/marta.
 func (s *Server) profile(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	return s.svc.Profile(r.Context(), a, r.PathValue("username"))
 }
@@ -444,9 +413,6 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, a core
 	return s.svc.CreateInvitation(r.Context(), a)
 }
 
-// listAgentTokens defaults to the caller's own tokens. An explicit userId of 0
-// means every token in the instance, which only an instance administrator may
-// ask for (SPEC.md §14.2).
 func (s *Server) listAgentTokens(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	userID := a.UserID
 	if r.URL.Query().Has("userId") {

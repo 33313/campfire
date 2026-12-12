@@ -1,5 +1,4 @@
 <script>
-  // The client: boot, routing and the shell.
 
   import { api, ApiError, forget } from "./lib/api.js";
   import { app, reloadContext, followTeam, setIconSets } from "./lib/state.svelte.js";
@@ -50,8 +49,6 @@
         return;
       }
       try {
-        // Subscribe first, then fetch. Fetching first leaves a window in which
-        // changes are silently lost.
         const session = await api.getSession();
         app.user = session.user;
         openStream();
@@ -70,7 +67,7 @@
 
   async function afterSignIn() {
     needsBootstrap = false;
-    forget(); // what an earlier account was shown is not this one's to see
+    forget();
     openStream();
     await reloadContext();
     await loadThemes().catch(() => {});
@@ -97,13 +94,8 @@
     if (!pick?.path && from?.isConnected) from.focus();
   }
 
-  // The team in context follows the address. Everything per-team the sidebar
-  // draws — the name in the switcher, the views, the backlog count — is read
-  // from app.team. An item's screen follows its own team (Item.svelte).
   $effect(() => followTeam(+(route.path.match(/^\/t\/(\d+)\//)?.[1] || 0)));
 
-  // The one address that is a redirect: land on the board of the team in
-  // context, or on the bucket index when there is no team yet.
   $effect(() => {
     if (booted && app.user && route.path === "/") {
       navigate(app.team ? `/t/${app.team.id}/board` : "/buckets", true);
@@ -122,11 +114,9 @@
     if (path === "/admin") return { c: Admin, p: {} };
     if (path === "/account") return { c: Account, p: {} };
     if (path === "/docs") return { c: Docs, p: {} };
-    // A profile is addressed by name: /users/marta is the link a person hands over.
     if ((m = path.match(/^\/users\/([^/]+)$/))) {
       return { c: Profile, p: { username: decodeURIComponent(m[1]) } };
     }
-    // The old /bucket/<id> address: a bucket's detail is the item screen.
     if ((m = path.match(/^\/bucket\/(\d+)$/))) return { c: Item, p: { bucketId: +m[1] } };
     if ((m = path.match(IDENTIFIER))) return { c: Item, p: { identifier: m[1] } };
     return null;
@@ -136,8 +126,6 @@
 <svelte:window onkeydown={quickKey} />
 
 {#if !booted}
-  <!-- Kindling: the fire, burning, while the client boots. It shows only once
-       the boot has taken long enough to be noticed. -->
   <div class="signin"><div class="loader" role="status" aria-label="Loading">
     <Mark size={32} burning />
   </div></div>

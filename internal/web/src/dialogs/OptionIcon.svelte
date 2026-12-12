@@ -4,7 +4,6 @@
   import BucketIcon from "../components/BucketIcon.svelte";
   import StatePip from "../components/StatePip.svelte";
 
-  /** The little mark on an option row, named rather than passed as a node. */
   let { icon } = $props();
 </script>
 

@@ -18,16 +18,12 @@ func validateShortCode(code string) error {
 			return invalidField("shortCode", "a short code is letters and digits only")
 		}
 	}
-	// The identifier is <code>-<number>, so a code ending in a digit would
-	// make SOL1-2 and SOL-12 ambiguous to any eye reading it back.
 	if last := code[len(code)-1]; last >= '0' && last <= '9' {
 		return invalidField("shortCode", "a short code may not end with a digit")
 	}
 	return notReserved("shortCode", code)
 }
 
-// CreateTeam gives the team the six work states of SPEC.md §7.1 and makes its
-// creator an administrator of it.
 func (s *Service) CreateTeam(ctx context.Context, a Actor, name, shortCode string) (*store.Team, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -66,9 +62,6 @@ func (s *Service) CreateTeam(ctx context.Context, a Actor, name, shortCode strin
 	return out, err
 }
 
-// Reading is instance-wide, so every list here is open to any authenticated
-// user (SPEC.md §3.2). Permissions govern writing.
-
 func (s *Service) ListTeams(ctx context.Context, a Actor, includeArchived bool) ([]store.Team, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
@@ -88,7 +81,6 @@ func (s *Service) Team(ctx context.Context, a Actor, id int64) (*store.Team, err
 	return &team, nil
 }
 
-// MyTeams is what the sidebar is drawn from.
 func (s *Service) MyTeams(ctx context.Context, a Actor) ([]store.Member, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
@@ -97,8 +89,6 @@ func (s *Service) MyTeams(ctx context.Context, a Actor) ([]store.Member, error) 
 	return list(m, mapErr(err))
 }
 
-// RenameTeam changes the name. The short code is set at creation and MUST NOT
-// change (SPEC.md §5.3), so there is no operation here that changes it.
 func (s *Service) RenameTeam(ctx context.Context, a Actor, teamID int64, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -123,9 +113,6 @@ func (s *Service) RenameTeam(ctx context.Context, a Actor, teamID int64, name st
 	})
 }
 
-// SetTeamProfile sets the picture and the description a team's profile page
-// shows. They are held to the same bounds as a user's picture and bio: the
-// picture ships with every team list, and the description is a paragraph.
 func (s *Service) SetTeamProfile(ctx context.Context, a Actor, teamID int64, avatar, description string) error {
 	if err := validateAvatar(avatar); err != nil {
 		return err
@@ -210,9 +197,6 @@ func (s *Service) RemoveMember(ctx context.Context, a Actor, teamID, userID int6
 	})
 }
 
-// Work states. A team MUST always have all four roles filled (SPEC.md §7.1),
-// which is enforced here on every change rather than only on creation.
-
 func (s *Service) ListWorkStates(ctx context.Context, a Actor, teamID int64) ([]store.WorkState, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
@@ -242,8 +226,6 @@ func (s *Service) CreateWorkState(ctx context.Context, a Actor, teamID int64, na
 			return err
 		}
 		if role != "" {
-			// Roles are exclusive. Moving one is an edit of the state that
-			// holds it, not a second holder.
 			for _, e := range existing {
 				if e.Role == role {
 					return errf(CodeConflict, "%q already holds the %s role", e.Name, role)
@@ -264,8 +246,6 @@ func (s *Service) CreateWorkState(ctx context.Context, a Actor, teamID int64, na
 	return out, err
 }
 
-// UpdateWorkState renames, re-roles or repositions a state, and refuses any
-// change that would leave one of the four roles unfilled.
 func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, name, role string, position int64) error {
 	if role != "" && !validRole(role) {
 		return invalidField("role", "a role is default, accepted, rejected or final")
@@ -295,8 +275,6 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 		if position > 0 {
 			st.Position = position
 		}
-		// The state currently holding the role being taken loses it, so that
-		// one edit is one intent rather than two round trips.
 		if role != "" {
 			for _, e := range before {
 				if e.Role == role && e.ID != st.ID {
@@ -313,8 +291,6 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 		if err := s.requireAllRoles(ctx, t, st.TeamID); err != nil {
 			return err
 		}
-		// A reorder changes neither the name nor the role, and logging
-		// "In Progress → In Progress" says nothing. Record what moved.
 		field, oldValue, newValue := "state", old.Name+" "+old.Role, st.Name+" "+st.Role
 		if old.Name == st.Name && old.Role == st.Role {
 			field = "order"
@@ -348,9 +324,6 @@ func (s *Service) DeleteWorkState(ctx context.Context, a Actor, stateID int64) e
 	})
 }
 
-// requireAllRoles holds SPEC.md §7.1's standing invariant: a team always has
-// all four roles filled. Checked after the write, inside the transaction, so a
-// change that would break it rolls back.
 func (s *Service) requireAllRoles(ctx context.Context, t *wtx, teamID int64) error {
 	states, err := store.ListWorkStates(ctx, t.Tx, teamID)
 	if err != nil {

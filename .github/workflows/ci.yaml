@@ -1,29 +1,16 @@
 name: ci
 
-# Pull requests only. Merging into main is gated on these checks passing on the
-# pull request, so running them again on the merge commit tests a tree that has
-# already been tested and delays nothing but the next run.
 on: pull_request
 
-# A push that supersedes an earlier one cancels it: the older run is testing a
-# tree nobody will merge.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Pull requests can only read caches made on main, and the only Go cache there
-# is release.yaml's. Building with its flags lets vet, the tests and the e2e
-# binary reuse its compiled packages instead of compiling SQLite from scratch.
 env:
   GOFLAGS: -trimpath
   CGO_ENABLED: "0"
 
 jobs:
-  # Words and other workflows change nothing the tests can see. A pull request
-  # that touches only those skips them; a skipped job still passes as a
-  # required check. Anything not listed here is code, so a new kind of file
-  # runs the tests until it is added. ci.yaml is code: a change to it is
-  # proved by running it.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -54,8 +41,6 @@ jobs:
           node-version: "22"
           cache: npm
 
-      # The client is a build artefact, so it is not in the repository. Build it
-      # first: the binary embeds whatever internal/web/app holds.
       - name: Build the client
         run: npm ci && npm run build
 
@@ -72,19 +57,12 @@ jobs:
       - name: Test
         run: go test ./...
 
-      # The client's CSQL parser answers to the same corpus as the server's
-      # (SPEC.md §9.2).
       - name: Test the client's parser
         run: npm test
 
-      # A required stand-in for test-os until that job is stable enough to be
-      # required itself. The code differs by operating system, never by
-      # architecture, so one type-check per OS finds what would stop the release.
       - name: Compile for Windows and macOS
         run: GOOS=windows go vet ./... && GOOS=darwin GOARCH=arm64 go vet ./...
 
-  # A release ships Windows and macOS binaries, so their tests run there too.
-  # The tests embed no client, so none is built.
   test-os:
     needs: changes
     if: needs.changes.outputs.code
@@ -102,7 +80,6 @@ jobs:
       - name: Test
         run: go test ./...
 
-  # The browser suite, beside the Go checks rather than after them.
   e2e:
     needs: changes
     if: needs.changes.outputs.code
@@ -117,14 +94,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      # The runner's own Google Chrome (playwright.config.js), so no browser
-      # is downloaded. e2e/serve.sh builds the client and the binary.
       - name: End to end
         run: npm ci && npx playwright test
 
-  # The image is a packaging concern: it only changes when the things that go
-  # into it do. It is not a required check, so a pull request that does not
-  # touch them is not waiting on it.
   image:
     runs-on: ubuntu-latest
     steps:

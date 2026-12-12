@@ -5,14 +5,10 @@
   import { dismiss, under } from "../lib/dismiss.js";
   import { app } from "../lib/state.svelte.js";
 
-  // A bucket's icon and colour, picked together because they are seen
-  // together (DEV-79). The field names both; under it hang the icons in their
-  // groups and the colours along the foot. A click applies, and the panel
-  // stays up so the other can be picked too.
   let { icon, color = "", boxed = false, onpick } = $props();
 
   const NAMES = { planning: "Planning", signals: "Signals", work: "Work", places: "Places" };
-  const WIDTH = 374; // eleven icons a row: no group wraps
+  const WIDTH = 374;
 
   let field = $state(null);
   let panel = $state(null);
@@ -20,8 +16,6 @@
   let at = $state({ left: 0, top: 0 });
   let hex = $state("");
 
-  // The built-in groups, then the instance's own sets. What the administrator
-  // hides leaves the panel, except what this bucket already wears.
   const looks = $derived(app.appearance);
   const groups = $derived([
     ...Object.entries(BUCKET_ICON_GROUPS)
@@ -35,9 +29,6 @@
     .filter(([name]) => !looks.hiddenColours.includes(name) || name === color));
   const own = $derived(color?.startsWith("#") ? color : "");
 
-  // A hex colour is taken however it reads, and warned about when it stands
-  // less than 3:1 off the card, the floor every palette colour clears
-  // (DESIGN.md §4). The card is the theme's surface.
   const typed = $derived(colourOf(hex.trim().toLowerCase()));
   let surface = $state("#1a1715");
   const ratio = $derived(typed ? contrast(typed, surface) : null);
@@ -52,8 +43,6 @@
 
   $effect(() => {
     if (!open) return;
-    // Hung above the field where there is no room under it, so the colours
-    // at its foot are never off the screen.
     const h = panel.offsetHeight;
     if (at.top + h > innerHeight - 8) {
       at = { ...at, top: Math.max(8, field.getBoundingClientRect().top - 4 - h) };
@@ -102,8 +91,6 @@
                   style="background:{own};border-color:{own}"></button>
         {/if}
         {#if looks.colourMode === "hex"}
-          <!-- Typed, or picked in the browser's own picker, which applies it
-               when it closes, as a swatch applies on a click. -->
           <form class="icon-hex" onsubmit={(e) => { e.preventDefault(); onpick({ color: hex.trim().toLowerCase() }); }}>
             <input type="color" class:empty={!typed} aria-label="Pick a colour" value={typed || "#000000"}
                    oninput={(e) => (hex = e.currentTarget.value)}
