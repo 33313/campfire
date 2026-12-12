@@ -580,7 +580,7 @@
                              accept=".png,.ico,.svg,.gif,.webp,.jpg,.jpeg,image/png,image/x-icon,image/svg+xml,image/gif,image/webp,image/jpeg" />
                     </label>
                     {#if app.appearance.icon}
-                      <button class="btn quiet small" onclick={removeTabIcon}>Use Campfire's</button>
+                      <button class="btn quiet small" onclick={removeTabIcon}>Reset icon</button>
                     {/if}
                   </span></div>
               </div>
