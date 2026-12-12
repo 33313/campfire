@@ -12,6 +12,12 @@ use `/ticket <ID>`, e.g. `/ticket DEV-120`.
 - Edit them only when a change breaks or adds a rule, not to describe what the code does.
 - README "Contributing" maps the packages.
 
+## Code comments
+
+- The codebase has none; `npm run lint` fails on one. Write the code so it reads without one.
+  Directives and tool config stay. A comment that must stay goes on the line after an
+  `ast-grep-ignore` comment.
+
 ## Writing
 
 - UI copy, docs, README, change files and PR bodies are plain and factual: what it does, what it

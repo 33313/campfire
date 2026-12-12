@@ -307,9 +307,13 @@ into `dist/`.
 - `go test ./...` tests the server.
 - `npm test` runs the client's CSQL parser against the same corpus as the server's.
 - `npx playwright test` drives the built binary in a browser.
+- `npm run lint` runs [ast-grep](https://ast-grep.github.io) with the rules in `lint/`. It fails on
+  any comment in Go, JS, Svelte, CSS, HTML, SQL, shell, YAML and Dockerfile files. Directives and
+  tool config are allowed (`//go:embed`, `svelte-ignore`, `eslint-disable`, a shebang), and so is a
+  comment on the line after an `ast-grep-ignore` comment.
 
-`npm ci` points git at `.githooks`: a commit runs gofmt, vet and the unit tests, except for a change
-to words alone. `--no-verify` skips them once.
+`npm ci` points git at `.githooks`: a commit runs gofmt, the comment lint, vet and the unit tests,
+except for a change to words alone. `--no-verify` skips them once.
 
 A schema change appends an entry to `migrations` in `internal/store/store.go`. `migrations[i]` takes
 a file from schema version i+1 to i+2. Entries are append-only: one that has shipped is never edited.
@@ -318,7 +322,7 @@ match.
 
 | Path | What is there |
 |---|---|
-| `main.go`, `backup.go` | The command: serve, init, check, snapshot, restore, version. |
+| `main.go`, `backup.go`, `restart_*.go` | The command: serve, init, check, snapshot, restore, version, and the restart after an update. |
 | `internal/store` | The schema and every query. One SQLite file behind a single writer and a read pool. |
 | `internal/csql` | CSQL, the filter language: parser, printer and compiler to SQL. `testdata/corpus.json` is what it and the client's parser must both say. |
 | `internal/core` | The application. Every operation exists here once, behind one permission check and one validation. |
@@ -328,10 +332,11 @@ match.
 | `internal/web` | The client: Svelte, built by Vite into `app/`, embedded and served by the server. |
 | `internal/auth`, `internal/backup`, `internal/config`, `internal/stream`, `internal/updates` | Credentials, snapshots and the replica, the configuration file, the live-update hub, and the release check. |
 | `e2e` | The Playwright suite. It runs the real binary against a throwaway data directory. |
+| `lint`, `sgconfig.yml` | The ast-grep rules `npm run lint` checks, and their configuration. |
 | `.changes` | Release notes: unreleased change files, and one file per release. |
 
-[`SPEC.md`](SPEC.md) fixes behaviour and [`DESIGN.md`](DESIGN.md) the rules of appearance; the
-tests cite them. [CONTRIBUTING.md](CONTRIBUTING.md) covers change files and releases.
+[`SPEC.md`](SPEC.md) fixes behaviour and [`DESIGN.md`](DESIGN.md) the rules of appearance.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers change files and releases.
 
 ## License
 

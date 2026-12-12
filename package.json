@@ -6,10 +6,13 @@
     "build": "vite build",
     "changie": "go run github.com/miniscruff/changie@v1.26.0",
     "e2e": "playwright test",
+    "lint": "ast-grep scan --custom-languages allow --no-ignore hidden --globs !.git",
     "prepare": "git config core.hooksPath .githooks || true",
     "test": "node --test internal/web/src/lib/csql.test.js"
   },
   "devDependencies": {
+    "@ast-grep/cli": "^0.51.3",
+    "@ast-grep/lang-sql": "^0.0.8",
     "@playwright/test": "^1.62.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "micromark": "^4.0.3",

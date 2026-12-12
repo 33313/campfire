@@ -1,0 +1,15 @@
+ruleDirs:
+  - lint
+languageGlobs:
+  html: ["*.svelte"]
+  bash: [Dockerfile, pre-commit]
+customLanguages:
+  sql:
+    libraryPath:
+      x86_64-unknown-linux-gnu: node_modules/@ast-grep/lang-sql/prebuilds/prebuild-Linux-X64/parser.so
+      aarch64-unknown-linux-gnu: node_modules/@ast-grep/lang-sql/prebuilds/prebuild-Linux-ARM64/parser.so
+      x86_64-apple-darwin: node_modules/@ast-grep/lang-sql/prebuilds/prebuild-macOS-X64/parser.so
+      aarch64-apple-darwin: node_modules/@ast-grep/lang-sql/prebuilds/prebuild-macOS-ARM64/parser.so
+      x86_64-pc-windows-msvc: node_modules/@ast-grep/lang-sql/prebuilds/prebuild-Windows-X64/parser.so
+    extensions: [sql]
+    expandoChar: _

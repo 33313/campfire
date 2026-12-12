@@ -1,0 +1,64 @@
+id: no-comment-go
+language: go
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  kind: comment
+  not:
+    regex: ^//(go:|line |export |nolint|\s*ast-grep-ignore)
+---
+id: no-comment-js
+language: javascript
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  kind: comment
+  not:
+    regex: ^/[/*]\s*(ast-grep-ignore|eslint|@ts-|prettier-ignore|svelte-ignore|@vite-ignore|[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__)
+---
+id: no-comment-css
+language: css
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  kind: comment
+  not:
+    regex: ^/\*\s*(ast-grep-ignore|stylelint|prettier-ignore)
+---
+id: no-comment-html
+language: html
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  kind: comment
+  not:
+    regex: ^<!--\s*(ast-grep-ignore|svelte-ignore|prettier-ignore)
+---
+id: no-comment-sql
+language: sql
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  any:
+    - kind: comment
+    - kind: marginalia
+  not:
+    regex: ^(--|/\*)\s*ast-grep-ignore
+---
+id: no-comment-shell
+language: bash
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  kind: comment
+  not:
+    regex: ^#(!|\s*(ast-grep-ignore|shellcheck |syntax=|escape=|check=))
+---
+id: no-comment-yaml
+language: yaml
+severity: error
+message: No comments. Write the code so it reads without one, or put an ast-grep-ignore comment on the line before.
+rule:
+  kind: comment
+  not:
+    regex: ^#\s*(ast-grep-ignore|yaml-language-server:)
