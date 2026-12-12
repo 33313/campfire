@@ -36,9 +36,7 @@ func TestVerifyPasswordRejectsMalformedHash(t *testing.T) {
 	}
 }
 
-// RFC 6238 Appendix B, SHA-1 test vector: the ASCII secret "12345678901234567890".
 func TestTOTPMatchesRFCVector(t *testing.T) {
-	// base32("12345678901234567890")
 	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 	got, err := TOTPCode(secret, time.Unix(59, 0))
 	if err != nil {

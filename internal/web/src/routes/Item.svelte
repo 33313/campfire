@@ -1,13 +1,4 @@
 <script>
-  // Item detail: the full record, its relations, its comments and its history.
-  //
-  // Header actions are Copy link, Clone, Split, Reject and Edit — buttons, not
-  // menu items buried in an overflow (DESIGN.md §5). Edit becomes Save and
-  // Cancel while it is open.
-  //
-  // The fields sit in the one column with everything else. A second sidebar
-  // beside the board's own is two asides on one screen and nobody can say what
-  // either is for.
 
   import { api, peek } from "../lib/api.js";
   import { app, followTeam } from "../lib/state.svelte.js";
@@ -64,7 +55,6 @@
   async function load() {
     try {
       const fresh = await fetchItem();
-      // The old /bucket/<id> address: the detail lives at the item's identifier.
       if (bucketId) { navigate(`/${fresh.identifier}`, true); return; }
       item = fresh;
       [comments, history, contents] = await Promise.all(fetchRest(item));
@@ -75,8 +65,6 @@
     }
   }
 
-  // Coming back to an item draws it at once, as it was last shown, and asks
-  // again behind it: a 304 when nothing changed (SPEC.md §12.4).
   {
     const was = peek(fetchItem);
     const rest = was && peek(() => fetchRest(was));
@@ -91,20 +79,11 @@
   load();
   ensure("bucket");
   $effect(() => followTeam(item?.teamId));
-  // What the page shows: the item, its bucket and the items it relates to,
-  // and a bucket's contents, which come from any team, so for a bucket every
-  // item event counts.
   let onPage = $derived(new Set([identifier, item?.identifier, item?.bucketIdentifier,
     ...(item?.relations || []).map((r) => r.identifier)]));
   $effect(() => onNotify(load, (n) => touches(n, onPage, item?.teamId)
     || (item?.kind === "bucket" && n.kind.startsWith("item."))));
 
-  // A field patch leaves edit mode alone: the pickers patch while the title and
-  // description drafts are still open, and collapsing the editor would discard
-  // them.
-  // One at a time, each with the version the last one returned: the icon
-  // picker sends an icon and a colour as fast as they are clicked, and the
-  // second would otherwise carry a stale version and be refused.
   let patching = Promise.resolve();
   function patch(body) {
     return (patching = patching.then(async () => {
@@ -119,10 +98,6 @@
     try { await fn(); await load(); } catch (err) { failure(err); }
   };
 
-  // Labels are instance-wide, and the editor offers the ones that exist. A
-  // ticket that makes a new one — or retires the last use of an old one —
-  // changes that list, so it is re-read here rather than going stale until the
-  // next reload.
   const withLabels = (fn) => guard(async () => {
     await fn();
     app.labels = (await api.listLabels()) || [];
@@ -134,9 +109,6 @@
     editing = true;
   }
 
-  // Save writes whatever the drafts hold; Cancel throws them away. An
-  // unchanged field writes nothing, and a title emptied by accident is left
-  // alone rather than saved as blank.
   async function saveEdits() {
     const body = {};
     if (draftTitle.trim() && draftTitle !== item.title) body.title = draftTitle;
@@ -175,8 +147,6 @@
     guard(() => api.moveItem(item.id, res.stateId, res.reason, res.note));
   }
 
-  // Deletion is an instance-administrator operation and states how many items
-  // across how many teams are affected (SPEC.md §6.4).
   async function removeBucket() {
     const impact = await api.getItemImpact(item.id);
     const ok = await openModal(ConfirmDialog, {
@@ -196,8 +166,6 @@
     } catch (err) { failure(err); }
   }
 
-  // An administrator of the bucket's owning team may remove a ticket from it —
-  // removal only, and it is recorded on the ticket (SPEC.md §6.4).
   async function removeContent(it) {
     const ok = await openModal(ConfirmDialog, {
       title: "Remove from bucket",
@@ -233,13 +201,10 @@
     if (picked !== undefined) patch({ bucketId: picked });
   }
 
-
-
   async function pickPriority() {
     const picked = await openModal(PickDialog, { title: "Priority", options: priorityOptions() });
     if (picked !== undefined) patch({ priority: picked });
   }
-
 
   async function editComment(c) {
     const res = await openModal(FormDialog, {
@@ -255,7 +220,6 @@
     newComment = "";
     guard(() => api.addComment(item.id, body));
   }
-
 
 </script>
 
@@ -340,9 +304,6 @@
           <div class="explain">No description.</div>
         {/if}
 
-        <!-- The fields, in the column with everything else rather than in a
-             second sidebar. A move and the pickers are always available; the
-             rest open with Edit. -->
         <div class="fields">
           <div class="aside-field">
             <span class="field-label">State</span>
@@ -354,8 +315,6 @@
           </div>
 
           {#snippet assignee()}
-            <!-- A bucket's assignee is presented as its owner: the person
-                 accountable for the milestone (SPEC.md §6.2). -->
             <div class="aside-field">
               <span class="field-label">{isBucket ? "Owner" : "Assignee"}</span>
               <button class="aside-control" onclick={pickAssignee}>
@@ -394,8 +353,6 @@
           </div>
 
           {#if isBucket}
-            <!-- What its tickets wear on a board. Recognition only: nothing
-                 reads it (SPEC.md §6.2). -->
             <div class="aside-field">
               <span class="field-label">Icon &amp; colour</span>
               <IconPicker icon={item.icon} color={item.color} onpick={patch} />
@@ -408,9 +365,6 @@
               </div>
             </div>
           {:else}
-            <!-- The bucket is a way through to the bucket. Which bucket a ticket
-                 is in is changed by asking for it, not by a click that was aimed
-                 at reading the milestone. -->
             <div class="aside-field">
               <span class="field-label">Bucket</span>
               <div style="display:flex;gap:6px">
@@ -463,8 +417,6 @@
             </div>
           </div>
 
-          <!-- Labels live on the detail view only. They are a filtering
-               mechanism, and cards carrying them become unreadable (SPEC.md §8.1). -->
           <div class="aside-field" style="grid-column:1/-1">
             <span class="field-label">Labels</span>
             <LabelEditor labels={item.labels || []} bind:draft={labelDraft}
@@ -474,14 +426,10 @@
         </div>
 
         {#if isBucket}
-          <!-- A bucket's progress is a view over its contents, not a field
-               (SPEC.md §6.2), shown as a count of items in a terminal state. -->
           <div class="progress-block">
             <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:8px">
               <span class="big">{progress.done}</span>
               <span class="of">/ {progress.total}</span>
-              <!-- Open says how much is left; accepted says how much of that
-                   anyone has actually picked up. -->
               <span class="ident" style="margin-left:auto">
                 {progress.total - progress.done} open, {progress.accepted || 0} accepted
               </span>
@@ -606,8 +554,6 @@
                 <span style="display:flex;align-items:center;gap:6px;width:150px">
                   <Avatar name={e.actorName} />
                   <span style="font-size:12.5px">{actorName(e)}</span>
-                  <!-- History surfaces name the token beside the actor, so an
-                       agent's actions are distinguishable (SPEC.md §14.4). -->
                   {#if e.agentName}
                     <span class="explain" style="color:var(--accent)">agent: {e.agentName}</span>
                   {/if}

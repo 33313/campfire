@@ -1,8 +1,4 @@
 <script>
-  // Your own account: password, second factor, and the tokens that act as you.
-  //
-  // How you appear — picture, email, bio — is edited on your profile, which is
-  // where it is read. This page is the settings that are not about that.
 
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";

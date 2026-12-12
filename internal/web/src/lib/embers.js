@@ -1,21 +1,9 @@
-// A finished card feeds the fire (DESIGN.md §8).
-//
-// The card kindles: heat washes up through it and its border runs amber, then
-// olive. Embers leave it and rise, drift on a turbulent draft, flicker, and
-// cool as they go — white-hot, amber, clay, ash. One brighter ember carries
-// the work to the campfire in the sidebar, which roars up when it arrives.
-//
-// Everything that moves is drawn on one canvas over the page. It exists only
-// while an ember is alive, so an idle board pays nothing for it.
-
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-// The heat ramp, hottest first, in the palette's own colours: bright, the two
-// ambers, clay, then the faint of ash. An ember is drawn between two of them.
 const RAMP = ["--bright", "--accent-hover", "--accent", "--alert", "--faint"];
 let ramp = null;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.trim().slice(i, i + 2), 16));
-function heat(t) { // t: 1 is white-hot, 0 is ash
+function heat(t) {
   ramp ||= RAMP.map((v) => rgb(getComputedStyle(document.documentElement).getPropertyValue(v)));
   const x = (1 - Math.max(0, Math.min(1, t))) * (ramp.length - 1);
   const i = Math.min(ramp.length - 2, Math.floor(x));
@@ -24,12 +12,12 @@ function heat(t) { // t: 1 is white-hot, 0 is ash
 }
 
 let canvas = null, ctx = null, frame = 0, last = 0;
-const embers = [];   // loose embers: { x, y, vx, vy, age, life, size, seed }
-const carriers = []; // the ones carrying work to the fire: { from, to, bend, age, life, trail, done }
+const embers = [];
+const carriers = [];
 
 function surface() {
   if (canvas) return;
-  ramp = null; // The palette may have changed since the last burst.
+  ramp = null;
   canvas = document.createElement("canvas");
   canvas.className = "embers";
   document.body.append(canvas);
@@ -38,14 +26,13 @@ function surface() {
     const dpr = devicePixelRatio || 1;
     canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineCap = "square"; // a resize resets it; round caps are off-language
+    ctx.lineCap = "square";
   };
   fit();
   addEventListener("resize", fit);
   canvas.fit = fit;
 }
 
-/** A rejected card burns away in place without sending an ember to the mark. */
 export function burnRejected(node) {
   if (still.matches) return { duration: 0 };
   const box = node.getBoundingClientRect();
@@ -80,9 +67,6 @@ function burst(x, y, w, h, n, power = 1) {
   }
 }
 
-// A square, with a tighter square of its own colour behind it for the glow.
-// Square like everything else: the ember is a pixel of the fire, not a bokeh
-// dot.
 function draw(x, y, size, t, alpha) {
   const [r, g, b] = heat(t);
   const glow = size * 2.4;
@@ -103,15 +87,11 @@ function step(now) {
     e.age += dt;
     if (e.age < 0) continue;
     if (e.age > e.life) { embers.splice(i, 1); continue; }
-    // Buoyant, slowed by the air, pushed about by a draft that changes its
-    // mind: each ember has its own seed, so no two drift together.
     e.vy -= 40 * dt;
     e.vx += Math.sin(e.age * 7 + e.seed) * 220 * dt;
     const drag = Math.pow(0.08, dt);
     e.vx *= drag; e.vy *= Math.pow(0.35, dt);
     e.x += e.vx * dt; e.y += e.vy * dt;
-    // Born amber-gold, not white: a loose ember is already cooling. It goes
-    // through amber and clay to ash, and shrinks as it goes.
     const t = 1 - e.age / e.life;
     const flicker = 0.6 + 0.4 * Math.sin(e.age * 38 + e.seed * 3);
     draw(e.x, e.y, e.size * (0.45 + 0.55 * t), 0.05 + 0.72 * t, Math.min(1, t * 2) * flicker);
@@ -122,23 +102,16 @@ function step(now) {
     c.age += dt;
     if (c.age < 0) continue;
     const u = Math.min(1, c.age / c.life);
-    // Slow to leave, quick to arrive: it is being drawn in by the fire.
     const k = u * u * (3 - 2 * u);
-    // It rises off the card first, then sweeps over to the fire, and never
-    // leaves the screen on the way: the mark sits at its top edge.
     const mx = c.to.x + (c.from.x - c.to.x) * 0.35;
     const my = Math.max(24, c.from.y - c.bend);
     const x = (1 - k) ** 2 * c.from.x + 2 * (1 - k) * k * mx + k ** 2 * c.to.x;
     const y = (1 - k) ** 2 * c.from.y + 2 * (1 - k) * k * my + k ** 2 * c.to.y;
     if (!c.done) c.trail.unshift([x, y]);
-    // Kept to a length, not a count of frames: at full speed ten frames were a
-    // third of the screen, a laser rather than an ember.
     for (let j = 1, run = 0; j < c.trail.length; j++) {
       run += Math.hypot(c.trail[j][0] - c.trail[j - 1][0], c.trail[j][1] - c.trail[j - 1][1]);
       if (run > 64) { c.trail.length = j + 1; break; }
     }
-    // A streak, not a string of beads: a line that thins and cools behind a
-    // white-hot head.
     for (let j = 1; j < c.trail.length; j++) {
       const f = 1 - j / c.trail.length;
       const [r, g, b] = heat(0.3 + 0.65 * f);
@@ -163,17 +136,15 @@ function step(now) {
   else { removeEventListener("resize", canvas.fit); canvas.remove(); canvas = ctx = null; frame = 0; }
 }
 
-// The mark in the sidebar flares up, once per ember that reaches it.
 function roar() {
   const mark = document.querySelector(".sidebar .mark");
   if (!mark) return;
   mark.classList.remove("roar");
-  void mark.getBoundingClientRect(); // restart the animation
+  void mark.getBoundingClientRect();
   mark.classList.add("roar");
   mark.addEventListener("animationend", () => mark.classList.remove("roar"), { once: true });
 }
 
-// A one-shot CSS animation on an element, restarted if it is already running.
 function play(el, cls) {
   if (!el) return;
   el.classList.remove(cls);
@@ -182,7 +153,6 @@ function play(el, cls) {
   el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
 }
 
-/** A card has just been finished: kindle it, and carry the work to the fire. */
 export function kindle(card, delay = 0) {
   if (still.matches || !card) return;
   play(card, "kindled");

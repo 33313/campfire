@@ -6,34 +6,23 @@ import (
 	"errors"
 )
 
-// A saved view is a name attached to a CSQL query (SPEC.md §9.4). The query is
-// stored canonical, naming its referents by #id; beside it, one row per thing
-// it names, so a label a view uses is never reaped and a deleted referent can
-// be named wherever the view is offered.
-
-// Ref is one thing a view's query names by id, and what it is called now.
 type Ref struct {
 	Field string
 	ID    int64
-	// Name is how a query writes it today: a username, a label's name, a
-	// bucket's identifier, a team's short code, a state's name. Empty when
-	// the referent has been deleted.
-	Name string
+	Name  string
 }
 
 type SavedView struct {
-	ID         int64  `json:"id"`
-	TeamID     int64  `json:"teamId"`
-	Name       string `json:"name"`
-	PinBoard   bool   `json:"pinBoard"`
-	PinBacklog bool   `json:"pinBacklog"`
-	CreatedAt  int64  `json:"createdAt"`
-	UpdatedAt  int64  `json:"updatedAt"`
-	// Query is canonical as stored; the service hands it out written with
-	// names, and lists in Missing what it names that has been deleted.
-	Query   string   `json:"query"`
-	Missing []string `json:"missing,omitempty"`
-	Refs    []Ref    `json:"-"`
+	ID         int64    `json:"id"`
+	TeamID     int64    `json:"teamId"`
+	Name       string   `json:"name"`
+	PinBoard   bool     `json:"pinBoard"`
+	PinBacklog bool     `json:"pinBacklog"`
+	CreatedAt  int64    `json:"createdAt"`
+	UpdatedAt  int64    `json:"updatedAt"`
+	Query      string   `json:"query"`
+	Missing    []string `json:"missing,omitempty"`
+	Refs       []Ref    `json:"-"`
 }
 
 func CreateSavedView(ctx context.Context, q Q, v SavedView) (int64, error) {
@@ -57,13 +46,10 @@ func UpdateSavedView(ctx context.Context, q Q, v SavedView) error {
 }
 
 func DeleteSavedView(ctx context.Context, q Q, id int64) error {
-	// A saved view is deleted outright rather than archived. It holds no work,
-	// and what it used to be is in the log (SPEC.md §9.4).
 	_, err := q.ExecContext(ctx, `DELETE FROM saved_views WHERE id = ?`, id)
 	return err
 }
 
-// ReplaceRefs records what a view's query names by id.
 func ReplaceRefs(ctx context.Context, q Q, viewID int64, refs []Ref) error {
 	if _, err := q.ExecContext(ctx, `DELETE FROM saved_view_refs WHERE view_id = ?`, viewID); err != nil {
 		return err
@@ -98,9 +84,6 @@ func SavedViewByID(ctx context.Context, q Q, id int64) (SavedView, error) {
 	return v, err
 }
 
-// ListSavedViews returns one team's views, alphabetical by name, case-folded
-// (SPEC.md §9.4). Manual rank exists for board columns and is not worth a drag
-// target on a list of names.
 func ListSavedViews(ctx context.Context, q Q, teamID int64) ([]SavedView, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT `+viewColumns+` FROM saved_views WHERE team_id = ? ORDER BY name_folded`, teamID)
@@ -127,8 +110,6 @@ func ListSavedViews(ctx context.Context, q Q, teamID int64) ([]SavedView, error)
 	return out, nil
 }
 
-// ViewRefs names each referent of a view as a query writes it today. A
-// deleted one comes back with no name.
 func ViewRefs(ctx context.Context, q Q, viewID int64) ([]Ref, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT r.dimension, r.ref_id, COALESCE(s.name, l.name, u.username, t.short_code,

@@ -5,11 +5,8 @@
   import { NAV } from "../lib/icons.js";
   import { saveNewView } from "../lib/views.js";
 
-  // setAllDone is the board's alone: the backlog has no final state.
   let { teamId, applied, apply, showBuckets, setShowBuckets, allDone, setAllDone } = $props();
 
-  // The bar is your own filter, unsaved. Views switched on in the sidebar are
-  // and-ed with it and are not repeated here: a view is in one place.
 </script>
 
 <div class="filter-bar">
@@ -18,7 +15,6 @@
   <FilterEditor value={applied.csql} onapply={(csql) => apply({ ...applied, csql })} />
 
   {#if applied.csql}
-    <!-- Saved, the filter moves from the bar into the view it became, which is on. -->
     <button class="btn quiet small" onclick={async () => {
       if (await saveNewView(teamId, applied.csql)) apply({ ...applied, csql: "" });
     }}>

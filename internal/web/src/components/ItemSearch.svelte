@@ -1,13 +1,4 @@
 <script>
-  // Find an item to relate to (DEV-94): type part of its title or its
-  // identifier, and the items that match are offered under the box, as the
-  // header search offers them. Arrows and Enter pick one; Escape closes the
-  // list and leaves the dialog up.
-  //
-  // Off the network the way the header search is: nothing under two
-  // characters, one request per pause in the typing, and a late reply to an
-  // older query dropped. Text search reads titles and descriptions, so a query
-  // shaped like an identifier is also looked up as one, and comes first.
 
   import { api } from "../lib/api.js";
   import { quote } from "../lib/csql.js";
@@ -27,7 +18,6 @@
   let timer = null, waiting = null, issued = 0;
   const list = `item-offers-${Math.random().toString(36).slice(2)}`;
 
-  // Fixed, measured from the box: a dialog's body scrolls, and would clip it.
   function measure() {
     const r = input.getBoundingClientRect();
     place = { left: r.left, top: r.bottom + 4, width: r.width };
@@ -70,7 +60,6 @@
   async function key(e) {
     if (e.key === "Enter") {
       e.preventDefault();
-      // Enter before the pause ends asks at once rather than doing nothing.
       let offers = hits;
       if (waiting) { clearTimeout(timer); const q = waiting; waiting = null; offers = await look(q); }
       if (offers[active]) pick(offers[active]);
@@ -79,7 +68,7 @@
       const n = hits.length;
       active = (active + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
     } else if (e.key === "Escape" && open) {
-      e.stopPropagation(); // the list closes, not the dialog it is in
+      e.stopPropagation();
       close();
     }
   }

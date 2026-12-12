@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// A refetch that finds nothing new is a 304 with no body, and a body worth
-// compressing is compressed (SPEC.md §12.4).
 func TestRepliesAreFingerprintedAndCompressed(t *testing.T) {
 	get := func(body any, header ...string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "/api/teams/1/board", nil)

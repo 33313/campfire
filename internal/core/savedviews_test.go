@@ -9,8 +9,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §9.4: a saved view stores its query canonical, naming what it
-// references by #id, and hands it out written with today's names.
 func TestSavedViewStoresItsQueryByIdentity(t *testing.T) {
 	w := newWorld(t)
 	w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
@@ -32,8 +30,6 @@ func TestSavedViewStoresItsQueryByIdentity(t *testing.T) {
 	}
 }
 
-// A referent MUST NOT go when a view names it: a label is not reaped, and a
-// deleted bucket is named as missing and matches nothing (SPEC.md §9.4).
 func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 	w := newWorld(t)
 	it, _ := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
@@ -46,7 +42,6 @@ func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Taking the last use of the label off the item would normally reap it.
 	if _, err := w.RemoveLabel(w.ctx, w.marta, it.ID, "api"); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +70,6 @@ func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 		t.Fatalf("the deleted bucket is not named as missing: %+v", views)
 	}
 
-	// The bucket half now matches nothing; the not-api half still matches.
 	f, _ := w.SavedViewFilter(w.ctx, w.marta, v.ID)
 	page, err := w.ListItems(w.ctx, w.marta, f, "", 50)
 	if err != nil {
@@ -88,22 +82,18 @@ func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 	}
 }
 
-// Any member or administrator of the owning team may create, edit and delete.
-// Every authenticated user may read and apply any view (SPEC.md §9.4).
 func TestSavedViewPermissions(t *testing.T) {
 	w := newWorld(t)
 	v, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Triage"})
 	if err != nil {
 		t.Fatalf("a member could not create a view in their own team: %v", err)
 	}
-	// Sam is in TERRA, not SOL.
 	_, err = w.CreateSavedView(w.ctx, w.sam, ViewInput{TeamID: w.sol.ID, Name: "Theirs"})
 	requireCode(t, err, CodeForbidden)
 	_, err = w.UpdateSavedView(w.ctx, w.sam, v.ID, ViewInput{TeamID: w.sol.ID, Name: "Renamed"})
 	requireCode(t, err, CodeForbidden)
 	requireCode(t, w.DeleteSavedView(w.ctx, w.sam, v.ID), CodeForbidden)
 
-	// But reading and applying are open to everyone.
 	if _, err := w.ListSavedViews(w.ctx, w.sam, w.sol.ID); err != nil {
 		t.Fatalf("reading another team's views was refused: %v", err)
 	}
@@ -119,14 +109,11 @@ func TestSavedViewNamesAreUniqueWithinATeamAndCaseFolded(t *testing.T) {
 	}
 	_, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "triage"})
 	requireCode(t, err, CodeConflict)
-	// Another team may use the same name.
 	if _, err := w.CreateSavedView(w.ctx, w.sam, ViewInput{TeamID: w.ter.ID, Name: "Triage"}); err != nil {
 		t.Fatalf("the same name in another team was refused: %v", err)
 	}
 }
 
-// A view owned by SOL may filter on TERRA's tickets: the owning team governs
-// where it is listed, not what it may match (SPEC.md §9.4).
 func TestAViewMayFilterOnAnotherTeam(t *testing.T) {
 	w := newWorld(t)
 	theirs := w.ticket(w.ter, w.sam, "theirs")
@@ -145,7 +132,6 @@ func TestAViewMayFilterOnAnotherTeam(t *testing.T) {
 	}
 }
 
-// Every mutation of a saved view writes an event (SPEC.md §9.4).
 func TestSavedViewMutationsAreLogged(t *testing.T) {
 	w := newWorld(t)
 	v, _ := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Triage"})
@@ -171,7 +157,6 @@ func TestSavedViewMutationsAreLogged(t *testing.T) {
 	}
 }
 
-// A query that does not read, or names nothing, is refused where it is wrong.
 func TestSavedViewRejectsABadQueryAtThePlace(t *testing.T) {
 	w := newWorld(t)
 	_, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Bad",

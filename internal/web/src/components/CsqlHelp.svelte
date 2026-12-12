@@ -1,10 +1,6 @@
 <script>
   import { dismiss } from "../lib/dismiss.js";
 
-  // The language on one screen, beside the box it is typed in (SPEC.md §9.2).
-  // The full reference is the Docs page, which it links to (DEV-80). The panel keeps to
-  // the window: never wider than it, and scrolling inside rather than past
-  // its foot.
   let anchor = $state(null);
   let panel = $state(null);
   let open = $state(false);
@@ -28,7 +24,6 @@
     return () => { removeEventListener("resize", place); undo(); };
   });
 
-  // A list of keys, comma between each.
   const FIELDS = [
     [["assignee", "reporter"], ["a username", "me", "none"]],
     [["label"], ["a label's name", "none"]],

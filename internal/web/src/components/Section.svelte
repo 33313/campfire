@@ -1,7 +1,4 @@
 <script>
-  // A titled block. `class` is for the caller that needs the block itself to
-  // take part in its parent's layout — the profile's activity panel is the
-  // one that scrolls while the rest of the page stays put.
   let { title, sub = null, class: klass = "", children } = $props();
 </script>
 

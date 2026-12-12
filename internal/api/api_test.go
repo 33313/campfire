@@ -48,7 +48,6 @@ func newTestServer(t *testing.T) (*client, *core.Service, *Server) {
 	return &client{t: t, base: srv.URL, http: &http.Client{Jar: jar}}, svc, api
 }
 
-// jar is a cookie jar small enough to read: the tests need one origin.
 type jar struct{ cookies map[string][]*http.Cookie }
 
 func (j *jar) SetCookies(u *url.URL, cs []*http.Cookie) { j.cookies[u.Host] = cs }
@@ -78,7 +77,6 @@ func (c *client) do(method, path string, body any) (int, map[string]any) {
 	out := map[string]any{}
 	if len(bytes.TrimSpace(raw)) > 0 {
 		if err := json.Unmarshal(raw, &out); err != nil {
-			// A list response is a JSON array; wrap it so callers see it.
 			var list []any
 			if err2 := json.Unmarshal(raw, &list); err2 == nil {
 				out = map[string]any{"list": list}
@@ -104,8 +102,6 @@ func id(v any) int64 {
 	return int64(f)
 }
 
-// A whole ordinary session over HTTP: bootstrap, sign in, make a team, make a
-// ticket, move it, comment on it, and read it back by permalink.
 func TestEndToEndOverHTTP(t *testing.T) {
 	c, _, _ := newTestServer(t)
 
@@ -116,7 +112,6 @@ func TestEndToEndOverHTTP(t *testing.T) {
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
 		"username": "root", "password": "correct horse battery"})
 
-	// Unauthenticated reads are refused.
 	if code, _ := c.do("GET", "/api/teams", nil); code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated GET /api/teams returned %d", code)
 	}
@@ -139,15 +134,12 @@ func TestEndToEndOverHTTP(t *testing.T) {
 	}
 	itemID := id(item["id"])
 
-	// The backlog holds it; the board does not.
 	backlog := c.must("GET", fmt.Sprintf("/api/teams/%d/backlog", teamID), nil)
 	if len(backlog["items"].([]any)) != 1 {
 		t.Fatalf("backlog: %v", backlog["items"])
 	}
 	board := c.must("GET", fmt.Sprintf("/api/teams/%d/board", teamID), nil)
 	for _, col := range board["columns"].([]any) {
-		// Lists come back as [], never null, so the client can map over them
-		// without guarding every one.
 		items, ok := col.(map[string]any)["items"].([]any)
 		if !ok {
 			t.Fatalf("a column's items are %v, not a list", col.(map[string]any)["items"])
@@ -176,21 +168,17 @@ func TestEndToEndOverHTTP(t *testing.T) {
 		t.Fatalf("%d comments", len(comments))
 	}
 
-	// The identifier is a permalink.
 	looked := c.must("GET", "/api/lookup/SOL-1", nil)
 	if id(looked["id"]) != itemID {
 		t.Fatal("the permalink resolved to another item")
 	}
 
-	// The log records all of it, keyset-paginated.
 	logPage := c.must("GET", fmt.Sprintf("/api/log?team=%d&limit=2", teamID), nil)
 	if len(logPage["events"].([]any)) != 2 || id(logPage["cursor"]) == 0 {
 		t.Fatalf("log page: %v", logPage)
 	}
 }
 
-// The API refuses a state-changing request that did not come from a page on
-// this instance.
 func TestCrossOriginWritesAreRefused(t *testing.T) {
 	c, _, _ := newTestServer(t)
 	req, _ := http.NewRequest("POST", c.base+"/api/instance/bootstrap",
@@ -206,7 +194,6 @@ func TestCrossOriginWritesAreRefused(t *testing.T) {
 	}
 }
 
-// A session token belongs in the cookie and nowhere a script can read it.
 func TestSignInDoesNotEchoTheToken(t *testing.T) {
 	c, _, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
@@ -218,8 +205,6 @@ func TestSignInDoesNotEchoTheToken(t *testing.T) {
 	}
 }
 
-// SPEC.md §14.2: agent tokens authenticate the MCP path only. If they worked
-// here, an agent would reach every operation §14.3 excludes.
 func TestAgentTokensDoNotAuthenticateTheHTTPAPI(t *testing.T) {
 	c, svc, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
@@ -229,7 +214,6 @@ func TestAgentTokensDoNotAuthenticateTheHTTPAPI(t *testing.T) {
 	issued := c.must("POST", "/api/agent-tokens", map[string]string{"name": "laptop"})
 	token := issued["token"].(string)
 
-	// A fresh client with no cookie, carrying only the bearer token.
 	req, _ := http.NewRequest("GET", c.base+"/api/teams", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	res, err := (&http.Client{}).Do(req)
@@ -240,15 +224,12 @@ func TestAgentTokensDoNotAuthenticateTheHTTPAPI(t *testing.T) {
 	if res.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("an agent token authenticated the HTTP API (%d)", res.StatusCode)
 	}
-	// The same token does resolve as an actor, which is what MCP will use.
 	a, err := svc.ResolveAgentToken(context.Background(), token)
 	if err != nil || a.UserID == 0 {
 		t.Fatal("the token does not resolve at all")
 	}
 }
 
-// SPEC.md §12: subscribe, then fetch, then apply. The stream carries thin
-// notifications and nothing else.
 func TestStreamPushesThinNotifications(t *testing.T) {
 	c, _, srv := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
@@ -290,7 +271,6 @@ func TestStreamPushesThinNotifications(t *testing.T) {
 		}
 	}()
 
-	// The first frame tells the client where it is.
 	select {
 	case n := <-frames:
 		if n.Kind != "hello" {
@@ -315,11 +295,10 @@ func TestStreamPushesThinNotifications(t *testing.T) {
 		t.Fatal("the creation was not pushed")
 	}
 
-	// A pull request's change is pushed though it is not logged: no Seq.
 	fj := fakeForgejo(t)
 	srv.Forges.HTTP = fj.Client()
 	f := c.must("POST", "/api/forges", map[string]string{"kind": "forgejo", "mode": "webhook", "url": fj.URL, "token": "tok"})
-	<-frames // the forge's addition
+	<-frames
 	if code := c.deliver(fmt.Sprintf("/api/forges/%d/webhook", id(f["id"])), f["webhookSecret"].(string),
 		`{"repository":{"full_name":"acme/web"},"pull_request":{"id":1,"number":1,"title":"SOL-1: x","state":"open","updated_at":"2026-10-06T00:00:00Z"}}`); code != http.StatusNoContent {
 		t.Fatalf("delivery got %d", code)
@@ -334,8 +313,6 @@ func TestStreamPushesThinNotifications(t *testing.T) {
 	}
 }
 
-// A cursor older than the replay window gets an explicit instruction to
-// discard and refetch, never a silent partial replay (SPEC.md §12.2).
 func TestStreamTellsAFarBehindClientToReload(t *testing.T) {
 	c, svc, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
@@ -344,9 +321,6 @@ func TestStreamTellsAFarBehindClientToReload(t *testing.T) {
 		"username": "root", "password": "correct horse battery"})
 	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
 
-	// Push the log well past the replay window without writing thousands of
-	// items: the cursor is what matters, so ask to resume from far in the past
-	// relative to a log that has moved on.
 	for i := 0; i < 3; i++ {
 		c.must("POST", "/api/items", map[string]any{
 			"kind": "ticket", "teamId": id(team["id"]), "title": "filler"})
@@ -361,7 +335,6 @@ func TestStreamTellsAFarBehindClientToReload(t *testing.T) {
 	for _, ck := range c.http.Jar.Cookies(mustURL(t, c.base)) {
 		req.AddCookie(ck)
 	}
-	// Resuming from within the window replays rather than resets.
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	res, err := c.http.Do(req.WithContext(ctx))
@@ -405,10 +378,6 @@ func mustURL(t *testing.T, raw string) *url.URL {
 	return u
 }
 
-// DEV-40: a pasted picture is uploaded as itself and read back by id, by a
-// signed-in user only. The bytes decide its type, so a page dressed as a
-// picture is refused, and a picture is served so that no browser takes it
-// for anything else.
 func TestPicturesUploadAndReadBack(t *testing.T) {
 	c, _, api := newTestServer(t)
 	api.MaxImage = 1 << 10
@@ -466,9 +435,6 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 	}
 }
 
-// DEV-178: an instance administrator sets the browser tab's title and icon.
-// Anyone reads them, signed in or not, as the sign-in screen is a tab too. An
-// SVG icon is served sandboxed, so opening it on its own runs nothing.
 func TestTabTitleAndIcon(t *testing.T) {
 	c, _, _ := newTestServer(t)
 	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
@@ -523,7 +489,6 @@ func TestTabTitleAndIcon(t *testing.T) {
 		t.Fatalf("an icon over the limit returned %d %v", code, out)
 	}
 
-	// Signed out, as on the sign-in screen.
 	c.must("POST", "/api/auth/signout", nil)
 	ap := appearance()
 	if ap["title"] != "Worldchan" || ap["icon"] != out["icon"] {

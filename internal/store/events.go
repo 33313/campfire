@@ -6,24 +6,15 @@ import (
 	"strings"
 )
 
-// One append-only table serves every history surface (SPEC.md §10). Rows are
-// never edited or deleted, the log is ordered by seq and never by timestamp,
-// and anything filterable is a real column — there is no opaque payload to
-// query into.
-
-// Event kinds. The client ignores kinds it does not recognise, so adding one
-// is not a breaking change (SPEC.md §12.4).
 const (
-	EvItemCreated      = "item.created"
-	EvItemUpdated      = "item.updated"
-	EvItemStateChanged = "item.state_changed"
-	EvItemDeleted      = "item.deleted"
-	EvLabelAdded       = "item.label_added"
-	EvLabelRemoved     = "item.label_removed"
-	EvRelationAdded    = "item.relation_added"
-	EvRelationRemoved  = "item.relation_removed"
-	// A pull request naming the item changed (DEV-114). It tells open screens
-	// to refetch and is never written to the log: the forge is its record.
+	EvItemCreated        = "item.created"
+	EvItemUpdated        = "item.updated"
+	EvItemStateChanged   = "item.state_changed"
+	EvItemDeleted        = "item.deleted"
+	EvLabelAdded         = "item.label_added"
+	EvLabelRemoved       = "item.label_removed"
+	EvRelationAdded      = "item.relation_added"
+	EvRelationRemoved    = "item.relation_removed"
 	EvPullRequestChanged = "item.pull_request_changed"
 	EvCommentCreated     = "comment.created"
 	EvCommentUpdated     = "comment.updated"
@@ -58,18 +49,12 @@ type Event struct {
 	OldValue     string `json:"oldValue,omitempty"`
 	NewValue     string `json:"newValue,omitempty"`
 
-	// Joined for display. History surfaces name the token beside the actor —
-	// "marta (agent: laptop)" — so an agent's work is distinguishable at a
-	// glance (SPEC.md §14.4).
 	ActorName      string `json:"actorName,omitempty"`
 	AgentName      string `json:"agentName,omitempty"`
 	ItemIdentifier string `json:"itemIdentifier,omitempty"`
 	TeamShortCode  string `json:"teamShortCode,omitempty"`
 }
 
-// AppendEvent writes one row. Every mutation calls it, inside the same
-// transaction as the mutation it records, so the log cannot disagree with the
-// data.
 func AppendEvent(ctx context.Context, q Q, e Event) (int64, error) {
 	var seq int64
 	err := q.QueryRowContext(ctx, `
@@ -82,20 +67,12 @@ func AppendEvent(ctx context.Context, q Q, e Event) (int64, error) {
 	return seq, err
 }
 
-// EventFilter scopes a log read. Zero fields mean "unfiltered", which is the
-// global log and is for instance administrators only (SPEC.md §10).
 type EventFilter struct {
-	ItemID  int64
-	TeamID  int64
-	ActorID int64
-	// Field restricts to changes of one field. Anything filterable is a real
-	// column (SPEC.md §10), and field is one.
-	Field string
-	// AgentOnly restricts to actions that arrived on an agent token, which is
-	// the question §14.4 exists to answer.
+	ItemID    int64
+	TeamID    int64
+	ActorID   int64
+	Field     string
 	AgentOnly bool
-	// InAnyTeam drops instance-level events, which carry no team and which
-	// only the global log shows (SPEC.md §10).
 	InAnyTeam bool
 }
 
@@ -111,11 +88,6 @@ const eventJoins = `
 	LEFT JOIN teams ot ON ot.id = i.origin_team_id
 	LEFT JOIN teams t ON t.id = e.team_id`
 
-// ListEvents returns events older than beforeSeq, newest first, at most limit.
-//
-// Keyset, never offset (SPEC.md §10): the footer of the log offers "load older
-// from 41192", and that number is the cursor. A beforeSeq of 0 starts at the
-// newest event.
 func ListEvents(ctx context.Context, q Q, f EventFilter, beforeSeq int64, limit int) ([]Event, error) {
 	var where []string
 	var args []any
@@ -180,16 +152,12 @@ func ListEvents(ctx context.Context, q Q, f EventFilter, beforeSeq int64, limit 
 	return out, rows.Err()
 }
 
-// LatestSeq is the newest event's sequence number, which is the cursor a
-// client opens its stream at.
 func LatestSeq(ctx context.Context, q Q) (int64, error) {
 	var seq sql.NullInt64
 	err := q.QueryRowContext(ctx, `SELECT max(seq) FROM events`).Scan(&seq)
 	return num(seq), err
 }
 
-// EventsAfter returns events in ascending sequence order, which is how a
-// reconnecting client replays what it missed (SPEC.md §12.2).
 func EventsAfter(ctx context.Context, q Q, afterSeq int64, limit int) ([]Event, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT e.seq, e.kind, e.item_id, e.team_id, i.number, ot.short_code

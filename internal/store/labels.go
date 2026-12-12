@@ -6,18 +6,12 @@ import (
 	"errors"
 )
 
-// Labels are free text, instance-wide, and created by typing them. They are
-// not administered and do not come from a predefined set (SPEC.md §8.1).
-
 type Label struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
 	CreatedAt int64  `json:"createdAt"`
 }
 
-// EnsureLabel returns the existing label with that folded name, or creates it.
-// One statement, so two clients typing the same label at once cannot both
-// insert it (SPEC.md §13.2 rule 1).
 func EnsureLabel(ctx context.Context, q Q, name string, now int64) (Label, error) {
 	var l Label
 	err := q.QueryRowContext(ctx, `
@@ -39,9 +33,6 @@ func LabelByName(ctx context.Context, q Q, name string) (Label, error) {
 	return l, err
 }
 
-// ListLabels returns every label, for the filter bar's picker. The set is
-// small enough — one row per distinct word a team has typed — that it is not
-// paginated.
 func ListLabels(ctx context.Context, q Q) ([]Label, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id, name, created_at FROM labels ORDER BY name_folded`)
 	if err != nil {
@@ -66,12 +57,6 @@ func AddItemLabel(ctx context.Context, q Q, itemID, labelID int64) error {
 	return err
 }
 
-// RemoveItemLabel detaches a label and reaps it if nothing else carries it.
-//
-// This is the lazy cleanup of SPEC.md §13.2 rule 6 — there are no background
-// jobs. A label referenced by a saved view's clause is left alone, because a
-// view MUST keep naming a reference that has gone rather than quietly
-// widening itself (§9.4).
 func RemoveItemLabel(ctx context.Context, q Q, itemID, labelID int64) error {
 	if _, err := q.ExecContext(ctx,
 		`DELETE FROM item_labels WHERE item_id = ? AND label_id = ?`, itemID, labelID); err != nil {
@@ -106,8 +91,6 @@ func ItemLabels(ctx context.Context, q Q, itemID int64) ([]Label, error) {
 	return out, rows.Err()
 }
 
-// LoadLabels fills the Labels field of a page of items in one query, so that a
-// board of two hundred cards is two queries and not two hundred.
 func LoadLabels(ctx context.Context, q Q, items []Item) error {
 	if len(items) == 0 {
 		return nil

@@ -1,7 +1,6 @@
 <script module>
   import { api } from "../lib/api.js";
 
-  /** What the preview shows of an item: it, its comments and its recent history. */
   export async function fetchPreview(id) {
     const [item, comments, history] = await Promise.all([
       api.getItem(id), api.listComments(id), api.getLog({ item: id, limit: 50 }),
@@ -11,9 +10,6 @@
 </script>
 
 <script>
-  // The focused item in full, without leaving the board or the table
-  // (DESIGN.md §6). Its identifier is the way through to the full view, and
-  // its fields are editable here rather than only there.
 
   import Icon from "./Icon.svelte";
   import Avatar from "./Avatar.svelte";
@@ -35,12 +31,9 @@
 
   let { item: it, comments = [], history = [], onclose, onchange } = $props();
 
-  // What was said and what happened, in the aside rather than only on the
-  // detail view. The counts alone said an argument had taken place without
-  // saying what it was.
   let tab = $state("comments");
   let newComment = $state("");
-  ensure("bucket"); // the bucket ids history carries resolve against this
+  ensure("bucket");
 
   async function addComment() {
     if (!newComment.trim()) return;
@@ -52,18 +45,10 @@
     } catch (err) { failure(err); }
   }
 
-  // The title and the description are typed into where they are drawn; the
-  // floppy beside them writes, the cross puts back what was there. Both only
-  // appear once the field has actually been changed, so nothing hovers over
-  // text that is only being read.
-  //
-  // The drafts follow the previewed item. Live activity refreshes `it` under
-  // them, which is why the pair is keyed by id rather than reset on every load.
   let draft = $state({ id: null, title: "", description: "" });
   $effect(() => {
     if (draft.id !== it.id) draft = { id: it.id, title: it.title, description: it.description || "" };
   });
-  // Whether the description is open for writing rather than read rendered.
   let writing = $state(false);
   function focusIf(el, on) {
     if (on) { el.focus(); el.selectionStart = el.value.length; }
@@ -71,8 +56,6 @@
   let titleChanged = $derived(draft.id === it.id && draft.title !== it.title);
   let descriptionChanged = $derived(draft.id === it.id && draft.description !== (it.description || ""));
 
-  // A title emptied by accident is put back rather than saved as blank. A
-  // pasted one loses its line breaks, as it did in a one-line input.
   function saveTitle() {
     draft.title = draft.title.replace(/\s*\n\s*/g, " ");
     draft.title.trim() ? patch({ title: draft.title }) : (draft.title = it.title);
@@ -95,8 +78,6 @@
     if (picked !== undefined) patch({ bucketId: picked });
   }
 
-  // A state change is a move, with its reason and note, exactly as it is on
-  // the detail view (SPEC.md §7.1).
   async function move() {
     try {
       const states = await api.listWorkStates(it.teamId);
@@ -117,9 +98,6 @@
     </button>
   </div>
   <div>
-    <!-- The title is the field: a heading wrapped round one is a heading with
-         no text in it. A textarea, so a long title wraps instead of being cut
-         off; Enter still saves rather than breaking the line. -->
     <textarea class="bare" rows="1" aria-label="Title" bind:value={draft.title}
               style="font-size:17px;font-weight:600;letter-spacing:-0.008em;color:var(--bright)"
               onkeydown={(e) => {
@@ -140,8 +118,6 @@
   </div>
   <div>
     {#if it.description && !writing && !descriptionChanged}
-      <!-- Read rendered. A click on it, but not on a link in it, opens the
-           Markdown it was written in, where it was. -->
       <Markdown class="prose bare-read" style="font-size:14px" text={it.description}
                 tabindex="0" aria-label="Description" title="Click to edit"
                 onclick={(e) => !e.target.closest("a") && (writing = true)}
@@ -206,9 +182,6 @@
       </div>
     </div>
   </div>
-  <!-- The bucket is a way through to the bucket, as it is on the detail view;
-       changing it is the deliberate second action beside it. A bucket cannot
-       be in one, so its preview has no such field. -->
   {#if it.kind !== "bucket"}
     <div class="aside-field">
       <span class="field-label">Bucket</span>
@@ -232,23 +205,18 @@
       </div>
     </div>
   {/if}
-  <!-- Labels and relations are not edited here, so an empty one is left out
-       rather than drawn as a dash (DEV-97). -->
   {#if it.labels?.length}
     <div class="aside-rule"></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       {#each it.labels as name}<span class="label-chip">{name}</span>{/each}
     </div>
   {/if}
-  <!-- What it blocks, follows up or duplicates, without opening it (DEV-94). -->
   {#if it.relations?.length}
     <div class="aside-field">
       <span class="field-label">Relations</span>
       <div><RelationList relations={it.relations} compact /></div>
     </div>
   {/if}
-  <!-- Only where a forge has linked some (DEV-114): an instance without it
-       never sees the field. -->
   {#if it.pullRequests?.length}
     <div class="aside-field">
       <span class="field-label">Pull requests</span>
@@ -287,8 +255,6 @@
     </div>
   {:else}
     <div class="aside-activity">
-      <!-- The same two helpers the log and the detail view read events
-           through, so the three cannot drift. -->
       {#each history as e}
         <div class="aside-event">
           <span class="field-label">{fieldName(e)}</span>

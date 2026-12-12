@@ -40,13 +40,9 @@ func TestCancelStopsDelivery(t *testing.T) {
 		}
 	default:
 	}
-	// Cancelling twice is not an error: the handler defers it and may also
-	// have hit an error path.
 	cancel()
 }
 
-// A subscriber that falls behind is reset rather than quietly skipped: a
-// silent partial replay MUST NOT occur (SPEC.md §12.2).
 func TestASlowSubscriberIsResetRatherThanSkipped(t *testing.T) {
 	bus := NewBus()
 	ch, reset, cancel := bus.Subscribe()
@@ -60,8 +56,6 @@ func TestASlowSubscriberIsResetRatherThanSkipped(t *testing.T) {
 	default:
 		t.Fatal("an overrun subscriber was not told to reset")
 	}
-	// What it did receive is a prefix, in order, with no gap — the gap is what
-	// the reset is for.
 	var last int64
 	for {
 		select {
@@ -78,7 +72,6 @@ func TestASlowSubscriberIsResetRatherThanSkipped(t *testing.T) {
 	if last == 0 {
 		t.Fatal("nothing was delivered at all")
 	}
-	// Nothing more is delivered to it once it is over.
 	bus.Publish(Notification{Seq: 9999})
 	select {
 	case n := <-ch:

@@ -18,8 +18,6 @@ type ThemeSettings struct {
 	Themes   []Theme `json:"themes"`
 }
 
-// An owner of zero addresses the instance; other settings are kept with the
-// account so deleting an account removes its personal themes as well.
 func GetThemeSettings(ctx context.Context, q Q, owner int64) (ThemeSettings, error) {
 	s := ThemeSettings{Themes: []Theme{}}
 	var raw string

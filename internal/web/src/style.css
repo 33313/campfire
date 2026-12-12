@@ -1,16 +1,4 @@
-/* Campfire — the tokens, geometry and components of DESIGN.md.
- *
- * The artboards are written with inline styles and no classes. That is a
- * drawing convention, not a proposal: the numbers are taken from them, the
- * markup is not. Nothing here uses a colour that is not on the token list.
- *
- * Every corner is square. The one exception is a status pip, which is round
- * even though nothing else is, because a pip reads as a status light rather
- * than a tile. Radio buttons and checkboxes stay square: they are controls,
- * not status. */
-
 :root {
-  /* Surfaces and lines */
   --page: #131110;
   --sunk: #100e0d;
   --surface: #1a1715;
@@ -19,7 +7,6 @@
   --border-strong: #3a332c;
   --rule-faint: #211d19;
 
-  /* Text */
   --text: #d6cfc4;
   --bright: #ece5d8;
   --muted: #8f8578;
@@ -28,7 +15,6 @@
   --faint: #5f574d;
   --ghost: #4a423a;
 
-  /* Accent and signal */
   --accent: #f0a84a;
   --accent-hover: #f7bf6e;
   --accent-tint: rgba(240, 168, 74, 0.18);
@@ -36,13 +22,9 @@
   --alert: #e5604d;
   --alert-tint: rgba(229, 96, 77, 0.14);
   --ok: #b2bd52;
-  /* A merged pull request: purple, as GitHub draws it, muted to sit with the
-     bucket colours. */
   --pr-merged: #a58cc4;
   --on-accent: #131110;
 
-  /* Motion (DESIGN.md §8). Short enough never to be waited on: a hover is
-     answered in one frame or two, a panel lands before the eye gets to it. */
   --snap: 90ms;
   --quick: 140ms;
   --glide: 220ms;
@@ -71,18 +53,12 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
-/* The keyboard's focus is always visible, in the accent, square like
-   everything else. A pointer's is not: the hover state already said it. */
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
-/* A file input drawn as the control around it: out of sight, still in the tab
-   order and read out, unlike `hidden`. The control shows its focus. */
 .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 :has(> .file-input) { position: relative; }
 :has(> .file-input:focus-visible) { outline: 1px solid var(--accent); outline-offset: 1px; }
 
-/* Every control answers the pointer at once, and eases rather than snaps.
-   Colour only: nothing here moves or resizes. */
 a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .toggle,
 .check, .tab, .team-switch, .team-option, .option-row, .aside-control,
 .search-suggestion, .label-suggestion, .settings-rail button, .swatch, .icon-option, .load-older,
@@ -91,8 +67,6 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
   transition: color var(--snap) ease-out, background-color var(--snap) ease-out,
     border-color var(--snap) ease-out, box-shadow var(--snap) ease-out;
 }
-
-/* Type roles ------------------------------------------------------------ */
 
 .mono { font-family: var(--mono); }
 .eyebrow {
@@ -108,19 +82,12 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .prose {
   font-family: var(--serif); font-size: 16px; line-height: 1.62; max-width: 66ch;
   color: var(--text);
-  /* A description is typed with its line breaks in it, and it is read back
-     with them: the preview edits it in a textarea, which keeps them, so a
-     detail view that collapses them disagrees with the field beside it. */
   white-space: pre-wrap;
 }
 .prose p:first-child { margin-top: 0; }
 .prose code, .prose pre { font-family: var(--mono); font-size: 13px; }
 .prose pre { background: var(--sunk); border: 1px solid var(--border); padding: 10px; overflow-x: auto; }
 
-/* Markdown, rendered (lib/markdown.js). A line break typed inside a paragraph
-   is kept, as GitHub keeps it in a comment: the text was written in a
-   textarea, line by line, and every description before this was read back
-   that way. Between blocks the source's own line breaks are not drawn. */
 .markdown { white-space: normal; overflow-wrap: anywhere; }
 .markdown p, .markdown li:not(:has(> :is(p, ul, ol, pre, blockquote, table))) { white-space: pre-line; }
 .markdown > :first-child { margin-top: 0; }
@@ -129,7 +96,6 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
   margin: 0 0 0.7em;
 }
 .markdown :is(ul, ol) { padding-left: 1.5em; }
-/* Square, like every other corner in the product. */
 .markdown ul { list-style: square; }
 .markdown li > :is(ul, ol) { margin: 0.2em 0 0; }
 .markdown :is(h1, h2, h3, h4, h5, h6) {
@@ -152,18 +118,14 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .markdown img { max-width: 100%; max-height: 480px; border: 1px solid var(--border); display: block; }
 .markdown a:has(> img) { display: inline-block; }
 .markdown del { color: var(--muted); }
-/* A task list's box: the product's own checkbox, read only. */
 .markdown li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.3em; }
 .markdown input[type=checkbox] {
   appearance: none; width: 12px; height: 12px; margin: 0 6px 0 0; vertical-align: -1px;
   border: 1px solid var(--border-strong);
 }
 .markdown input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
-/* Read in the preview until it is clicked, then written in place. */
 .bare-read { cursor: text; padding: 2px 6px; margin: -2px -6px; border: 1px solid transparent; }
 .bare-read:hover { border-color: var(--border); }
-
-/* Frame ----------------------------------------------------------------- */
 
 #app { display: flex; height: 100%; overflow: hidden; }
 
@@ -184,7 +146,6 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
   width: 100%; text-align: left;
 }
 .team-switch:hover { border-color: var(--border-strong); }
-/* The panel hangs under the name it changes, over whatever is below it. */
 .team-menu { position: relative; }
 .team-switch.on { border-color: var(--border-strong); }
 .team-list {
@@ -217,8 +178,6 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 }
 .nav-item:hover { color: var(--text); text-decoration: none; }
 .nav-item.on { color: var(--accent); background: var(--accent-tint); border-left-color: var(--accent); }
-/* A view switched on: lit like the place you are, but without the place's
-   bar, so Board keeps that. */
 .nav-item.view-switch.lit { color: var(--accent); background: var(--accent-tint-weak); }
 .nav-item.view-switch.lit .count:last-child { color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; font-size: 9.5px; }
 .nav-item .count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
@@ -249,31 +208,18 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
   overflow-x: auto;
 }
 .filter-bar .right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-/* A full bar scrolls rather than squeezing its chips onto two lines. */
 .filter-bar > *, .filter-bar .right > * { flex-shrink: 0; white-space: nowrap; }
 .rule-v { width: 1px; height: 18px; background: var(--border); margin: 0 4px; flex: 0 0 1px; }
 
 .body { flex: 1; min-height: 0; overflow: auto; }
-/* A screen that is read rather than scanned takes the same measure the item
-   detail takes, centred in whatever space is left. A board is a wide thing and
-   uses the width; a page of settings and prose is not, and stretching it to a
-   metre makes every line a journey.
-
-   The width is explicit: an auto margin on a column-flex child cancels the
-   stretch it would otherwise get, and the measure collapses onto the content. */
 .measure { width: 100%; max-width: 860px; margin: 0 auto; }
-/* A screen of controls and short lists is scanned, not read: wider than the
-   measure, still capped, so a table's columns stay near each other. `split`
-   gives it a side column for what the screen is about. */
 .manage { width: 100%; max-width: 1200px; margin: 0 auto; padding-bottom: 24px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0 12px; }
-/* Facts about one thing: a mono-caps label beside each value. */
 .facts {
   display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 12px; align-items: baseline;
   margin: 0 0 12px;
 }
 .facts dd { margin: 0; font-family: var(--mono); font-size: 11.5px; color: var(--muted-soft); overflow-wrap: anywhere; }
-/* A line of the instance's status, opening the section that changes it. */
 .status-row {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 2px;
   background: none; border: 0; border-bottom: 1px solid var(--rule-faint);
@@ -285,8 +231,6 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .theme-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 14px; }
 .theme-colors label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .theme-colors input:focus-visible { outline: 1px solid var(--accent); }
-
-/* Controls -------------------------------------------------------------- */
 
 .btn {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
@@ -307,11 +251,7 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .btn.quiet:hover { border-color: transparent; color: var(--text); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn.small { height: 26px; padding: 0 9px; font-size: 12px; }
-/* A press is felt: the button gives by a pixel under the pointer. */
 .btn:not([disabled]):active { transform: translateY(1px); }
-/* Actions in a header bar are 28px, the height of the search box they sit
-   with (DESIGN.md §5). The size goes by where a button is, never by its kind:
-   a primary beside a plain one is the same height (DEV-173). */
 .screen-header .btn { height: 28px; padding: 0 11px; font-size: 12px; }
 
 .input {
@@ -325,21 +265,12 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 }
 .input.error { border-color: var(--alert); color: var(--alert); }
 
-/* The caret blinks at a steady half second each way, the browsers' own
-   default, rather than the desktop's: GTK's default is 600ms, and it read as
-   sluggish (DEV-74). main.js restarts the blink on every keystroke, so the
-   caret is never caught dark while you type. Under reduced motion it stops
-   blinking altogether. Firefox and Safari cannot hand the blink over and keep
-   the desktop's. */
 @supports (caret-animation: manual) {
   input, textarea { caret-animation: manual; }
   input:focus, textarea:focus { animation: caret 1s step-end infinite; }
 }
 @keyframes caret { 50% { caret-color: transparent; } }
 
-/* A property edited where it is drawn: no fill and no border until the pointer
-   is on it, and the type of the thing it stands in for rather than a form
-   control's. The box is feedback, not furniture. */
 .bare {
   width: 100%; min-width: 0; background: none; border: 1px solid transparent;
   color: inherit; font: inherit; padding: 2px 6px; margin: -2px -6px; resize: none;
@@ -351,10 +282,7 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
   caret-color: var(--accent); color: var(--bright);
 }
 .bare::placeholder { color: var(--ghost); }
-/* The description keeps the prose measure and serif it is read in. */
 .bare.prose { font-family: var(--serif); font-size: 16px; line-height: 1.62; }
-/* Save and cancel for the field above them: two square buttons, appearing only
-   once the field has actually been changed. */
 .field-actions { display: flex; gap: 4px; margin-top: 4px; }
 .field-actions .btn { width: 24px; height: 24px; padding: 0; justify-content: center; }
 textarea.input { height: auto; padding: 8px 11px; line-height: 1.5; resize: vertical; }
@@ -363,12 +291,9 @@ select.input {
   background: var(--sunk) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f574d' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 7px center / 11px;
 }
 
-/* A search input with the magnifier inside its border. */
 .search-box { position: relative; display: inline-flex; align-items: center; }
 .search-box > svg { position: absolute; left: 9px; color: var(--faint); pointer-events: none; }
 .search-box > .input { padding-left: 29px; width: 250px; height: 28px; }
-/* What matches, offered as you type. A way through to one item; the search
-   itself still runs on Enter. */
 .search-suggestions {
   position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
   display: flex; flex-direction: column; padding: 3px;
@@ -392,13 +317,10 @@ select.input {
 .chip:hover { color: var(--text); border-color: var(--border-strong); }
 .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
 
-/* A filter chip and its clear: two buttons drawn as one, sharing a border. */
 .chip-group { display: inline-flex; align-items: center; }
 .chip-group > .chip:not(:last-child) { border-right: 0; }
 .chip-group > .chip + .chip { padding: 0 6px; }
 
-/* A bucket colour, offered as the colour itself. Square, like everything that
-   is not a status pip. The empty one is "no colour". */
 .swatch {
   width: 20px; height: 20px; flex: 0 0 20px; padding: 0; cursor: pointer;
   background: none; border: 1px solid var(--border-strong);
@@ -410,8 +332,6 @@ select.input {
   border: 1px solid var(--border); color: var(--muted-soft); font-size: 12px;
 }
 
-/* Labels: the chips and the box that makes them on one line, with the existing
-   ones offered under it. The box is small because a label is short. */
 .label-editor { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .label-input {
   width: 104px; height: 24px; padding: 0 6px; background: var(--sunk);
@@ -440,11 +360,9 @@ select.input {
   transition: transform var(--quick) var(--ease-out), background-color var(--quick) ease-out;
 }
 .toggle.on { background: var(--accent-tint); border-color: var(--accent); }
-/* The knob travels to the on side rather than reappearing there. */
 .toggle.on > i { background: var(--accent); transform: translateX(13px); }
 .toggle[disabled] { opacity: 0.5; cursor: not-allowed; }
 
-/* Checkboxes stay square. They are controls, not status. */
 .check {
   appearance: none; width: 14px; height: 14px; flex: 0 0 14px;
   border: 1px solid var(--border-strong); background: none; cursor: pointer;
@@ -458,7 +376,6 @@ select.input {
   animation: tick var(--quick) var(--ease-out); }
 @keyframes tick { from { scale: 0.4; opacity: 0; } }
 
-/* Status pips are circular, and only status pips. */
 .pip { width: 5px; height: 5px; border-radius: 50%; background: var(--ghost); flex: 0 0 5px; }
 .pip.final { background: var(--ok); }
 .pip.rejected { background: var(--alert); }
@@ -475,7 +392,6 @@ img.avatar { object-fit: cover; }
 .avatar-big { width: 24px; height: 24px; flex: 0 0 24px; font-size: 10px; color: var(--text); }
 .avatar-comment { width: 26px; height: 26px; flex: 0 0 26px; font-size: 10px; }
 
-/* A work state named in a bordered mono box; terminal states carry a pip. */
 .state-badge {
   display: inline-flex; align-items: center; gap: 5px;
   font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase;
@@ -501,20 +417,10 @@ img.avatar { object-fit: cover; }
 .empty-note { padding: 24px 20px; color: var(--dim); font-size: 12.5px; }
 .dash { color: var(--ghost); }
 
-/* Board ----------------------------------------------------------------- */
-
 .board { display: flex; gap: 12px; padding: 16px 20px 20px; height: 100%; align-items: stretch; }
-/* 280px is the drawn width. Columns share whatever the viewport has spare
- * above it, so a wide screen is not a board with a field of empty page beside
- * it — capped, because a column much wider than half again its drawn width
- * stops reading as a column. Below it they give way down to 200px, so a
- * laptop's 1366px holds five columns beside the sidebar (DEV-66), and scroll
- * sideways only past that. */
 .column {
   display: flex; flex-direction: column; flex: 1 1 280px; max-width: 420px;
   background: var(--sunk); border: 1px solid var(--border); min-height: 0;
-  /* What is on a card never sets the column's width: a flex item grows to
-     its content by default, and one long bucket name widened a column. */
   min-width: 200px;
 }
 .column-head {
@@ -533,15 +439,10 @@ img.avatar { object-fit: cover; }
   display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; flex: 1;
   position: relative;
 }
-/* Where a held card will land: an amber line in the gap it will open. It is
-   drawn over the gap rather than in it, so the cards never move under the
-   pointer while it is being aimed. */
 .drop-line {
   position: absolute; left: 10px; right: 10px; height: 2px; background: var(--accent);
   pointer-events: none; transition: top var(--snap) var(--ease-out);
 }
-/* The card in the hand (ghost.js). It is the one thing in the product lifted
-   off the surface, so it is the one thing with a shadow. */
 .card.ghost {
   position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none;
   border-color: var(--border-strong); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
@@ -552,7 +453,6 @@ img.avatar { object-fit: cover; }
   background: var(--accent); color: var(--on-accent); font: 500 10.5px var(--mono);
 }
 .card-slot.landing { visibility: hidden; }
-/* While a card is held, the pointer says so everywhere, and nothing selects. */
 body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none; }
 
 .card {
@@ -560,30 +460,17 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
   background: var(--surface); border: 1px solid var(--border); cursor: pointer;
 }
 .card:hover { border-color: var(--border-strong); }
-/* Selected and previewed are two different facts about a card, so they are two
-   different marks: the accent border says "in the selection", the inset left
-   edge says "this is the one in the preview". Sharing the border made a card
-   that had been deselected go on looking selected. */
 .card.selected { border-color: var(--accent); }
 .card.selected .card-title { color: var(--bright); }
 .card.focused { border-color: var(--border-strong); box-shadow: inset 2px 0 0 var(--accent); }
 .card.focused.selected { border-color: var(--accent); }
 .card.dragging { opacity: 0.4; }
-/* The bucket chip on its own row of a card, between the title and the foot.
-   It wears the bucket's colour where it has one, and an uncoloured bucket
-   keeps the plain border it always had.
-
-   A long name wraps inside the chip, as a title does: the card grows taller,
-   never wider, and the name is never cut. */
 .card-bucket {
   display: inline-flex; align-items: center; gap: 5px; min-width: 0; align-self: flex-start;
   padding: 1px 6px; border: 1px solid var(--border); font-family: var(--mono); font-size: 9.5px;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
 }
 .card-bucket .name { min-width: 0; overflow-wrap: anywhere; }
-/* The planned end, on its own row under the bucket: a calendar and the date,
-   in the accent once it is three days away or less, and in the alert colour
-   once it has passed. Greyed out once the ticket is done. */
 .card-deadline {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
   font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.03em; color: var(--text);
@@ -593,10 +480,7 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 .card-deadline.done { color: var(--dim); }
 .card-title { margin: 0; font-size: 13px; line-height: 1.42; color: var(--text); text-wrap: pretty; }
 .card-foot { display: flex; align-items: center; gap: 8px; }
-/* The identifier is the one thing on a card that must never wrap or shorten. */
 .card-foot .ident { white-space: nowrap; flex: 0 0 auto; }
-
-/* Tables ---------------------------------------------------------------- */
 
 .table { width: 100%; border-collapse: collapse; }
 .table thead th {
@@ -613,19 +497,16 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 .table tbody tr:hover { background: var(--accent-tint-weak); }
 .table tbody tr.selected { background: var(--accent-tint-weak); }
 .table tbody tr.focused { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); }
-/* A checkbox cell is the checkbox's hitbox, edge to edge (DEV-177). */
 .table .pick { position: relative; }
 .table .pick > label::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
 .table .pick .check { position: relative; z-index: 1; }
 .table .num { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .table .cell-title { color: var(--text); }
-/* A title or a bucket that wraps grows its row, with room above and below. */
 .backlog-table tbody td { padding-block: 6px; }
 .backlog-table .cell-title { text-wrap: pretty; }
 .cell-assignee { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text);
   white-space: nowrap; }
 
-/* The keyset footer: "load older from 41192", never a page number. */
 .load-older {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   height: 40px; width: 100%; background: none; border: 0;
@@ -635,13 +516,9 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 }
 .load-older:hover { color: var(--muted); }
 
-/* Backlog: the table and a detail aside for the focused row. */
 .backlog-layout { display: flex; min-height: 100%; align-items: stretch; }
 .backlog-layout > .grow { flex: 1; min-width: 0; }
 
-/* The filter bar and the selection bar share one row: the selection bar lies
-   over the filter bar while there is a selection. A row of its own pushed the
-   board down 46px on the first click and back up on Clear. */
 .toolbar { position: relative; flex: 0 0 auto; }
 .selection-bar {
   position: absolute; inset: 0;
@@ -653,8 +530,6 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
   text-transform: uppercase; color: var(--accent);
 }
 
-/* The card menu: the selection bar's actions at the pointer. Same panel as the
-   team drop-down, so the two read as one kind of thing. */
 .card-menu {
   position: fixed; z-index: 40; width: 186px; padding: 3px;
   display: flex; flex-direction: column;
@@ -668,29 +543,18 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 }
 .card-menu .team-option { font-size: 12.5px; padding: 6px; }
 .card-menu .menu-rule { height: 1px; margin: 3px 0; background: var(--border); }
-/* A row that opens a sub-menu: a chevron pointing where it opens, and the
-   row stays marked while its sub-menu is up. */
 .card-menu .sub-chevron { margin-left: auto; display: flex; rotate: -90deg; color: var(--faint); }
 .card-menu .team-option.open { background: var(--sunk); color: var(--text); }
 .card-menu.sub-menu { width: 220px; max-height: min(340px, calc(100dvh - 16px)); }
 .card-menu .sub-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Item detail ----------------------------------------------------------- */
-
 .detail { display: flex; min-height: 100%; }
-/* A line of text stops being readable long before it stops fitting, and an
- * input a title is typed into is not improved by being a metre wide. The
- * column is capped at a measure and centred in whatever space is left, rather
- * than stretched across the page. */
 .detail-main { flex: 1; min-width: 0; max-width: 860px; margin: 0 auto; padding: 20px 24px 40px; }
-/* The item detail has no aside of its own: its fields sit in the one column,
-   as a grid between the description and the relations. */
 .fields {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px;
   border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
   padding: 16px 0; margin: 22px 0 0;
 }
-/* The preview beside a board or a table, which is the only aside left. */
 .detail-aside {
   width: 320px; flex: 0 0 320px; background: var(--surface);
   border-left: 1px solid var(--border); padding: 16px; display: flex;
@@ -704,9 +568,6 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 .aside-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .aside-rule { border-top: 1px solid var(--border); margin: 2px 0; }
 
-/* A property that is changed where it is drawn: the value itself, with no fill
-   and no border until the pointer is on it. The box is feedback, not
-   furniture. It still holds the height of a control so nothing shifts. */
 .aside-control {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 34px;
   padding: 0 7px; margin-left: -7px;
@@ -716,34 +577,27 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 .aside-control:hover, .aside-control:focus-visible {
   background: var(--sunk); border-color: var(--border); outline: none;
 }
-/* A control may be an anchor — the bucket row follows through to the bucket —
-   without picking up the link colour and underline. */
 a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: none; }
 .aside-control .note { margin-left: auto; font-family: var(--mono); font-size: 9.5px;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
 
-/* Breadcrumbs in a detail header. */
 .crumbs { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--faint); }
 .crumbs a { color: var(--faint); }
 .crumbs a:hover { color: var(--muted); text-decoration: none; }
 .crumbs .here { font-family: var(--mono); font-size: 11px; letter-spacing: 0.03em; color: var(--accent); }
 
-/* The eyebrow header of a detail section: RELATIONS 3 ... + Add. */
 .section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 
-/* A bucket's progress block on its detail view. */
 .progress-block { border: 1px solid var(--border); background: var(--surface); padding: 14px 16px; margin: 18px 0 24px; }
 .progress-block .big { font-family: var(--mono); font-size: 22px; color: var(--bright); }
 .progress-block .of { font-family: var(--mono); font-size: 13px; color: var(--faint); }
 
-/* A mono-caps badge in a screen header: ACTING AS TEAM ADMINISTRATOR. */
 .header-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
   border: 1px solid var(--border); font-family: var(--mono); font-size: 9.5px;
   letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted);
 }
 
-/* Settings screens: a section rail on the left of the content. */
 .settings-layout { display: flex; min-height: 100%; align-items: stretch; }
 .settings-rail {
   width: 190px; flex: 0 0 190px; padding: 14px 10px; border-right: 1px solid var(--border);
@@ -757,17 +611,11 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
 .settings-rail button:hover { color: var(--text); }
 .settings-rail button.on { color: var(--accent); background: var(--accent-tint); border-left-color: var(--accent); }
 .settings-main { flex: 1; min-width: 0; }
-/* The docs: the rail stays beside whatever section is being read. */
 .settings-rail:has(+ .settings-main .docs) { position: sticky; top: 0; align-self: flex-start; }
-/* A reference, not a description: set in the interface's sans, with tables
-   across the column. Centred on the screen, not beside the rail: 414px is the
-   sidebar and the rail. Too narrow for that, it keeps to the left. */
 .docs {
   padding: 28px 32px 60vh; max-width: 784px; margin-left: max(0px, (100vw - 784px) / 2 - 414px);
   font-family: var(--sans); font-size: 14px; line-height: 1.65;
 }
-/* Written wrapped, in docs.md, not typed line by line: its breaks are not
-   the reader's. */
 .docs.markdown :is(p, li) { white-space: normal; }
 .docs h2 {
   font-size: 20px; margin: 2.2em 0 0.6em; padding-top: 1.1em;
@@ -801,12 +649,8 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
   font-size: 12.5px; }
 .relation-row.compact { gap: 8px; padding: 6px 0; }
 .relation-row.compact .relation-kind { width: 92px; flex-basis: 92px; }
-/* A pull request's repo#number: a forge's names keep their case. */
 .relation-kind.pr-ref { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--accent);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Comments and history in the preview aside. The detail view has a column to
-   spend on them; 288px has not, so the meta sits above the text rather than
-   beside it, and the list scrolls rather than pushing the fields off screen. */
 .aside-tabs { margin: 0; gap: 14px; }
 .aside-activity { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
 .aside-comment { padding: 8px 0; border-bottom: 1px solid var(--rule-faint); }
@@ -824,21 +668,11 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
 .comment-meta b { font-weight: 500; font-size: 12.5px; color: var(--text); }
 .comment-meta time { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 
-/* A person's or a team's profile: activity in the main column, and who or
-   what it is about at the side, first in the markup because it is what the
-   page is about.
-
-   The page does not scroll as a whole. The side stays on screen, and the
-   activity gets the full height and its own scrollbar. Scrolling the page
-   instead buries the person under a list of events. */
 .profile-body { overflow: hidden; }
 .profile-split { height: 100%; padding-bottom: 0; grid-template-rows: minmax(0, 1fr); }
 .profile-top { grid-column: 2; grid-row: 1; overflow: auto; }
 .profile-top .profile-head { flex-direction: column; }
 .profile-activity { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; }
-/* Grows with the trail, then stops at the height that is left and scrolls
-   inside itself; a short trail keeps its footnote next to it rather than
-   pinned to the bottom of the screen. */
 .profile-activity-rows { flex: 0 1 auto; min-height: 0; overflow: auto; }
 
 .profile-head { display: flex; gap: 18px; align-items: flex-start; padding: 20px 20px 4px; }
@@ -848,8 +682,6 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
   background: var(--border); color: var(--muted-soft);
   font-family: var(--mono); font-size: 30px; letter-spacing: 0.02em;
 }
-/* In edit mode the picture is the control: it is where anyone would click to
-   change it, so that is what clicking it does. */
 .profile-picture-pick { position: relative; display: inline-flex; cursor: pointer; }
 .profile-picture-pick .hint {
   position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0;
@@ -857,7 +689,6 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
   font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.13em; text-transform: uppercase;
 }
 .profile-picture-pick:hover .hint { color: var(--accent); }
-/* The crop: the square that becomes the avatar, the picture moving under it. */
 .crop {
   position: relative; overflow: hidden; cursor: grab; touch-action: none;
   background: var(--sunk); outline: 1px solid var(--border-strong);
@@ -873,8 +704,6 @@ input[type="range"] { accent-color: var(--accent); }
 .profile-meta { display: flex; align-items: baseline; gap: 8px; }
 .profile-bio { margin-top: 4px; font-size: 14px; }
 
-/* Buckets --------------------------------------------------------------- */
-
 .bucket-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px; padding: 16px 20px;
@@ -888,17 +717,10 @@ input[type="range"] { accent-color: var(--accent); }
 .bucket-card .big { font-family: var(--mono); font-size: 19px; color: var(--bright); }
 .bucket-card .of { font-family: var(--mono); font-size: 12px; color: var(--faint); }
 .progress { display: flex; height: 4px; background: var(--sunk); border: 1px solid var(--border); }
-/* The bar fills from the left when it is drawn, so the number reads as how far
-   the work has come rather than as a fact that was always there. Both parts
-   grow in proportion, so the started part stays butted to the done part. */
 .progress > i { animation: fill 700ms var(--ease-out) backwards; }
 @keyframes fill { from { width: 0; } }
 .progress > i { display: block; height: 100%; background: var(--ok); }
-/* What is under way but not finished, between the done part and the rest. It
-   is the same amber the interface uses for attention: work someone is holding. */
 .progress > i.accepted { background: var(--accent); }
-
-/* Dialogs --------------------------------------------------------------- */
 
 .scrim {
   position: fixed; inset: 0; background: rgba(19, 17, 16, 0.72);
@@ -926,10 +748,8 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .dialog-foot .actions { display: flex; gap: 8px; margin-left: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-/* What a refused field says, under the field it is about. */
 .field-error { font-size: 11.5px; color: var(--alert); }
 .field > .field-label { color: var(--muted); }
-/* A shortcut inside a field's label: its words, in the accent, and no box. */
 .pick-me {
   background: none; border: 0; padding: 0; margin-left: 4px; cursor: pointer;
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--accent);
@@ -949,8 +769,6 @@ input[type="range"] { accent-color: var(--accent); }
 .option-row .note { margin-left: auto; font-family: var(--mono); font-size: 9.5px;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
 
-/* Banners --------------------------------------------------------------- */
-
 .banner {
   display: flex; align-items: center; gap: 10px; padding: 10px 20px;
   border-bottom: 1px solid var(--border); background: var(--surface); font-size: 12.5px;
@@ -965,8 +783,6 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .toast.alert { border-color: var(--alert); color: var(--alert); }
 
-/* Sign in --------------------------------------------------------------- */
-
 .signin { display: flex; flex-direction: column; align-items: center; justify-content: center;
   height: 100%; gap: 20px; width: 100%; }
 .signin-card {
@@ -975,14 +791,6 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .signin-card h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.008em; color: var(--bright); }
 
-/* Motion ----------------------------------------------------------------- */
-
-/* Things arrive; they do not appear. Each panel lands from a few pixels short
-   of where it rests, in the time it takes the eye to get there, and leaves at
-   once: nobody waits for a dismissed thing to finish going. */
-
-/* A drop-down hangs from what opened it. The card menu opens at the pointer
-   and stays there: it fades in, and does not travel. */
 .team-list, .search-suggestions, .label-suggestions { animation: drop var(--quick) var(--ease-out); }
 .card-menu { animation: fade var(--quick) ease-out; }
 @keyframes drop { from { opacity: 0; translate: 0 -4px; } }
@@ -992,16 +800,11 @@ input[type="range"] { accent-color: var(--accent); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } }
 
-/* The preview slides in from the edge it lives on. */
 .detail-aside { animation: slide var(--glide) var(--ease-out); }
 @keyframes slide { from { opacity: 0; translate: 12px 0; } }
 
-/* A screen fades up once it has something to show; the header and the rails
-   around it stay where they are. */
 .body { animation: fade var(--glide) ease-out; }
 
-/* The mark. The flame leans and settles from its base, the core flickers on
-   its own beat, so the two never move as one piece. */
 .mark { flex: 0 0 auto; overflow: visible; }
 .mark .flame { fill: var(--ghost); }
 .mark .core { fill: var(--dim); }
@@ -1028,11 +831,7 @@ input[type="range"] { accent-color: var(--accent); }
 }
 @keyframes flare { 40% { scale: 1.15 1.3; } }
 
-/* A finished card feeds the fire (embers.js). The embers are drawn on one
-   canvas over the page, alive only while they are. */
 .embers { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 70; pointer-events: none; }
-/* The card kindles: heat washes up through it and its border runs from the
-   amber of fire to the olive of done, then settles. */
 .card.kindled { position: relative; overflow: hidden; animation: warm 1s var(--ease-out); }
 .card.kindled::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -1050,7 +849,6 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .column-count.bump { animation: bump 420ms var(--ease-out); }
 @keyframes bump { 30% { scale: 1.25; color: var(--ok); border-color: var(--ok); } }
-/* The campfire roars up when a finished card's ember reaches it. */
 .mark.roar { animation: glow 900ms var(--ease-out); }
 .mark.roar .flame { animation: roar 900ms var(--ease-out); }
 .mark.roar .core { animation: roar-core 900ms var(--ease-out); }
@@ -1058,43 +856,27 @@ input[type="range"] { accent-color: var(--accent); }
 @keyframes roar { 20% { transform: scale(1.3, 1.55); } 55% { transform: scale(0.96, 1.08); } }
 @keyframes roar-core { 20% { scale: 1.3 1.9; } 50% { scale: 0.9 1.2; } }
 
-/* The wordmark beside the mark, and the boot screen's slow fire, which only
-   shows itself if the boot is slow enough to need it. */
 .brand { display: flex; align-items: center; gap: 9px; }
-/* Centred over the sidebar. Letter-spacing trails the last letter too, so the
-   wordmark gives that space back or the pair sits left of centre. */
 .sidebar-head .brand { justify-content: center; }
 .sidebar-head .wordmark { margin-right: -0.18em; }
 .loader { animation: fade 400ms ease-out 300ms backwards; }
 
-/* Sign in is the one screen with nothing to do but arrive, so it is the one
-   screen the fire is allowed to light: a low glow from below, as if from the
-   fire the card is drawn up to. */
 .signin.welcome {
   background: radial-gradient(ellipse 55% 45% at 50% 100%, var(--accent-tint-weak), transparent);
 }
 
-/* Less motion, when asked for: everything still changes, nothing travels. */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
   .card-slot.kept > * { opacity: 0.5; }
 }
 
-/* A card is an anchor to its item, so the link colour and underline that
- * every other anchor carries are turned off on it. */
 .card, .bucket-card { color: var(--text); text-decoration: none; }
 .card:hover, .bucket-card:hover { text-decoration: none; }
 
-/* The query box: CSQL typed, in the filter bar and the view dialog. A mono
-   face, because a query is read token by token. */
 .query-box { position: relative; min-width: 220px; display: flex; }
-/* Long enough for a real query, short enough that what sits beside it is
-   still under the hand. */
 .filter-bar .query-box { flex: 0 1 420px; }
 .query-box > .input { flex: 1; width: 100%; height: 28px; font-family: var(--mono); font-size: 12px; }
 .query-box.bad > .input { border-color: var(--alert); }
-/* The error's place, underlined over the text: a copy of the text drawn in
-   no colour on top of the input, its span marked. */
 .query-mirror {
   position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
   padding: 0 11px; border: 1px solid transparent; display: flex; align-items: center;
@@ -1121,17 +903,12 @@ input[type="range"] { accent-color: var(--accent); }
 .query-offers .ident { font-family: var(--mono); font-size: 12px; color: var(--text); }
 .query-error { padding: 6px; font-size: 12px; color: var(--alert); }
 
-/* A filter chip's dropdown, and the other small panels of the filter bar:
-   the card menu's panel, hung under what opened it, above dialogs. */
 .pop {
-  /* Hung from inside the filter bar, whose children do not wrap; a panel does. */
   position: fixed; z-index: 60; display: flex; flex-direction: column; padding: 3px; white-space: normal;
   background: var(--surface); border: 1px solid var(--border-strong);
   animation: drop var(--quick) var(--ease-out);
 }
 .filter-pop { width: 260px; }
-/* A bucket's icon and colour (DEV-79): the icons in their groups, scrolling
-   within the panel, and the colours along its foot where they stay in reach. */
 .icon-groups { max-height: 300px; overflow-y: auto; padding: 0 3px 6px; }
 .icon-pop .menu-head {
   display: block; padding: 8px 0 4px; font-family: var(--mono); font-size: 9.5px;
@@ -1144,15 +921,12 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .icon-option:hover { border-color: var(--border-strong); }
 .icon-option.on { border-color: var(--accent); background: var(--accent-tint); }
-/* No colour and the sixteen: two even rows, nine over eight. */
 .icon-colours {
   display: grid; grid-template-columns: repeat(9, 20px); gap: 6px; padding: 8px 6px 5px;
   border-top: 1px solid var(--border); background: var(--bar); margin: 0 -3px -3px;
 }
 .icon-hex { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .icon-hex .input { width: 96px; height: 24px; font-family: var(--mono); font-size: 11.5px; }
-/* The browser's own colour picker, drawn as a square swatch. With no colour
-   typed it shows none rather than the black it holds. */
 .icon-hex input[type="color"] {
   width: 20px; height: 20px; flex: 0 0 20px; padding: 0; cursor: pointer;
   background: none; border: 1px solid var(--border-strong);
@@ -1178,7 +952,6 @@ input[type="range"] { accent-color: var(--accent); }
   padding: 6px 6px 3px; border-top: 1px solid var(--border); margin-top: 3px;
   font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.04em; color: var(--faint);
 }
-/* One value: [ ] not in the filter, [+] is, [−] isn't. */
 .tri {
   display: flex; align-items: baseline; gap: 8px; padding: 6px; width: 100%;
   background: none; border: 0; text-align: left; cursor: pointer; color: var(--muted); font-size: 12.5px;
@@ -1201,10 +974,8 @@ input[type="range"] { accent-color: var(--accent); }
 .filter-error { font-size: 12px; color: var(--alert); white-space: nowrap; }
 .filter-bar .mode, .filter-row .mode { font-family: var(--mono); font-size: 11.5px; }
 .mode[aria-pressed="true"] { color: var(--accent); }
-/* The chips in the view dialog wrap rather than scroll. */
 .filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .filter-row .query-box { flex: 1 1 100%; }
-/* The cheat sheet: three short sections, kept to the window (CsqlHelp). */
 .csql-help {
   padding: 14px 16px; gap: 14px; overflow-y: auto; box-sizing: border-box;
   font-size: 12.5px; line-height: 1.55; color: var(--muted);
@@ -1219,8 +990,5 @@ input[type="range"] { accent-color: var(--accent); }
 .csql-examples { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .csql-examples li { overflow-wrap: anywhere; }
 
-/* A card that stopped matching the filter while on screen stays where it
-   went, faded once it has landed (and kindled, in Done), until the filter
-   changes (Board.svelte, keep). */
 .card-slot.kept > * { animation: kept 400ms ease-out 1.4s both; }
 @keyframes kept { from { opacity: 1; } to { opacity: 0.5; } }

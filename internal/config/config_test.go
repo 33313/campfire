@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// SPEC.md §13.1: the server MUST bind to loopback only unless explicitly
-// configured otherwise, and snapshots are on by default.
 func TestDefaultsAreSafeAndBackedUp(t *testing.T) {
 	cfg := Default(DataDir())
 	if !strings.HasPrefix(cfg.Addr, "127.0.0.1:") {
@@ -18,8 +16,6 @@ func TestDefaultsAreSafeAndBackedUp(t *testing.T) {
 	if !cfg.Snapshots.Enabled {
 		t.Fatal("snapshots are off by default")
 	}
-	// The agent interface is off by default: it widens the credential surface
-	// of an instance whose owner has not asked for an agent (SPEC.md §14.6).
 	if cfg.MCP.Enabled {
 		t.Fatal("the agent interface is on by default")
 	}
@@ -28,8 +24,6 @@ func TestDefaultsAreSafeAndBackedUp(t *testing.T) {
 	}
 }
 
-// An instance with no configuration is the individual profile, and it must
-// start without one.
 func TestAMissingFileIsNotAnError(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "nothing-here.json"), DataDir())
 	if err != nil {
@@ -68,7 +62,6 @@ func TestWriteThenLoadRoundTrips(t *testing.T) {
 	if got.Validate() == nil {
 		t.Fatal("a negative hidden tab grace was accepted")
 	}
-	// Windows has no mode bits: the file inherits its directory's access list.
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(path)
 		if err != nil {
@@ -80,8 +73,6 @@ func TestWriteThenLoadRoundTrips(t *testing.T) {
 	}
 }
 
-// A typo in the file should stop the server rather than silently running on a
-// default the operator did not choose.
 func TestUnknownKeysAreRejected(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.json")
 	os.WriteFile(path, []byte(`{"adress":"0.0.0.0:9000"}`), 0o600)

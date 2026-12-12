@@ -1,8 +1,3 @@
-// Package config reads the one configuration file an instance has.
-//
-// A laptop and a shared server run the same application, configured the same
-// way (SPEC.md §1). Every setting exists in both profiles; there are no
-// editions and no profile-specific keys.
 package config
 
 import (
@@ -17,21 +12,11 @@ import (
 )
 
 type Config struct {
-	// Addr is where the server listens. It binds to loopback only unless this
-	// is explicitly set to something else: a binary run on a laptop must not
-	// silently serve the network it is attached to (SPEC.md §13.1).
-	Addr string `json:"addr"`
-	// Database is the data file. It lives in the data directory by default.
-	// Network filesystems and cloud-synchronised folders
-	// are unsupported — SQLite corrupts on both.
+	Addr     string `json:"addr"`
 	Database string `json:"database"`
 
 	Snapshots Snapshots `json:"snapshots"`
 
-	// MCP is the agent interface. Off by default: it widens the credential
-	// surface of an instance whose owner has not asked for an agent
-	// (SPEC.md §14.6). While it is disabled the path is not served and an
-	// agent token authenticates nothing.
 	MCP MCP `json:"mcp"`
 
 	LiveUpdates LiveUpdates `json:"liveUpdates"`
@@ -42,16 +27,11 @@ type Config struct {
 }
 
 type Snapshots struct {
-	// Enabled is true by default, including for a solo user who has never
-	// considered backups (SPEC.md §13.3).
 	Enabled  bool   `json:"enabled"`
 	Dir      string `json:"dir"`
 	Interval string `json:"interval"`
 	Keep     int    `json:"keep"`
-	// Replica is a second directory, ideally on another machine, that the
-	// write-ahead log is copied to continuously, so the database can be
-	// restored to any moment in the last Interval × Keep. Off by default.
-	Replica string `json:"replica"`
+	Replica  string `json:"replica"`
 }
 
 type MCP struct {
@@ -59,31 +39,18 @@ type MCP struct {
 }
 
 type LiveUpdates struct {
-	// HiddenTabGrace is how long a tab nobody is looking at keeps its stream
-	// open. Past it the stream closes and resumes from its cursor when the tab
-	// is shown again (SPEC.md §12.4). "0s" closes it at once.
 	HiddenTabGrace string `json:"hiddenTabGrace"`
 }
 
 type Images struct {
-	// MaxMB bounds a picture pasted into a description or a comment. Pictures
-	// are kept in the database, so a backup is still one file; 0 turns
-	// pasting them off.
 	MaxMB int64 `json:"maxMB"`
 }
 
 type Updates struct {
-	// Check asks GitHub every three hours whether a newer release exists, and
-	// the administration screen says so. It sends nothing but the request.
-	Check bool `json:"check"`
-	// Automatic installs checked releases on writable standalone binaries.
-	// Deprecated: an administrator sets it in Administration → Instance
-	// (DEV-172). Until one does, this applies.
+	Check     bool `json:"check"`
 	Automatic bool `json:"automatic"`
 }
 
-// Default is what an instance with data directory dir runs with when nothing
-// is configured.
 func Default(dir string) Config {
 	return Config{
 		Addr:     "127.0.0.1:8080",
@@ -100,8 +67,6 @@ func Default(dir string) Config {
 	}
 }
 
-// DataDir is the operating system's data directory for this application, used
-// unless -data names another.
 func DataDir() string {
 	switch runtime.GOOS {
 	case "windows":
@@ -123,12 +88,8 @@ func DataDir() string {
 	return "campfire-data"
 }
 
-// Path is where the configuration file in data directory dir is looked for.
 func Path(dir string) string { return filepath.Join(dir, "campfire.json") }
 
-// Load reads the file at path, filling anything absent from Default(dir). A
-// missing file is not an error: an instance with no configuration is the
-// individual profile, and it must start without one.
 func Load(path, dir string) (Config, error) {
 	cfg := Default(dir)
 	body, err := os.ReadFile(path)
@@ -187,8 +148,6 @@ func (c Config) HiddenTabGrace() (time.Duration, error) {
 	return d, nil
 }
 
-// Retention is how far back a restore reaches: Keep snapshots, Interval apart.
-// The replica keeps the same span, to any moment in it.
 func (c Config) Retention() (time.Duration, error) {
 	d, err := c.SnapshotInterval()
 	return d * time.Duration(max(c.Snapshots.Keep, 1)), err
@@ -208,9 +167,6 @@ func (c Config) SnapshotInterval() (time.Duration, error) {
 	return d, nil
 }
 
-// Write saves the configuration, creating the directory if needed. It is used
-// by `campfire init` so that the file an operator edits already exists with
-// every key in it.
 func (c Config) Write(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err

@@ -1,13 +1,3 @@
-// Package mcp serves the agent interface: a Model Context Protocol server over
-// streamable HTTP, in the same process and on the same origin as the client
-// and the HTTP API (SPEC.md §14.2).
-//
-// It is a second interface over the same handlers, not a separate surface.
-// Every tool dispatches into internal/core behind the same validation and the
-// same permission checks; none of them reaches storage directly. Reuse of the
-// authorisation path is the entire point: a second implementation would be a
-// second set of rules to keep in step, and the permission bug would live on
-// the interface fewer people look at.
 package mcp
 
 import (
@@ -22,7 +12,6 @@ import (
 	"github.com/33313/campfire/internal/core"
 )
 
-// The protocol version this server implements.
 const protocolVersion = "2025-06-18"
 
 type Server struct {
@@ -31,7 +20,6 @@ type Server struct {
 	tools   map[string]tool
 }
 
-// New serves the tools over svc, reporting version as the server's own.
 func New(svc *core.Service, version string) *Server {
 	s := &Server{svc: svc, version: version, tools: map[string]tool{}}
 	for _, t := range s.toolset() {
@@ -40,9 +28,6 @@ func New(svc *core.Service, version string) *Server {
 	return s
 }
 
-// tool is one operation. Operation is the operationId of its counterpart in
-// api/openapi.yaml: a tool without an operation must not exist, because that
-// would be behaviour with no written contract (SPEC.md §14.1).
 type tool struct {
 	Name        string
 	Operation   string
@@ -51,8 +36,6 @@ type tool struct {
 	Call        func(ctx context.Context, a core.Actor, args json.RawMessage) (any, error)
 }
 
-// Operations returns the operationId each tool corresponds to, which is what
-// holds the tool list to the document.
 func (s *Server) Operations() []string {
 	out := make([]string, 0, len(s.tools))
 	for _, t := range s.tools {
@@ -61,8 +44,6 @@ func (s *Server) Operations() []string {
 	sort.Strings(out)
 	return out
 }
-
-/* JSON-RPC ---------------------------------------------------------------- */
 
 type request struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -93,16 +74,11 @@ const (
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		// Request and response only. The server never initiates: an agent that
-		// wants to know what changed reads the audit log from its last
-		// sequence number (SPEC.md §14.5).
 		w.Header().Set("Allow", "POST")
 		http.Error(w, "the agent interface is request and response only", http.StatusMethodNotAllowed)
 		return
 	}
 
-	// Authentication is by agent token. Cookies are not used, because an agent
-	// has no browser and cannot perform an interactive login (SPEC.md §14.2).
 	a, err := s.actor(r)
 	if err != nil || a.UserID == 0 {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="campfire"`)
@@ -120,7 +96,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Error: &rpcError{codeInvalidRequest, "jsonrpc must be \"2.0\""}})
 		return
 	}
-	// A notification carries no id and expects no body.
 	if len(req.ID) == 0 {
 		w.WriteHeader(http.StatusAccepted)
 		return
@@ -130,12 +105,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeRPC(w, response{JSONRPC: "2.0", ID: req.ID, Result: result, Error: rpcErr})
 }
 
-// actor resolves the bearer token to the user it names.
-//
-// The token carries no permissions of its own: this resolves the user's
-// current permissions at the time of the call, never the ones they had when
-// the token was issued, and a revoked token stops working on the next call
-// because nothing about it is held in the process.
 func (s *Server) actor(r *http.Request) (core.Actor, error) {
 	header := r.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {
@@ -195,9 +164,6 @@ func (s *Server) callTool(ctx context.Context, a core.Actor, params json.RawMess
 	}
 	t, ok := s.tools[req.Name]
 	if !ok {
-		// A tool that does not exist needs no rule: the operations of
-		// SPEC.md §14.3 are excluded by not being here at all, rather than by
-		// a second permission model.
 		return nil, &rpcError{codeMethodNotFound, "no such tool: " + req.Name}
 	}
 	if len(req.Arguments) == 0 {
@@ -205,8 +171,6 @@ func (s *Server) callTool(ctx context.Context, a core.Actor, params json.RawMess
 	}
 	result, err := t.Call(ctx, a, req.Arguments)
 	if err != nil {
-		// A refused call is a tool error the model can read and act on, not a
-		// protocol error.
 		return toolResult(errorText(err), true), nil
 	}
 	body, err := withoutAvatars(result)
@@ -216,10 +180,6 @@ func (s *Server) callTool(ctx context.Context, a core.Actor, params json.RawMess
 	return toolResult(string(body), false), nil
 }
 
-// withoutAvatars encodes a result with every "avatar" key removed, at any
-// depth. Team and user pictures are inline data URIs of up to 256KB that an
-// agent can't use and that crowd out its context. Only teams and users have
-// that key; pictures in descriptions and comments are string values and stay.
 func withoutAvatars(result any) ([]byte, error) {
 	raw, err := json.Marshal(result)
 	if err != nil {

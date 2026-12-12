@@ -4,7 +4,6 @@
   import { plural } from "../lib/format.js";
   import { ranked } from "../lib/matches.js";
 
-  /** Bulk edit — one field at a time. There is no multi-field form. */
   let { field, count, options, close } = $props();
 
   let value = $state(0);

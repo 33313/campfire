@@ -6,24 +6,17 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	_ "time/tzdata" // one binary: a reader's zone must not depend on the host having zoneinfo
+	_ "time/tzdata"
 
 	"github.com/33313/campfire/internal/csql"
 	"github.com/33313/campfire/internal/store"
 )
 
-// A CSQL query arrives as text from the filter bar, an agent or a saved view,
-// and is resolved against the instance before it is compiled: a name that
-// names nothing is refused, pointing at itself, rather than matching nothing
-// in silence.
-
 type resolver struct {
-	ctx context.Context
-	q   store.Q
-	me  int64
-	now time.Time // in the reader's zone
-	// stored is set for a saved view's own query, which was checked when it
-	// was saved: a state it names that has since gone matches nothing.
+	ctx    context.Context
+	q      store.Q
+	me     int64
+	now    time.Time
 	stored bool
 }
 
@@ -64,8 +57,6 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 		}
 		return 0, fmt.Errorf("no team has the code or name %q", name)
 	case "bucket":
-		// An identifier first, as a bucket is written on a card; otherwise its
-		// title, which is only good while one bucket has it.
 		if _, _, ok := store.ParseIdentifier(name); ok {
 			it, err := store.ItemByIdentifier(r.ctx, r.q, name)
 			if err != nil {
@@ -76,8 +67,6 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 			}
 			return it.ID, nil
 		}
-		// Titles have no folded column, so they are folded here; buckets are
-		// few enough to read them all.
 		rows, err := r.q.QueryContext(r.ctx, `
 			SELECT i.id, ot.short_code || '-' || i.number, i.title FROM items i
 			JOIN teams ot ON ot.id = i.origin_team_id
@@ -114,8 +103,6 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 	return 0, fmt.Errorf("%s doesn't take names", field)
 }
 
-// zone is the reader's time zone, which a day in a query is read in (SPEC.md
-// §9.2). None given is UTC.
 func zone(tz string) (*time.Location, error) {
 	if tz == "" {
 		return time.UTC, nil
@@ -127,8 +114,6 @@ func zone(tz string) (*time.Location, error) {
 	return loc, nil
 }
 
-// parseQuery reads and resolves a query for the actor, or says where it is
-// wrong. An empty query is nil.
 func (s *Service) parseQuery(ctx context.Context, a Actor, q string, loc *time.Location) (csql.Node, error) {
 	n, err := csql.Parse(q)
 	if err == nil && n != nil {
@@ -141,9 +126,6 @@ func (s *Service) parseQuery(ctx context.Context, a Actor, q string, loc *time.L
 	return n, err
 }
 
-// storeFilter is the filter as the store takes it: its query and the
-// queries of its views, and-ed and compiled. Only the query can be wrong, so
-// an error's span is always into it.
 func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.ItemFilter, error) {
 	var sf store.ItemFilter
 	loc, err := zone(f.TZ)
@@ -169,7 +151,7 @@ func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.Ite
 				now: time.UnixMicro(s.Clock()).In(loc)})
 		}
 		if err != nil {
-			return sf, err // stored canonical: not a reader's mistake
+			return sf, err
 		}
 		if vn != nil {
 			all = append(all, vn)
@@ -188,8 +170,6 @@ func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.Ite
 	return sf, nil
 }
 
-// humanize writes a stored view's query with today's names, and lists what
-// it names that has been deleted.
 func humanize(v *store.SavedView) {
 	names := map[csql.Ref]string{}
 	for _, r := range v.Refs {
@@ -201,7 +181,7 @@ func humanize(v *store.SavedView) {
 	}
 	n, err := csql.Parse(v.Query)
 	if err != nil {
-		return // stored canonical, so this does not happen; the raw text is still true
+		return
 	}
 	v.Query = csql.Format(n, func(field string, id int64) (string, bool) {
 		s, ok := names[csql.Ref{Field: field, ID: id}]

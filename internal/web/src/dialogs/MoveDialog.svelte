@@ -4,7 +4,6 @@
   import RoleBadge from "../components/RoleBadge.svelte";
   import { plural } from "../lib/format.js";
 
-  /** Move to a state — from any state, at any time. Rejecting asks for a reason. */
   let { states, count = 1, identifiers = "", close } = $props();
 
   let stateId = $state(null);

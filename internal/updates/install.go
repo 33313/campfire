@@ -35,8 +35,6 @@ func assetName(goos, goarch string) string {
 	}
 }
 
-// Executable returns the replacement target for a standalone release. The
-// directory, rather than the executable itself, must allow replacement.
 func Executable(current string) (string, error) {
 	if os.Getenv("CAMPFIRE_CONTAINER") != "" {
 		return "", errors.New("update the container image to install a new version")
@@ -61,9 +59,6 @@ func Executable(current string) (string, error) {
 	return exe, nil
 }
 
-// Stage downloads a stable release of this program from its own repository.
-// It returns a verified temporary file on the same filesystem as the target.
-// The caller owns that file and must remove it if the update is abandoned.
 func Stage(ctx context.Context, exe, version string) (string, error) {
 	return stage(ctx, releaseDownloads, exe, version, assetName(runtime.GOOS, runtime.GOARCH))
 }

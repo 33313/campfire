@@ -2,8 +2,6 @@ package core
 
 import "testing"
 
-// The configuration file's deprecated updates.automatic decides until an
-// administrator sets automatic updates, and only then (DEV-172).
 func TestAutomaticUpdatesFollowTheConfigUntilSet(t *testing.T) {
 	w := newWorld(t)
 	w.AutomaticUpdatesDefault = true

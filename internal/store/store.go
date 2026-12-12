@@ -1,16 +1,3 @@
-// Package store owns the database: the connection pools, the schema, and
-// the small set of primitives every other package builds on.
-//
-// The application runs against one embedded SQLite file (SPEC.md §13). Two
-// pools are opened over it:
-//
-//	W  a single connection, so there is exactly one writer at any moment
-//	R  several connections for reads, which WAL serves concurrently
-//
-// The single writer is not a performance choice. The audit log's sequence
-// number is the resume cursor for live updates (SPEC.md §10, §12.2), and that
-// is only safe while events commit in sequence order — which is what one
-// writer guarantees. Appendix C spells out what breaks without it.
 package store
 
 import (
@@ -31,18 +18,12 @@ import (
 //go:embed schema.sql
 var schema string
 
-// DB is an open Campfire database.
 type DB struct {
-	W    *sql.DB // one connection: the single writer
-	R    *sql.DB // read-only pool
+	W    *sql.DB
+	R    *sql.DB
 	Path string
 }
 
-// Now returns the current time as epoch microseconds.
-//
-// Every timestamp the application stores comes from here. Database defaults
-// and now() are not used (SPEC.md §13.2 rule 3), so that a row's time is set
-// by the code that decided to write it.
 func Now() int64 { return time.Now().UnixMicro() }
 
 func dsn(path string, readonly bool) string {
@@ -53,7 +34,6 @@ func dsn(path string, readonly bool) string {
 		"synchronous(NORMAL)",
 	}
 	if readonly {
-		// A reader must not create the file or upgrade the journal mode.
 		pragmas = []string{"busy_timeout(10000)", "foreign_keys(1)"}
 	}
 	q := url.Values{}
@@ -66,14 +46,8 @@ func dsn(path string, readonly bool) string {
 	return "file:" + path + "?" + q.Encode()
 }
 
-// Open opens (creating if absent) the database at path, checks its integrity,
-// and gives a new, empty file the schema. It refuses a file that needs
-// migrating; OpenMigrating migrates it.
 func Open(path string) (*DB, error) { return OpenMigrating(path, nil) }
 
-// OpenMigrating is Open that also brings a file older than the binary up to
-// the current schema. snapshot is called first, with the file's version; if it
-// fails, or is nil, nothing is migrated.
 func OpenMigrating(path string, snapshot func(db *DB, from int) error) (*DB, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -84,7 +58,6 @@ func OpenMigrating(path string, snapshot func(db *DB, from int) error) (*DB, err
 	if err != nil {
 		return nil, err
 	}
-	// One writer. See the package comment.
 	w.SetMaxOpenConns(1)
 	w.SetMaxIdleConns(1)
 	w.SetConnMaxLifetime(0)
@@ -135,9 +108,6 @@ func (d *DB) Close() error {
 	return errors.Join(errs...)
 }
 
-// CheckIntegrity runs SQLite's own integrity check. It is run at startup and
-// periodically; on failure the server refuses to start and names the snapshot
-// to restore from (SPEC.md §13.3 rule 5).
 func (d *DB) CheckIntegrity() error { return d.checkIntegrity() }
 
 func (d *DB) checkIntegrity() error {
@@ -151,8 +121,6 @@ func (d *DB) checkIntegrity() error {
 	return nil
 }
 
-// create applies the schema to a file with no tables, and stamps it with the
-// current version. A file that has tables is left to migrate.
 func (d *DB) create() error {
 	var tables int
 	if err := d.W.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table'`).Scan(&tables); err != nil {
@@ -172,9 +140,6 @@ func (d *DB) create() error {
 	return tx.Commit()
 }
 
-// migrations[i] takes a file from schema version i+1 to i+2. Append only: one
-// that has shipped is never edited. Before adding one, copy schema.sql to
-// testdata/v<its from version>.sql, then change schema.sql to match.
 var migrations = []string{`
 ALTER TABLE users ADD COLUMN theme_settings TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE appearance ADD COLUMN theme_settings TEXT NOT NULL DEFAULT '{}';
@@ -205,20 +170,14 @@ ALTER TABLE appearance ADD COLUMN icon BLOB;
 ALTER TABLE appearance ADD COLUMN icon_at INTEGER NOT NULL DEFAULT 0;
 `}
 
-// Version is the schema version this binary writes. A file records its own in
-// PRAGMA user_version; a file with none (0) has the v1 schema, version 1.
 func Version() int { return 1 + len(migrations) }
 
-// ErrTooNew is a file written by a newer binary. It is refused rather than
-// opened and left to fail at query time.
 var ErrTooNew = errors.New("written by a newer binary")
 
-// TooNew is the error for a file at path, of schema version v.
 func TooNew(path string, v int) error {
 	return fmt.Errorf("%s has schema version %d, newer than this binary's %d: %w", path, v, Version(), ErrTooNew)
 }
 
-// FileVersion reads the schema version recorded in the file at path.
 func FileVersion(path string) (int, error) {
 	db, err := sql.Open("sqlite", dsn(path, true))
 	if err != nil {
@@ -234,8 +193,6 @@ func userVersion(db *sql.DB) (int, error) {
 	return v, err
 }
 
-// migrate brings the file up to Version() in one transaction. There are no
-// down-migrations: going back is restoring the snapshot taken first.
 func (d *DB) migrate(snapshot func(*DB, int) error) error {
 	from, err := userVersion(d.W)
 	if err != nil {
@@ -253,10 +210,6 @@ func (d *DB) migrate(snapshot func(*DB, int) error) error {
 		return fmt.Errorf("not migrating %s: snapshot failed: %w", d.Path, err)
 	}
 
-	// SQLite's procedure for changing a table: with foreign keys off, dropping
-	// a rebuilt table does not cascade into its children, and the check before
-	// commit holds what they would have. The pragma does nothing inside a
-	// transaction, so it is set first, on W's one connection.
 	if _, err := d.W.Exec(`PRAGMA foreign_keys = OFF`); err != nil {
 		return err
 	}
@@ -270,10 +223,6 @@ func (d *DB) migrate(snapshot func(*DB, int) error) error {
 	for v := max(from, 1); v < Version(); v++ {
 		step := migrations[v-1]
 		if v == 4 {
-			// A build of DEV-178 from before v1.3.0 (PR #155) gave the tab
-			// columns version 4, which v1.3.0 gave instance_settings. A file it
-			// wrote is at version 4 with the columns and without the table:
-			// what it lacks is v1.3.0's step, not this one.
 			var tab int
 			if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info('appearance') WHERE name = 'title'`).
 				Scan(&tab); err != nil {
@@ -302,12 +251,6 @@ func (d *DB) migrate(snapshot func(*DB, int) error) error {
 	return tx.Commit()
 }
 
-// Write runs fn inside a write transaction, retrying when SQLite reports the
-// database is busy.
-//
-// Retry on conflict is one of the three sanctioned ways to hold an invariant
-// (SPEC.md §13.2 rule 1); the other two — a single atomic statement and a
-// database constraint — are used directly by callers.
 func (d *DB) Write(ctx context.Context, fn func(*sql.Tx) error) error {
 	const attempts = 5
 	var err error
@@ -353,7 +296,6 @@ func sqliteCode(err error) int {
 	return 0
 }
 
-// IsBusy reports whether err is SQLite refusing because the file is locked.
 func IsBusy(err error) bool {
 	switch sqliteCode(err) & 0xff {
 	case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
@@ -362,19 +304,11 @@ func IsBusy(err error) bool {
 	return false
 }
 
-// IsUniqueViolation reports whether err is a broken UNIQUE constraint.
-//
-// Callers use it to turn a constraint into behaviour: a duplicate username is
-// a validation error, while a duplicate (state_id, rank) is a lost race that
-// should be retried with a freshly computed midpoint (SPEC.md §9.3).
 func IsUniqueViolation(err error) bool {
 	return sqliteCode(err) == sqlite3.SQLITE_CONSTRAINT_UNIQUE ||
 		sqliteCode(err) == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
 }
 
-// ConstraintIndex names the index a unique violation was raised against, or ""
-// when err is not a unique violation. SQLite reports it in the message as
-// "UNIQUE constraint failed: table.column, ...".
 func ConstraintIndex(err error) string {
 	if !IsUniqueViolation(err) {
 		return ""
@@ -386,7 +320,6 @@ func ConstraintIndex(err error) string {
 		return ""
 	}
 	names := msg[i+len(marker):]
-	// The driver appends the numeric result code, e.g. "labels.name_folded (2067)".
 	if j := strings.LastIndex(names, " ("); j >= 0 {
 		names = names[:j]
 	}

@@ -6,16 +6,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// A bulk edit gives a selection one new value for one field, in one action
-// (SPEC.md §6.5). It is a loop over one operation, not a second write path:
-// every item goes through the same handler and the same permission check as
-// the single-item edit.
-//
-// One field per action. A bulk edit is not a form over several fields at once:
-// a selection is where a mis-click is least visible.
-
-// The four fields a selection can take (SPEC.md §6.5). Title, description,
-// planned end and labels are deferred (§3.3) and are not here.
 const (
 	BulkState    = "state"
 	BulkAssignee = "assignee"
@@ -26,13 +16,9 @@ const (
 type BulkEdit struct {
 	ItemIDs []int64 `json:"itemIds"`
 	Field   string  `json:"field"`
-	// Value is the new value: a state id, a user id, a priority, or a bucket
-	// id. Zero clears the assignee or removes the bucket.
-	Value int64 `json:"value"`
-	// Reason applies to the whole selection when the target is the rejected
-	// state.
-	Reason string `json:"reason,omitempty"`
-	Note   string `json:"note,omitempty"`
+	Value   int64   `json:"value"`
+	Reason  string  `json:"reason,omitempty"`
+	Note    string  `json:"note,omitempty"`
 }
 
 type BulkRefusal struct {
@@ -45,15 +31,6 @@ type BulkResult struct {
 	Refused []BulkRefusal `json:"refused"`
 }
 
-// ApplyBulkEdit runs the edit over the selection, one item at a time.
-//
-// Each item is its own transaction, because an item the actor may not edit
-// MUST be refused on its own and MUST NOT abort the rest. What was refused is
-// returned for the interface to report.
-//
-// Every item touched writes its own event. A bulk operation writes no summary
-// event: a log that summarises is a log that cannot answer what happened to
-// one ticket.
 func (s *Service) ApplyBulkEdit(ctx context.Context, a Actor, in BulkEdit) (*BulkResult, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
@@ -100,13 +77,6 @@ func reasonOf(err error) string {
 	return err.Error()
 }
 
-// DeleteItem hard-deletes an item.
-//
-// This is an instance-administrator operation, not the disposal route:
-// rejection with reason `cancelled` is (SPEC.md §6.4). Buckets are never
-// hard-deleted through the ordinary interface, and a deletion must state how
-// many items across how many teams it affects — which is what BucketImpact is
-// for, and which the client shows before calling this.
 func (s *Service) DeleteItem(ctx context.Context, a Actor, itemID int64) error {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return err
@@ -116,8 +86,6 @@ func (s *Service) DeleteItem(ctx context.Context, a Actor, itemID int64) error {
 		if err != nil {
 			return err
 		}
-		// The event is written first: the row it points at is about to go, and
-		// the log is append-only, so this is the only record that will remain.
 		if err := t.log(ctx, store.Event{Kind: store.EvItemDeleted, Entity: "item",
 			EntityID: it.ID, TeamID: it.TeamID, OldValue: it.Identifier + " " + it.Title}); err != nil {
 			return err
@@ -126,8 +94,6 @@ func (s *Service) DeleteItem(ctx context.Context, a Actor, itemID int64) error {
 	})
 }
 
-// ItemImpact reports what deleting a bucket would affect: how many items,
-// across how many teams (SPEC.md §6.4).
 func (s *Service) ItemImpact(ctx context.Context, a Actor, itemID int64) (items, teams int, err error) {
 	if err := requireUser(a); err != nil {
 		return 0, 0, err
@@ -136,12 +102,6 @@ func (s *Service) ItemImpact(ctx context.Context, a Actor, itemID int64) (items,
 	return items, teams, mapErr(err)
 }
 
-// ReassignBucket moves a bucket to another owning team.
-//
-// A milestone must survive the dissolution of the team that planned it, so an
-// instance administrator may reassign one. The bucket keeps its identifier:
-// the prefix records origin, not current ownership (SPEC.md §6.3). A ticket's
-// owning team MUST NOT change, so this refuses anything but a bucket.
 func (s *Service) ReassignBucket(ctx context.Context, a Actor, bucketID, teamID int64) (*Item, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -158,8 +118,6 @@ func (s *Service) ReassignBucket(ctx context.Context, a Actor, bucketID, teamID 
 		if it.TeamID == teamID {
 			return nil
 		}
-		// Buckets use their owning team's work states, so the state has to
-		// come across too. The role is preserved, not the state row.
 		from, err := store.WorkStateByID(ctx, t.Tx, it.StateID)
 		if err != nil {
 			return err
@@ -186,8 +144,6 @@ func (s *Service) ReassignBucket(ctx context.Context, a Actor, bucketID, teamID 
 	return out, err
 }
 
-// matchingState finds the state in the new team that means what the old one
-// meant: the same role, or the default state when the old one had none.
 func (s *Service) matchingState(ctx context.Context, t *wtx, teamID int64, from store.WorkState) (store.WorkState, error) {
 	role := from.Role
 	if role == "" {

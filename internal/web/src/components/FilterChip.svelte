@@ -4,10 +4,6 @@
   import { values, labelOf, ensure } from "../lib/catalog.svelte.js";
   import { dismiss, under } from "../lib/dismiss.js";
 
-  // One field of the filter, as a chip. Its dropdown lists the field's
-  // values, and a click cycles each one: [ ] not in the filter, [+] is,
-  // [−] isn't. The dropdown applies when it closes; Escape leaves it as it
-  // was. The tokens are how the query writes the values (SPEC.md §9.2).
   let { field, title, plus = [], minus = [], onchange } = $props();
 
   let chip = $state(null);
@@ -23,8 +19,6 @@
   const label = $derived(on
     ? `${title}: ${shown.slice(0, 2).join(", ")}${shown.length > 2 ? ` +${shown.length - 2}` : ""}` : title);
 
-  // The field's values, and any the filter holds that the list does not (a
-  // deleted one, written as #id), so it can still be taken out.
   const rows = $derived.by(() => {
     const all = values(field);
     const known = new Set(all.map((v) => v.token));
@@ -91,7 +85,6 @@
 </span>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="pop filter-pop" role="listbox" aria-label={title} aria-multiselectable="true" tabindex="-1"
        bind:this={panel} style="left:{at.left}px;top:{at.top}px" onkeydown={key}>
     {#if values(field).length > 7}

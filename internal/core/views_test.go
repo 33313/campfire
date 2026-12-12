@@ -9,9 +9,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §7.2: the board shows every state except the default and the
-// rejected one; the backlog shows the default state; rejected items appear on
-// no board.
 func TestBoardAndBacklogSplitTheStateModel(t *testing.T) {
 	w := newWorld(t)
 	inBacklog := w.ticket(w.sol, w.marta, "waiting")
@@ -58,8 +55,6 @@ func TestBoardAndBacklogSplitTheStateModel(t *testing.T) {
 	}
 }
 
-// SPEC.md §6.2: a board shows buckets beside tickets unless the query leaves
-// them out, which is what the client's toggle does.
 func TestKindNarrowsABoard(t *testing.T) {
 	w := newWorld(t)
 	bucket := w.bucket(w.sol, w.marta, "Release 1.0")
@@ -86,8 +81,6 @@ func TestKindNarrowsABoard(t *testing.T) {
 	}
 }
 
-// SPEC.md §9.3: dropping an item between two neighbours gives it a rank
-// sorting between theirs, and a move writes one row.
 func TestRankingOrdersAColumn(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "a")
@@ -108,14 +101,12 @@ func TestRankingOrdersAColumn(t *testing.T) {
 	if got := order(); got[0] != "a" || got[2] != "c" {
 		t.Fatalf("initial order %v", got)
 	}
-	// Drag c to the top.
 	if _, err := w.RankItem(w.ctx, w.marta, c.ID, 0, 0, a.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := order(); got[0] != "c" || got[1] != "a" || got[2] != "b" {
 		t.Fatalf("after dragging c to the top: %v", got)
 	}
-	// And between a and b.
 	if _, err := w.RankItem(w.ctx, w.marta, c.ID, 0, a.ID, b.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -141,15 +132,12 @@ func TestRankingCanAlsoMoveBetweenColumns(t *testing.T) {
 	}
 }
 
-// SPEC.md §9.1: the bucket index defaults to participation — buckets my team
-// owns, plus buckets containing at least one of my team's tickets.
 func TestBucketIndexScopes(t *testing.T) {
 	w := newWorld(t)
 	ours := w.bucket(w.sol, w.marta, "Ours")
 	theirs := w.bucket(w.ter, w.sam, "Theirs")
 	unrelated := w.bucket(w.ter, w.sam, "Unrelated")
 
-	// One of SOL's tickets goes into TERRA's bucket.
 	ticket := w.ticket(w.sol, w.marta, "our work")
 	id := theirs.ID
 	if _, err := w.UpdateItem(w.ctx, w.marta, ticket.ID, ItemPatch{BucketID: &id}); err != nil {
@@ -211,11 +199,6 @@ func TestBucketContentsAreGroupedByOwningTeam(t *testing.T) {
 	}
 }
 
-// SPEC.md §9.3: UNIQUE (state_id, rank) is enforced with retry on conflict,
-// because two clients can compute the same midpoint from the same read.
-//
-// The collision is forced here by planting an item on the midpoint the drop is
-// about to compute, which is exactly what the losing client finds.
 func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "a")
@@ -228,7 +211,6 @@ func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The winner of the race: an item already sitting on that exact rank.
 	winner := w.ticket(w.sol, w.marta, "winner")
 	if _, err := w.DB.W.Exec(`UPDATE items SET rank = ? WHERE id = ?`, taken, winner.ID); err != nil {
 		t.Fatal(err)
@@ -241,9 +223,6 @@ func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 	if moved.Rank == taken {
 		t.Fatal("the retry produced the rank that was already taken")
 	}
-	// It landed in the gap immediately after a — still between the two
-	// neighbours the drop named, and in a gap nothing else occupies, so a
-	// second retry could not lose either.
 	if !(moved.Rank > first.Rank && moved.Rank < second.Rank) {
 		t.Fatalf("retried rank %q is not between %q and %q", moved.Rank, first.Rank, second.Rank)
 	}
@@ -259,8 +238,6 @@ func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 	}
 }
 
-// A drop past the last card names no neighbour on either side, which is the
-// end of the column — not the fixed midpoint the first card already holds.
 func TestRankingWithNoNeighbourLandsAtTheEnd(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "a")
@@ -277,8 +254,6 @@ func TestRankingWithNoNeighbourLandsAtTheEnd(t *testing.T) {
 	}
 }
 
-// SPEC.md §9.4: a saved view applies as an ordinary filter. A state clause it
-// carries narrows the board rather than being silently dropped.
 func TestBoardHonoursAStateClauseFromAView(t *testing.T) {
 	w := newWorld(t)
 	accepted := w.state(w.sol, store.RoleAccepted)
@@ -299,15 +274,10 @@ func TestBoardHonoursAStateClauseFromAView(t *testing.T) {
 	}
 }
 
-// A bucket's progress separates what is finished from what has been picked up.
-// Both are views over its contents, counted the same way as the "37 / 50"
-// (SPEC.md §6.2): nothing is stored on the bucket.
 func TestBucketProgressCountsStartedWorkSeparately(t *testing.T) {
 	w := newWorld(t)
 	milestone := w.bucket(w.sol, w.marta, "Winter release")
 
-	// One left in the backlog, one accepted, one in a state the team invented,
-	// one done and one rejected.
 	inBacklog := w.ticket(w.sol, w.marta, "not started")
 	accepted := w.ticket(w.sol, w.marta, "picked up")
 	underway := w.ticket(w.sol, w.marta, "waiting on a part")
@@ -320,8 +290,6 @@ func TestBucketProgressCountsStartedWorkSeparately(t *testing.T) {
 		}
 	}
 
-	// An intermediate state carries no role at all, and still counts as work
-	// somebody is holding.
 	intermediate, err := w.CreateWorkState(w.ctx, w.admin, w.sol.ID, "Awaiting parts", "")
 	if err != nil {
 		t.Fatal(err)
@@ -348,19 +316,14 @@ func TestBucketProgressCountsStartedWorkSeparately(t *testing.T) {
 	if p.Total != 5 {
 		t.Fatalf("total %d, want 5", p.Total)
 	}
-	// Done is terminal, either way it got there.
 	if p.Done != 2 {
 		t.Fatalf("done %d, want 2 (the finished one and the rejected one)", p.Done)
 	}
-	// Accepted and the intermediate state; never the backlog, never a
-	// terminal state.
 	if p.Accepted != 2 {
 		t.Fatalf("accepted %d, want 2 (the accepted one and the one in progress)", p.Accepted)
 	}
 }
 
-// SPEC.md §7.2: an item done for longer than DoneFor leaves the board's final
-// column unless the board asks for all of them.
 func TestOldDoneItemsAreHiddenFromTheBoard(t *testing.T) {
 	w := newWorld(t)
 	now := int64(1_700_000_000_000_000)
@@ -397,11 +360,6 @@ func TestOldDoneItemsAreHiddenFromTheBoard(t *testing.T) {
 	}
 }
 
-// SPEC.md §9.1: the bucket index, and the item list asked to hide done
-// buckets, leave out what the board would: a rejected bucket always, a
-// finished one once it has been done for longer than DoneFor. A bucket in an
-// intermediate state, which has no role, stays; so does every ticket, done or
-// not. all shows every bucket.
 func TestDoneBucketsAreHidden(t *testing.T) {
 	w := newWorld(t)
 	now := int64(1_700_000_000_000_000)
@@ -489,8 +447,6 @@ func TestSuggestionsRankBeforeLimiting(t *testing.T) {
 	}
 }
 
-// The backlog continues from its own cursor in rank order, which is what its
-// "load older" asks for.
 func TestBacklogPagesInRankOrder(t *testing.T) {
 	w := newWorld(t)
 	for _, title := range []string{"a", "b", "c"} {

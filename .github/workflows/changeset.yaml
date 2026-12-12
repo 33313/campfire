@@ -1,12 +1,5 @@
 name: changeset
 
-# Every pull request says what it changes for the people who run Campfire, in a
-# change file, or carries the skip-changeset label to say it changes nothing
-# for them (CONTRIBUTING.md "Releases"). Merging a change file into main
-# releases it.
-#
-# This is its own workflow so that adding or removing the label reruns this,
-# not the test suite.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -19,7 +12,6 @@ jobs:
   changeset:
     runs-on: ubuntu-latest
     steps:
-      # The pull request's merge commit, and its first parent: main.
       - uses: actions/checkout@v7
         with: { fetch-depth: 2 }
 
@@ -49,8 +41,6 @@ jobs:
           go-version: "1.27"
           check-latest: true
 
-      # What merging this would release, if nothing else merges first. The
-      # dry run also refuses a change file changie cannot read.
       - name: Preview the release
         if: steps.check.outputs.preview
         run: |

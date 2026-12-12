@@ -9,23 +9,16 @@ import (
 	"strings"
 )
 
-// Tickets and buckets are one table discriminated by kind (SPEC.md §4). The
-// only thing a bucket cannot do that a ticket can is belong to a bucket.
 const (
 	KindTicket = "ticket"
 	KindBucket = "bucket"
 )
 
-// Rejection reasons (SPEC.md §7.3).
 const (
 	ReasonCancelled = "cancelled"
 	ReasonDuplicate = "duplicate"
 )
 
-// BucketIcons is the built-in set (DESIGN.md §4), in the picker's order:
-// planning, signals, work, places. A key is stored on every bucket, so after
-// v1 one may be added but never renamed or removed. Nothing reads an icon or
-// derives behaviour from it: it is recognition and nothing more (SPEC.md §6.2).
 var BucketIcons = []string{
 	"flag", "bookmark", "milestone", "target", "rocket", "hourglass", "chart", "inbox", "archive", "trophy",
 	"lens", "bolt", "star", "sparkle", "bell", "heart", "chat", "bulb", "coin", "key", "lock",
@@ -33,15 +26,10 @@ var BucketIcons = []string{
 	"flame", "tent", "mountain", "leaf", "sun", "moon", "globe", "map", "anchor", "home",
 }
 
-// BucketIconGroups are the built-in icons' groups, which an administrator may
-// hide from pickers (DEV-79). The icons in each are the client's to draw.
 var BucketIconGroups = []string{"planning", "signals", "work", "places"}
 
-// DefaultBucketIcon is what a bucket shows when it has not been given one.
 const DefaultBucketIcon = "bookmark"
 
-// BucketColours is the set a bucket may be given, in hue order, on the same
-// terms as the icons. A bucket without a colour is drawn as it always was.
 var BucketColours = []string{
 	"amber", "straw", "olive", "moss", "sage", "teal", "sky", "steel",
 	"dusk", "plum", "mauve", "rose", "rust", "sand", "stone", "slate",
@@ -60,16 +48,10 @@ func ValidIcon(icon string) bool { return valid(BucketIcons, icon) }
 
 func ValidColour(colour string) bool { return valid(BucketColours, colour) }
 
-// Identifier renders an item's permanent public name, e.g. SOL-42. The prefix
-// is the short code of the team that *created* the item, which is not
-// necessarily the team that owns it now (SPEC.md §6.3).
 func Identifier(shortCode string, number int64) string {
 	return shortCode + "-" + strconv.FormatInt(number, 10)
 }
 
-// ParseIdentifier splits SOL-42 into its parts. It deliberately says nothing
-// about whether the item is a ticket or a bucket: one format means one pattern
-// for finding references in text.
 func ParseIdentifier(s string) (shortCode string, number int64, ok bool) {
 	i := strings.LastIndex(s, "-")
 	if i <= 0 || i == len(s)-1 {
@@ -108,8 +90,6 @@ type Item struct {
 	CreatedAt    int64  `json:"createdAt"`
 	UpdatedAt    int64  `json:"updatedAt"`
 
-	// Joined for display. The client renders from these rather than issuing a
-	// request per name.
 	TeamShortCode    string   `json:"teamShortCode,omitempty"`
 	StateName        string   `json:"stateName,omitempty"`
 	StateRole        string   `json:"stateRole,omitempty"`
@@ -174,11 +154,6 @@ func scanItem(row interface{ Scan(...any) error }) (Item, error) {
 	return it, nil
 }
 
-// CreateItem allocates the identifier and the rank and inserts the row.
-//
-// It must be called inside a write transaction: the counter increment and the
-// insert are one unit (SPEC.md §13.2 rule 2). Callers that create several
-// items — a split — call it once per item; a batch never reserves a range.
 func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
 	number, err := NextItemNumber(ctx, q, it.OriginTeamID)
 	if err != nil {
@@ -210,9 +185,6 @@ func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
 	return ItemByID(ctx, q, id)
 }
 
-// IdentifierOf resolves an item's public name without loading the item. The
-// audit log and the live-update notification both carry it, and both are on
-// the write path, so it is one indexed read rather than a full row.
 func IdentifierOf(ctx context.Context, q Q, id int64) (string, error) {
 	var code string
 	var number int64
@@ -232,8 +204,6 @@ func ItemByID(ctx context.Context, q Q, id int64) (Item, error) {
 	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+itemJoins+` WHERE i.id = ?`, id))
 }
 
-// ItemByIdentifier resolves SOL-42. The prefix is matched against the team
-// that minted the number, never against current ownership (SPEC.md §6.3).
 func ItemByIdentifier(ctx context.Context, q Q, identifier string) (Item, error) {
 	code, number, ok := ParseIdentifier(identifier)
 	if !ok {
@@ -243,16 +213,8 @@ func ItemByIdentifier(ctx context.Context, q Q, identifier string) (Item, error)
 		WHERE ot.short_code_folded = ? AND i.number = ?`, Fold(code), number))
 }
 
-// UpdateItem writes the mutable fields with a compare-and-swap on version.
-//
-// Never read-then-write (SPEC.md §13.2 rule 1): a caller that read the item,
-// decided on a change, and lost a race gets ErrConflict rather than silently
-// overwriting the change it did not see.
 var ErrConflict = errors.New("the item changed while you were editing it")
 
-// The version on the passed item is advanced on success, so a caller making
-// two writes in one transaction — a move followed by a rank, say — does not
-// hand back a version it has itself superseded.
 func UpdateItem(ctx context.Context, q Q, it *Item) error {
 	res, err := q.ExecContext(ctx, `
 		UPDATE items SET title = ?, description = ?, assignee_id = ?, priority = ?, icon = ?,
@@ -278,16 +240,11 @@ func UpdateItem(ctx context.Context, q Q, it *Item) error {
 	return nil
 }
 
-// DeleteItem hard-deletes. This is an instance-administrator operation and is
-// not the ordinary disposal route: rejection with reason `cancelled` is
-// (SPEC.md §6.4).
 func DeleteItem(ctx context.Context, q Q, id int64) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM items WHERE id = ?`, id)
 	return err
 }
 
-// BucketImpact counts what a bucket's deletion would affect, across how many
-// teams. A deletion MUST state this before it happens (SPEC.md §6.4).
 func BucketImpact(ctx context.Context, q Q, bucketID int64) (items, teams int, err error) {
 	err = q.QueryRowContext(ctx,
 		`SELECT count(*), count(DISTINCT team_id) FROM items WHERE bucket_id = ?`, bucketID).
@@ -295,7 +252,6 @@ func BucketImpact(ctx context.Context, q Q, bucketID int64) (items, teams int, e
 	return
 }
 
-// RankAtEnd returns a rank sorting after everything currently in the state.
 func RankAtEnd(ctx context.Context, q Q, stateID int64) (string, error) {
 	var last sql.NullString
 	if err := q.QueryRowContext(ctx,
@@ -305,12 +261,6 @@ func RankAtEnd(ctx context.Context, q Q, stateID int64) (string, error) {
 	return RankBetween(text(last), "")
 }
 
-// RankBetweenItems computes the rank for a drop between two neighbours, either
-// of which may be 0 for "nothing on that side".
-//
-// With no neighbour at all the drop is past the last card, so it ranks at the
-// end. RankBetween("", "") would instead return the column's fixed midpoint,
-// which is where the first card in an empty column already sits.
 func RankBetweenItems(ctx context.Context, q Q, stateID, afterID, beforeID int64) (string, error) {
 	if afterID == 0 && beforeID == 0 {
 		return RankAtEnd(ctx, q, stateID)
@@ -344,15 +294,6 @@ func RankBetweenItems(ctx context.Context, q Q, stateID, afterID, beforeID int64
 	return RankBetween(lo, hi)
 }
 
-// RankAfterExisting computes a rank between afterID and whatever actually sits
-// next to it in the column right now.
-//
-// It is the retry path SPEC.md §9.3 asks for. Two clients looking at the same
-// board can name the same pair of neighbours, so the second one computes the
-// midpoint the first has already taken and loses on UNIQUE (state_id, rank).
-// Measuring against the true successor instead puts it in the gap immediately
-// after afterID — a gap nothing occupies, so the retry cannot lose again, and
-// still the position the person dropped it in.
 func RankAfterExisting(ctx context.Context, q Q, stateID, afterID int64) (string, error) {
 	lo := ""
 	if afterID != 0 {
@@ -372,28 +313,17 @@ func RankAfterExisting(ctx context.Context, q Q, stateID, afterID int64) (string
 	return RankBetween(lo, text(hi))
 }
 
-// ItemFilter is what the item queries select by: the scope a screen sets
-// (team, state, kind, a bucket's members), and a compiled CSQL condition for
-// everything a reader filters on (SPEC.md §9.2).
 type ItemFilter struct {
-	// IDs restricts to a known set: how the bucket index's participation scope
-	// hands its set to the same query everything else uses.
-	IDs          []int64
-	Kind         string
-	TeamIDs      []int64
-	StateIDs     []int64
-	StateRoles   []string // states holding one of these roles
-	ExcludeRoles []string // states holding none of these roles
-	BucketIDs    []int64
-	// Where is a compiled CSQL condition over the aliases i and s, and its
-	// arguments.
-	Where     string
-	WhereArgs []any
-	// EndedSince drops items that reached a terminal state before this time.
-	// Items still open carry no actual end and always pass.
-	EndedSince int64
-	// BucketsDoneSince drops rejected buckets, and buckets that reached the
-	// final state before this time (SPEC.md §9.1). Tickets always pass.
+	IDs              []int64
+	Kind             string
+	TeamIDs          []int64
+	StateIDs         []int64
+	StateRoles       []string
+	ExcludeRoles     []string
+	BucketIDs        []int64
+	Where            string
+	WhereArgs        []any
+	EndedSince       int64
 	BucketsDoneSince int64
 }
 
@@ -438,8 +368,6 @@ func (f ItemFilter) where() (string, []any) {
 		args = append(args, f.EndedSince)
 	}
 	if f.BucketsDoneSince > 0 {
-		// Written to pass, not to drop: an intermediate state has no role and
-		// open work no end, and a NULL inside NOT (...) would drop the row.
 		w = append(w, "(i.kind <> ? OR COALESCE(s.role, '') NOT IN (?, ?)"+
 			" OR (s.role = ? AND (i.actual_end IS NULL OR i.actual_end >= ?)))")
 		args = append(args, KindBucket, RoleRejected, RoleFinal, RoleFinal, f.BucketsDoneSince)
@@ -454,11 +382,6 @@ func (f ItemFilter) where() (string, []any) {
 	return " WHERE " + strings.Join(w, " AND "), args
 }
 
-// ListItems returns a page of items, keyset-paginated (SPEC.md §13.2 rule 9).
-//
-// Within one state the order is the manual rank of §9.3; across states it is
-// newest first, because a mixed list has no single column to be ranked in.
-// The returned cursor is fed back as `cursor` to get the next page.
 func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int) (items []Item, next string, err error) {
 	clause, args := f.where()
 	byRank := len(f.StateIDs) == 1
@@ -506,8 +429,6 @@ func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int)
 	return items, next, nil
 }
 
-// CountItems is what a bucket's progress is drawn from: a count of items in a
-// terminal state over the total. It is a view, not a field (SPEC.md §6.2).
 func CountItems(ctx context.Context, q Q, f ItemFilter) (int, error) {
 	clause, args := f.where()
 	var n int

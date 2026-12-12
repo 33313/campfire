@@ -311,6 +311,11 @@ into `dist/`.
 `npm ci` points git at `.githooks`: a commit runs gofmt, vet and the unit tests, except for a change
 to words alone. `--no-verify` skips them once.
 
+A schema change appends an entry to `migrations` in `internal/store/store.go`. `migrations[i]` takes
+a file from schema version i+1 to i+2. Entries are append-only: one that has shipped is never edited.
+Before adding one, copy `schema.sql` to `testdata/v<from version>.sql`, then change `schema.sql` to
+match.
+
 | Path | What is there |
 |---|---|
 | `main.go`, `backup.go` | The command: serve, init, check, snapshot, restore, version. |

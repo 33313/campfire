@@ -15,15 +15,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// An instance administrator may add bucket icons of the instance's own, as a
-// set under a prefix they choose (DEV-79). A bucket stores prefix.name, which
-// no built-in key can be, since none has a dot.
-//
-// An uploaded SVG is never stored as it came. Its shapes are read and written
-// out again from an allowlist of elements and the attributes that place them,
-// so a script, a link, a fill or a style cannot survive the trip; the client
-// draws what is left in the bucket's stroke, like every other icon.
-
 type NewIconSet struct {
 	Name   string     `json:"name"`
 	Prefix string     `json:"prefix"`
@@ -35,7 +26,6 @@ type IconFile struct {
 	SVG  string `json:"svg"`
 }
 
-// SkippedIcon is a file that did not become an icon, and why.
 type SkippedIcon struct {
 	File   string `json:"file"`
 	Reason string `json:"reason"`
@@ -47,8 +37,8 @@ type IconSetUpload struct {
 }
 
 const (
-	maxIconFile = 8 << 10 // an icon's SVG as uploaded; 100 of them fit in a request
-	maxIconBody = 8 << 10 // what is kept of it
+	maxIconFile = 8 << 10
+	maxIconBody = 8 << 10
 	maxSetIcons = 100
 )
 
@@ -65,8 +55,6 @@ func (s *Service) IconSets(ctx context.Context) ([]store.IconSet, error) {
 	return sets, mapErr(err)
 }
 
-// CreateIconSet keeps every file that is an icon and says why each other one
-// is not. A set with no icon in it is refused.
 func (s *Service) CreateIconSet(ctx context.Context, a Actor, in NewIconSet) (*IconSetUpload, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -133,8 +121,6 @@ func (s *Service) CreateIconSet(ctx context.Context, a Actor, in NewIconSet) (*I
 	return out, nil
 }
 
-// SetIconSetHidden hides a set from pickers, or offers it again. Buckets that
-// wear its icons keep them.
 func (s *Service) SetIconSetHidden(ctx context.Context, a Actor, id int64, hidden bool) error {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return err
@@ -152,8 +138,6 @@ func (s *Service) SetIconSetHidden(ctx context.Context, a Actor, id int64, hidde
 	})
 }
 
-// DeleteIconSet removes a set. Its buckets keep their keys and are drawn with
-// the default icon, until a set with those keys is uploaded again.
 func (s *Service) DeleteIconSet(ctx context.Context, a Actor, id int64) error {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return err
@@ -171,8 +155,6 @@ func (s *Service) DeleteIconSet(ctx context.Context, a Actor, id int64) error {
 	})
 }
 
-// validIcon says whether a bucket may carry key: a built-in one, or one of a
-// set's, hidden or not.
 func validIcon(ctx context.Context, q store.Q, key string) error {
 	if store.ValidIcon(key) {
 		return nil
@@ -187,8 +169,6 @@ func validIcon(ctx context.Context, q store.Q, key string) error {
 	return nil
 }
 
-// iconName is a file's name as an icon key's second half: "Rocket Lab.svg"
-// is rocket-lab.
 func iconName(file string) string {
 	stem := strings.TrimSuffix(path.Base(strings.ReplaceAll(file, `\`, "/")), path.Ext(file))
 	name := strings.Trim(notName.ReplaceAllString(strings.ToLower(stem), "-"), "-")
@@ -198,21 +178,17 @@ func iconName(file string) string {
 	return name
 }
 
-// The shapes an icon may be drawn with, and the attributes that place them.
 var (
 	iconShapes = map[string]bool{"path": true, "circle": true, "ellipse": true, "rect": true,
 		"line": true, "polyline": true, "polygon": true, "g": true}
 	iconAttrs = map[string]bool{"d": true, "cx": true, "cy": true, "r": true, "rx": true, "ry": true,
 		"x": true, "y": true, "width": true, "height": true, "x1": true, "y1": true, "x2": true, "y2": true,
 		"points": true, "transform": true}
-	// Read past without complaint: they draw nothing once fills and styles are gone.
 	iconQuiet = map[string]bool{"title": true, "desc": true, "metadata": true, "defs": true, "style": true}
 )
 
 const svgNS = "http://www.w3.org/2000/svg"
 
-// cleanSVG reads an SVG and gives back its viewBox and its shapes, written out
-// again with only the attributes that place them.
 func cleanSVG(src string) (viewBox, body string, err error) {
 	dec := xml.NewDecoder(strings.NewReader(src))
 	var b strings.Builder
@@ -252,8 +228,6 @@ func cleanSVG(src string) (viewBox, body string, err error) {
 				continue
 			}
 			name := t.Name.Local
-			// Another namespace's element (an editor's own bookkeeping), a
-			// quiet one, or a shape that is not stroked draws nothing here.
 			if (t.Name.Space != "" && t.Name.Space != svgNS) || iconQuiet[name] || attr["stroke"] == "none" {
 				skip = 1
 				continue
@@ -298,8 +272,6 @@ func cleanSVG(src string) (viewBox, body string, err error) {
 	return viewBox, b.String(), nil
 }
 
-// readViewBox takes the root's viewBox, or makes one from its width and
-// height, as "minX minY width height".
 func readViewBox(attr map[string]string) (string, error) {
 	if m := viewBoxRe.FindStringSubmatch(attr["viewBox"]); m != nil {
 		if w, _ := strconv.ParseFloat(m[3], 64); w <= 0 {

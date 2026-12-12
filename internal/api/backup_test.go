@@ -23,8 +23,6 @@ func signedInAdmin(t *testing.T) (*client, *Server) {
 	return c, api
 }
 
-// The snapshot routes go through the same door as every other route: a write
-// from another site is refused before anything is taken.
 func TestSnapshotsRefuseCrossOriginWrites(t *testing.T) {
 	c, api := signedInAdmin(t)
 	taken := 0
@@ -49,8 +47,6 @@ func TestSnapshotsRefuseCrossOriginWrites(t *testing.T) {
 	}
 }
 
-// A restore names a snapshot in the snapshot directory and nothing else: a
-// path elsewhere is read as the name of one there.
 func TestRestoreOnlyNamesASnapshotInTheDirectory(t *testing.T) {
 	c, api := signedInAdmin(t)
 	api.Snapshots.Dir = t.TempDir()
@@ -72,14 +68,9 @@ func TestRestoreOnlyNamesASnapshotInTheDirectory(t *testing.T) {
 	}
 }
 
-// The list says which schema version each snapshot holds, beside the
-// binary's own, so a snapshot the binary would refuse is visible before a
-// restore is tried.
 func TestSnapshotListCarriesSchemaVersions(t *testing.T) {
 	c, api := signedInAdmin(t)
 	api.Snapshots.Dir = t.TempDir()
-	// The newer file is this binary's; the older one predates recorded
-	// versions, holds 0, and has the v1 schema.
 	for name, recorded := range map[string]int{"campfire-20260102-000000.db": -1, "campfire-20260101-000000.db": 0} {
 		db, err := store.Open(filepath.Join(api.Snapshots.Dir, name))
 		if err != nil {
@@ -105,8 +96,6 @@ func TestSnapshotListCarriesSchemaVersions(t *testing.T) {
 	}
 }
 
-// A delete names a snapshot the list shows, and nothing else: not a path out
-// of the directory, and not another file in it.
 func TestDeleteSnapshotOnlyRemovesAListedSnapshot(t *testing.T) {
 	c, api := signedInAdmin(t)
 	api.Snapshots.Dir = t.TempDir()
@@ -133,7 +122,6 @@ func TestDeleteSnapshotOnlyRemovesAListedSnapshot(t *testing.T) {
 	}
 }
 
-// Deleting a snapshot is for an instance administrator only.
 func TestDeleteSnapshotNeedsAnInstanceAdmin(t *testing.T) {
 	c, api := signedInAdmin(t)
 	api.Snapshots.Dir = t.TempDir()
@@ -153,8 +141,6 @@ func TestDeleteSnapshotNeedsAnInstanceAdmin(t *testing.T) {
 	}
 }
 
-// The session cookie is secure whenever the request arrived over HTTPS, here
-// or at the proxy in front.
 func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 	c, _, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
@@ -177,8 +163,6 @@ func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 	}
 }
 
-// A moment is restored to from the replica, which an instance without
-// snapshots.replica does not have.
 func TestRestoreAtNeedsAReplica(t *testing.T) {
 	c, _ := signedInAdmin(t)
 	code, out := c.do("POST", "/api/restore", map[string]string{"at": "2026-10-03T12:00:00Z"})

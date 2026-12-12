@@ -2,7 +2,6 @@
   import Dialog from "../components/Dialog.svelte";
   import OptionIcon from "./OptionIcon.svelte";
 
-  /** Choose one of a list. Closes with the value, or null for "Any". */
   let { title, options, any = false, explain = null, close } = $props();
 </script>
 

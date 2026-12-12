@@ -1,6 +1,4 @@
 <script>
-  // `manage` caps the content for a screen of controls (style.css, .manage);
-  // the docs keep their own measure.
   let { sections, active, onpick, manage = false, children } = $props();
 </script>
 

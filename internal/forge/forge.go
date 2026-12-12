@@ -1,14 +1,3 @@
-// Package forge reads pull requests from where the code lives: GitHub,
-// Forgejo (and Gitea, whose API it shares, and Codeberg, which runs it), and
-// GitLab (DEV-114).
-//
-// An instance connects to a forge with an access token, which is what lets it
-// see private repositories, and is told of changes by a webhook the
-// administrator adds there with a secret this instance made. Sync reads pull
-// requests back from the API for a forge that cannot reach the instance, or a
-// delivery that went missing.
-//
-// Nothing here knows about Campfire's data. It turns forges into plain values.
 package forge
 
 import (
@@ -32,18 +21,17 @@ import (
 
 const (
 	GitHub  = "github"
-	Forgejo = "forgejo" // and Gitea
+	Forgejo = "forgejo"
 	GitLab  = "gitlab"
 )
 
-// kind is what differs between the forges' APIs.
 type kind struct {
-	name   string // as people know it
-	hosted string // its public instance's address
-	root   string // its API's path under the address
-	auth   string // its Authorization scheme
-	repos  string // the repositories the token can see
-	pulls  string // a repository's pull requests, newest update first; %s is its key
+	name   string
+	hosted string
+	root   string
+	auth   string
+	repos  string
+	pulls  string
 }
 
 var kinds = map[string]kind{
@@ -55,23 +43,18 @@ var kinds = map[string]kind{
 		"/projects/%s/merge_requests?state=all&order_by=updated_at&sort=desc&per_page=100"},
 }
 
-// Hosted is the address of a kind's public instance: GitHub.com, Codeberg
-// for Forgejo, and GitLab.com. False for a kind there is not.
 func Hosted(k string) (string, bool) {
 	kd, ok := kinds[k]
 	return kd.hosted, ok
 }
 
-// Forge is one connection: where, and the credentials for it.
 type Forge struct {
 	Kind   string
-	URL    string // the web address, https://codeberg.org
+	URL    string
 	Token  string
-	Secret string // the webhook's
+	Secret string
 }
 
-// api is the root of the forge's REST API. GitHub's own is on its own host;
-// GitHub Enterprise's is under the web address.
 func (f Forge) api() string {
 	if f.Kind == GitHub && f.URL == kinds[GitHub].hosted {
 		return "https://api.github.com"
@@ -79,13 +62,9 @@ func (f Forge) api() string {
 	return f.URL + kinds[f.Kind].root
 }
 
-// PullRequest is one pull request (a merge request, on GitLab), its state
-// folded to one of open, draft, merged and closed.
 type PullRequest struct {
-	// Remote names it across every forge: the forge's address and its id
-	// there, which survives renaming the repository.
 	Remote    string
-	Repo      string // owner/name
+	Repo      string
 	Number    int64
 	Title     string
 	URL       string
@@ -102,12 +81,10 @@ func New() *Client {
 	return &Client{HTTP: &http.Client{Timeout: 30 * time.Second}}
 }
 
-// Account is whom the token belongs to, which is also how a token is known
-// to work.
 func (c *Client) Account(ctx context.Context, f Forge) (string, error) {
 	var out struct {
 		Login    string `json:"login"`
-		Username string `json:"username"` // GitLab
+		Username string `json:"username"`
 	}
 	if _, err := c.do(ctx, f, f.api()+"/user", &out); err != nil {
 		return "", err
@@ -118,13 +95,6 @@ func (c *Client) Account(ctx context.Context, f Forge) (string, error) {
 	return out.Login, nil
 }
 
-// PullRequests reads the pull requests updated since `since` in every
-// repository the token can see. A repository it may list but not read pull
-// requests in (a GitLab project with merge requests off, or where the token's
-// user is a guest) is skipped; if every one is, the token is wrong for the job.
-//
-// ponytail: one request per repository and page; a token that sees thousands
-// of repositories wants a search API instead, where the forge has one.
 func (c *Client) PullRequests(ctx context.Context, f Forge, since time.Time) ([]PullRequest, error) {
 	repos, err := c.repos(ctx, f)
 	if err != nil {
@@ -161,7 +131,7 @@ func (c *Client) PullRequests(ctx context.Context, f Forge, since time.Time) ([]
 			}
 			for _, pr := range page {
 				if pr.UpdatedAt.Before(since) {
-					next = "" // sorted by update, so the rest are older still
+					next = ""
 					break
 				}
 				out = append(out, pr)
@@ -174,12 +144,8 @@ func (c *Client) PullRequests(ctx context.Context, f Forge, since time.Time) ([]
 	return out, nil
 }
 
-// repo is a repository's owner/name, and its key in the forge's API: GitLab
-// names a project by its id, the others by owner/name.
 type repo struct{ key, name string }
 
-// repos lists what the token can see: on GitLab the projects it is a member
-// of, not every public project on the instance.
 func (c *Client) repos(ctx context.Context, f Forge) ([]repo, error) {
 	next := f.api() + kinds[f.Kind].repos
 	var out []repo
@@ -187,14 +153,14 @@ func (c *Client) repos(ctx context.Context, f Forge) ([]repo, error) {
 		var page []struct {
 			ID       int64  `json:"id"`
 			FullName string `json:"full_name"`
-			Path     string `json:"path_with_namespace"` // GitLab
+			Path     string `json:"path_with_namespace"`
 		}
 		var err error
 		if next, err = c.do(ctx, f, next, &page); err != nil {
 			return nil, err
 		}
 		for _, r := range page {
-			name := r.FullName + r.Path // one is empty
+			name := r.FullName + r.Path
 			key := name
 			if f.Kind == GitLab {
 				key = strconv.FormatInt(r.ID, 10)
@@ -205,7 +171,6 @@ func (c *Client) repos(ctx context.Context, f Forge) ([]repo, error) {
 	return out, nil
 }
 
-// pullJSON is a pull request as GitHub and Forgejo both write it.
 type pullJSON struct {
 	ID        int64      `json:"id"`
 	Number    int64      `json:"number"`
@@ -222,7 +187,7 @@ type pullJSON struct {
 }
 
 func (p pullJSON) value(f Forge, repo string) PullRequest {
-	state := p.State // open or closed
+	state := p.State
 	switch {
 	case p.Merged || p.MergedAt != nil:
 		state = "merged"
@@ -233,13 +198,12 @@ func (p pullJSON) value(f Forge, repo string) PullRequest {
 		URL: p.HTMLURL, State: state, Author: p.User.Login, UpdatedAt: p.UpdatedAt}
 }
 
-// mrJSON is a GitLab merge request.
 type mrJSON struct {
 	ID             int64     `json:"id"`
 	IID            int64     `json:"iid"`
 	Title          string    `json:"title"`
 	WebURL         string    `json:"web_url"`
-	State          string    `json:"state"` // opened, closed, locked or merged
+	State          string    `json:"state"`
 	Draft          bool      `json:"draft"`
 	WorkInProgress bool      `json:"work_in_progress"`
 	UpdatedAt      time.Time `json:"updated_at"`
@@ -264,20 +228,12 @@ func (m mrJSON) value(f Forge, repo string) PullRequest {
 
 func remote(f Forge, id int64) string { return f.URL + "#" + strconv.FormatInt(id, 10) }
 
-// ErrSignature is a delivery that is not from the forge.
 var ErrSignature = errors.New("the delivery's signature does not match")
 
-// Delivery reads a webhook delivery: the pull request it is about, or nil
-// for one this instance does not act on. GitHub and Forgejo sign the body
-// with the secret; GitLab sends the secret itself.
-//
-// A GitLab delivery does not name a merge request's author, so it is read
-// back from the API instead.
 func (c *Client) Delivery(ctx context.Context, f Forge, h http.Header, body []byte) (*PullRequest, error) {
 	if !verify(f, h, body) {
 		return nil, ErrSignature
 	}
-	// Either forge can be told to post a form, with the JSON in it.
 	if strings.HasPrefix(h.Get("Content-Type"), "application/x-www-form-urlencoded") {
 		form, err := url.ParseQuery(string(body))
 		if err != nil {
@@ -330,8 +286,6 @@ func (c *Client) Delivery(ctx context.Context, f Forge, h http.Header, body []by
 	return &pr, nil
 }
 
-// verify checks a delivery against the forge's secret. Nothing verifies
-// against an empty one: anyone can sign with an empty key.
 func verify(f Forge, h http.Header, body []byte) bool {
 	if f.Secret == "" {
 		return false
@@ -350,8 +304,6 @@ func verify(f Forge, h http.Header, body []byte) bool {
 	return err == nil && strings.HasPrefix(sig, "sha256=") && hmac.Equal(got, want)
 }
 
-// first is the first of the headers that is set. Forgejo sends its own and,
-// for tools written for them, Gitea's and GitHub's too.
 func first(h http.Header, names ...string) string {
 	for _, n := range names {
 		if v := h.Get(n); v != "" {
@@ -361,18 +313,8 @@ func first(h http.Header, names ...string) string {
 	return ""
 }
 
-// identifier is SOL-42 as a word: a short code (letters and digits, not
-// ending in a digit) and a number.
 var identifier = regexp.MustCompile(`^[A-Za-z0-9]{0,7}[A-Za-z]-[1-9][0-9]*$`)
 
-// Identifiers reads the item identifiers a pull request's title names: a run
-// of them at its start or its end, each bare or in brackets.
-//
-//	DEV-12: fix the thing          [DEV-12] fix the thing
-//	fix the thing DEV-12           fix the thing (DEV-12)
-//	[DEV-12][DEV-13] two at once   DEV-12, DEV-13: two at once
-//
-// One in the middle of the title is prose about it, not a claim to be it.
 func Identifiers(title string) []string {
 	words := strings.FieldsFunc(title, func(r rune) bool { return r == ' ' || r == '\t' || r == ',' })
 	var out []string
@@ -405,8 +347,6 @@ func Identifiers(title string) []string {
 	return out
 }
 
-// do sends one GET and decodes the answer into out. It returns the next
-// page's address, from the Link header, when there is one.
 func (c *Client) do(ctx context.Context, f Forge, url string, out any) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -427,7 +367,7 @@ func (c *Client) do(ctx context.Context, f Forge, url string, out any) (string, 
 	}
 	if res.StatusCode >= 300 {
 		var e struct {
-			Message any    `json:"message"` // GitLab's is sometimes an object
+			Message any    `json:"message"`
 			Error   string `json:"error"`
 		}
 		json.Unmarshal(body, &e)
@@ -439,7 +379,7 @@ func (c *Client) do(ctx context.Context, f Forge, url string, out any) (string, 
 		}
 		status := res.StatusCode
 		if res.Header.Get("X-RateLimit-Remaining") == "0" || res.Header.Get("Retry-After") != "" {
-			status = http.StatusTooManyRequests // GitHub says so with a 403
+			status = http.StatusTooManyRequests
 		}
 		return "", &statusError{status, kinds[f.Kind].name + ": " + msg}
 	}
@@ -449,7 +389,6 @@ func (c *Client) do(ctx context.Context, f Forge, url string, out any) (string, 
 	return nextPage(res.Header.Get("Link")), nil
 }
 
-// statusError is a forge's refusal, with its HTTP status.
 type statusError struct {
 	status int
 	msg    string

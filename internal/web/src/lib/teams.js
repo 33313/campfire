@@ -1,6 +1,3 @@
-// Creating a team is an instance administrator's job, and the only entry to a
-// first team on a new instance — so the sidebar switcher offers it too.
-
 import { api } from "./api.js";
 import { reloadContext } from "./state.svelte.js";
 import { navigate } from "./router.svelte.js";

@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// IconSet is an instance's own set of bucket icons (DEV-79).
 type IconSet struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
@@ -17,7 +16,6 @@ type IconSet struct {
 	Icons     []Icon `json:"icons"`
 }
 
-// Icon is one icon of a set. Its key is what a bucket stores: prefix.name.
 type Icon struct {
 	Key     string `json:"key"`
 	Name    string `json:"-"`
@@ -45,7 +43,6 @@ func CreateIconSet(ctx context.Context, q Q, set IconSet, uploaderID int64) (int
 	return id, nil
 }
 
-// IconSets lists every set with its icons, oldest set first.
 func IconSets(ctx context.Context, q Q) ([]IconSet, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT s.id, s.name, s.prefix, s.hidden, s.created_at, i.name, i.view_box, i.body
@@ -101,7 +98,6 @@ func DeleteIconSet(ctx context.Context, q Q, id int64) error {
 	return err
 }
 
-// CustomIconExists says whether key names an icon of one of the sets.
 func CustomIconExists(ctx context.Context, q Q, key string) (bool, error) {
 	prefix, name, ok := strings.Cut(key, ".")
 	if !ok {

@@ -7,8 +7,6 @@ import (
 	"fmt"
 )
 
-// The four lifecycle roles. A team MUST always have all four filled
-// (SPEC.md §7.1); a state without a role is intermediate.
 const (
 	RoleDefault  = "default"
 	RoleAccepted = "accepted"
@@ -16,8 +14,6 @@ const (
 	RoleFinal    = "final"
 )
 
-// DefaultStates is the list a new team starts with — the example of
-// SPEC.md §7.1, which is also the arrangement every artboard draws.
 var DefaultStates = []WorkState{
 	{Name: "Backlog", Role: RoleDefault},
 	{Name: "To Do", Role: RoleAccepted},
@@ -36,8 +32,6 @@ type WorkState struct {
 	CreatedAt int64  `json:"createdAt"`
 }
 
-// Terminal reports whether entering this state sets an item's actual end
-// (SPEC.md §7.3).
 func (s WorkState) Terminal() bool { return s.Role == RoleFinal || s.Role == RoleRejected }
 
 func CreateWorkState(ctx context.Context, q Q, s WorkState) (int64, error) {
@@ -98,8 +92,6 @@ func UpdateWorkState(ctx context.Context, q Q, s WorkState) error {
 	return err
 }
 
-// DeleteWorkState removes an empty state. It reports how many items are in the
-// way rather than moving them somewhere the caller did not choose.
 func DeleteWorkState(ctx context.Context, q Q, id int64) error {
 	var n int
 	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM items WHERE state_id = ?`, id).Scan(&n); err != nil {
@@ -112,7 +104,6 @@ func DeleteWorkState(ctx context.Context, q Q, id int64) error {
 	return err
 }
 
-// CreateDefaultStates gives a new team the six states of SPEC.md §7.1.
 func CreateDefaultStates(ctx context.Context, q Q, teamID, now int64) error {
 	for i, s := range DefaultStates {
 		s.TeamID, s.Position, s.CreatedAt = teamID, int64(i+1), now

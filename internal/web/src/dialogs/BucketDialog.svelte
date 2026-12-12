@@ -2,8 +2,6 @@
   import Dialog from "../components/Dialog.svelte";
   import BucketPicker from "../components/BucketPicker.svelte";
 
-  /** One item's bucket: the create form's field, open, in a dialog of its
-      own. Picking closes it with the bucket's id, 0 for none. */
   let { value = 0, close } = $props();
 </script>
 

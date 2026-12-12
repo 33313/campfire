@@ -1,12 +1,8 @@
 <script>
-  // An item's relations, one row each: the kind as seen from the item, the
-  // other end, and its state. The ticket page, its preview and the create form
-  // draw them alike (DEV-94); a list that can lose one passes `onremove`.
   import Icon from "./Icon.svelte";
   import StateBadge from "./StateBadge.svelte";
   import { NAV, RELATION_LABELS } from "../lib/icons.js";
 
-  // `links` is off where following one would leave unsaved work, as in a form.
   let { relations = [], onremove = null, compact = false, links = true } = $props();
 </script>
 

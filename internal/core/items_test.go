@@ -7,8 +7,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// world sets up two teams with a member each, which is what most of the
-// interesting rules need.
 type world struct {
 	*fixture
 	sol, ter   *store.Team
@@ -45,9 +43,6 @@ func (w *world) bucket(team *store.Team, a Actor, title string) *Item {
 	return it
 }
 
-// SPEC.md §6.3: each team has one counter, shared by tickets and buckets, so
-// SOL-42 may be a bucket and SOL-43 a ticket. The identifier says nothing
-// about which.
 func TestOneCounterServesTicketsAndBuckets(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "first")
@@ -56,7 +51,6 @@ func TestOneCounterServesTicketsAndBuckets(t *testing.T) {
 	if a.Identifier != "SOL-1" || b.Identifier != "SOL-2" || c.Identifier != "SOL-3" {
 		t.Fatalf("identifiers %s %s %s", a.Identifier, b.Identifier, c.Identifier)
 	}
-	// A second team starts its own count.
 	d := w.ticket(w.ter, w.sam, "theirs")
 	if d.Identifier != "TER-1" {
 		t.Fatalf("second team's first item is %s", d.Identifier)
@@ -75,7 +69,6 @@ func TestIdentifiersAreNeverReused(t *testing.T) {
 	}
 }
 
-// SPEC.md §6.1: a ticket has no icon, and a bucket cannot sit inside another.
 func TestKindRulesAreEnforced(t *testing.T) {
 	w := newWorld(t)
 	_, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket,
@@ -104,8 +97,6 @@ func TestBucketGetsTheDefaultIconAndOnlyKnownIcons(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
-// SPEC.md §7.3: a new item enters the default state, or the accepted state if
-// the creator ticks "Mark as accepted" — and accepting starts its clock.
 func TestCreationEntersDefaultOrAcceptedState(t *testing.T) {
 	w := newWorld(t)
 	plain := w.ticket(w.sol, w.marta, "plain")
@@ -128,9 +119,6 @@ func TestCreationEntersDefaultOrAcceptedState(t *testing.T) {
 	}
 }
 
-// SPEC.md §6.1, §7.3: actual start is set on the first move out of the default
-// state and never again; actual end is set on entering a terminal state and
-// cleared on leaving one.
 func TestLifecycleTimestamps(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "work")
@@ -178,8 +166,6 @@ func TestLifecycleTimestamps(t *testing.T) {
 	}
 }
 
-// SPEC.md §7.3: any item may move to any state at any time. No transition
-// graph, no guard rules.
 func TestAnyItemMovesToAnyStateAtAnyTime(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "work")
@@ -227,7 +213,6 @@ func TestRelationsAreShownFromBothEnds(t *testing.T) {
 	if len(to.Relations) != 1 || to.Relations[0].Kind != "blocked_by" {
 		t.Fatalf("far end shows %+v", to.Relations)
 	}
-	// Relations may cross teams and may link a ticket to a bucket.
 	theirs := w.ticket(w.ter, w.sam, "theirs")
 	bucket := w.bucket(w.sol, w.marta, "Release 1.0")
 	if _, err := w.AddRelation(w.ctx, w.marta, blocker.ID, theirs.ID, store.RelRelatesTo); err != nil {
@@ -238,8 +223,6 @@ func TestRelationsAreShownFromBothEnds(t *testing.T) {
 	}
 }
 
-// DEV-94: a relation is added from either end, in the kind as seen from there.
-// "A blocked by B" is the one edge "B blocks A", not a second kind.
 func TestARelationIsAddedFromEitherEnd(t *testing.T) {
 	w := newWorld(t)
 	blocked := w.ticket(w.sol, w.marta, "blocked")
@@ -255,7 +238,6 @@ func TestARelationIsAddedFromEitherEnd(t *testing.T) {
 	if len(other.Relations) != 1 || other.Relations[0].Kind != store.RelBlocks {
 		t.Fatalf("the far end shows %+v", other.Relations)
 	}
-	// The same edge from the other end is not a second one.
 	if _, err := w.AddRelation(w.ctx, w.marta, blocker.ID, blocked.ID, store.RelBlocks); err != nil {
 		t.Fatal(err)
 	}
@@ -266,8 +248,6 @@ func TestARelationIsAddedFromEitherEnd(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
-// DEV-94: relations are made with the item, in the same write: one that names
-// an item that does not exist leaves nothing behind.
 func TestAnItemIsCreatedWithItsRelations(t *testing.T) {
 	w := newWorld(t)
 	dup := w.ticket(w.sol, w.marta, "the first report")
@@ -297,27 +277,20 @@ func TestAnItemIsCreatedWithItsRelations(t *testing.T) {
 	}
 }
 
-// SPEC.md §6.4: bucket membership is a field on the ticket, governed by
-// ordinary ticket-edit permission.
 func TestBucketMembershipFollowsTicketEditPermission(t *testing.T) {
 	w := newWorld(t)
 	solTicket := w.ticket(w.sol, w.marta, "ours")
 	terBucket := w.bucket(w.ter, w.sam, "Release 1.0")
 
-	// A member of SOL may put any SOL ticket into any bucket in the instance.
 	id := terBucket.ID
 	if _, err := w.UpdateItem(w.ctx, w.marta, solTicket.ID, ItemPatch{BucketID: &id}); err != nil {
 		t.Fatalf("cross-team bucket membership refused: %v", err)
 	}
-	// A user outside SOL may not add or remove SOL tickets — whoever owns the
-	// bucket. Sam is only a member of TER.
 	zero := int64(0)
 	_, err := w.UpdateItem(w.ctx, w.sam, solTicket.ID, ItemPatch{BucketID: &zero})
 	requireCode(t, err, CodeForbidden)
 }
 
-// SPEC.md §6.4, the one exception: an administrator of the bucket's owning
-// team may remove a ticket from that bucket. Removal only.
 func TestBucketOwnerAdminMayOnlyRemove(t *testing.T) {
 	w := newWorld(t)
 	w.join(w.ter, w.sam, "admin")
@@ -328,7 +301,6 @@ func TestBucketOwnerAdminMayOnlyRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Sam administers TER, which owns the bucket, so removal is allowed.
 	zero := int64(0)
 	got, err := w.UpdateItem(w.ctx, w.sam, solTicket.ID, ItemPatch{BucketID: &zero})
 	if err != nil {
@@ -337,7 +309,6 @@ func TestBucketOwnerAdminMayOnlyRemove(t *testing.T) {
 	if got.BucketID != 0 {
 		t.Fatal("the ticket is still in the bucket")
 	}
-	// It MUST be logged as an event on the ticket.
 	page, err := w.Log(w.ctx, w.sam, store.EventFilter{ItemID: solTicket.ID}, 0, 50)
 	if err != nil {
 		t.Fatal(err)
@@ -352,17 +323,13 @@ func TestBucketOwnerAdminMayOnlyRemove(t *testing.T) {
 		t.Fatal("the removal wrote no event on the ticket")
 	}
 
-	// Nothing else about the ticket is writable by them.
 	title := "renamed by an outsider"
 	_, err = w.UpdateItem(w.ctx, w.sam, solTicket.ID, ItemPatch{Title: &title})
 	requireCode(t, err, CodeForbidden)
-	// Nor is adding it back.
 	_, err = w.UpdateItem(w.ctx, w.sam, solTicket.ID, ItemPatch{BucketID: &id})
 	requireCode(t, err, CodeForbidden)
 }
 
-// SPEC.md §6.3: a reassigned bucket keeps its identifier. The prefix records
-// origin, not current ownership.
 func TestReassignedBucketKeepsItsIdentifier(t *testing.T) {
 	w := newWorld(t)
 	bucket := w.bucket(w.sol, w.marta, "Release 1.0")
@@ -381,8 +348,6 @@ func TestReassignedBucketKeepsItsIdentifier(t *testing.T) {
 	if moved.TeamID != w.ter.ID {
 		t.Fatal("the bucket did not change owner")
 	}
-	// It is found among TERRA's own buckets now, by the stored ownership
-	// field rather than by its prefix.
 	cards, _, err := w.BucketIndex(w.ctx, w.sam, w.ter.ID, ScopeOwned, "", 50, false)
 	if err != nil {
 		t.Fatal(err)
@@ -392,7 +357,6 @@ func TestReassignedBucketKeepsItsIdentifier(t *testing.T) {
 	}
 }
 
-// A ticket's owning team MUST NOT change (SPEC.md §6.3).
 func TestATicketsTeamCannotChange(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "stays put")
@@ -406,13 +370,11 @@ func TestEditingRequiresMembershipOfTheOwningTeam(t *testing.T) {
 	title := "theirs now"
 	_, err := w.UpdateItem(w.ctx, w.sam, it.ID, ItemPatch{Title: &title})
 	requireCode(t, err, CodeForbidden)
-	// But reading is instance-wide.
 	if _, err := w.GetItem(w.ctx, w.sam, it.ID); err != nil {
 		t.Fatalf("reading another team's item was refused: %v", err)
 	}
 }
 
-// SPEC.md §5.2: any authenticated user may comment on any item.
 func TestAnyoneMayCommentAnywhere(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "ours")
@@ -446,8 +408,6 @@ func TestTitleIsRequiredAndBounded(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
-// The create form offers every field the item has, so creating one is not
-// followed by three edits to finish it (DEV-4).
 func TestCreateWithAssigneeAndLabels(t *testing.T) {
 	w := newWorld(t)
 	it, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
@@ -461,15 +421,11 @@ func TestCreateWithAssigneeAndLabels(t *testing.T) {
 	if len(it.Labels) != 2 {
 		t.Fatalf("labels %v, want two", it.Labels)
 	}
-	// An assignee that is not a user is refused rather than reaching the
-	// foreign key as a 500.
 	_, err = w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
 		Title: "Nobody", AssigneeID: 9999})
 	requireCode(t, err, CodeNotFound)
 }
 
-// A colour is a bucket's, on the same terms as its icon: one of a fixed set,
-// clearable, and never on a ticket (DEV-10).
 func TestBucketColourIsFixedAndBucketsOnly(t *testing.T) {
 	w := newWorld(t)
 	b, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
@@ -480,7 +436,6 @@ func TestBucketColourIsFixedAndBucketsOnly(t *testing.T) {
 	if b.Color != "rust" {
 		t.Fatalf("colour %q, want rust", b.Color)
 	}
-	// A ticket in it carries the bucket's colour for display, not its own.
 	tk, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
 		Title: "Bleed the radiators", BucketID: b.ID})
 	if err != nil {

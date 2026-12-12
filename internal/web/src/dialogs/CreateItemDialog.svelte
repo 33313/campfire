@@ -13,7 +13,6 @@
   import { PRIORITY, NAV, RELATION_LABELS } from "../lib/icons.js";
   import { pictures } from "../lib/pictures.js";
 
-  /** Create a ticket or a bucket. A bucket carries an icon; a ticket does not. */
   let { team, states, kind = "ticket", close } = $props();
 
   let chosen = $state(untrack(() => kind));
@@ -28,31 +27,23 @@
   let labels = $state([]);
   let labelDraft = $state("");
   let accepted = $state(false);
-  let relations = $state([]); // the other ends, as found: { kind, id, identifier, title }
+  let relations = $state([]);
   let relationKind = $state("blocks");
   let relationDraft = $state("");
   let acceptedState = $derived(states.find((s) => s.role === "accepted"));
 
-  // Labels are created by typing them: there is no separate label registry to
-  // pick from first (SPEC.md §8.1). The editor is the ticket page's, so the two
-  // look and behave the same.
   function addLabel(name) {
     const value = (name ?? labelDraft).trim();
     labelDraft = "";
     if (value && !labels.includes(value)) labels.push(value);
   }
 
-  // A refusal marks the field it names and keeps the form up. Closing on a
-  // refusal would throw away everything typed to get here, which is the one
-  // thing the person cannot recover.
-  let invalid = $state(null); // { field, message }
+  let invalid = $state(null);
 
   const clearIf = (field) => () => {
     if (invalid?.field === field) invalid = null;
   };
 
-  // A relation is made with the item (DEV-94). The other end is picked from
-  // what the search finds, so it always names an item that exists.
   function addRelation(other) {
     invalid = null;
     if (!relations.some((r) => r.id === other.id && r.kind === relationKind)) {
@@ -61,9 +52,8 @@
   }
 
   async function create() {
-    addLabel(); // whatever is still in the box was meant to be one
+    addLabel();
     invalid = null;
-    // Text left in the search was meant to be a relation, but names nothing yet.
     if (relationDraft.trim()) {
       invalid = { field: "relations", message: "Pick the related item from the list, or clear the box." };
       return;
@@ -83,15 +73,11 @@
     try {
       close(await api.createItem(body));
     } catch (err) {
-      // The API names the offending field; without one the message still has
-      // to land somewhere, so it lands at the foot of the form.
       invalid = { field: err.field || "", message: err.message };
     }
   }
 </script>
 
-<!-- The complaint sits under the field it is about, and clears as that field is
-     corrected. -->
 {#snippet complaint(field)}
   {#if invalid?.field === field}<span class="field-error">{invalid.message}</span>{/if}
 {/snippet}
@@ -116,8 +102,6 @@
       <textarea class="input" rows="4" placeholder="Markdown. Paste or drop pictures."
                 bind:value={description} use:pictures></textarea>
     </label>
-    <!-- Priority, planned end and assignee on one row: there is room, and the
-         form is a row shorter for it (DEV-101). -->
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
       <label class="field">
         <span class="field-label">Priority</span>
@@ -133,13 +117,9 @@
                bind:value={plannedEnd} oninput={clearIf("plannedEnd")} />
         {@render complaint("plannedEnd")}
       </label>
-      <!-- A div, not a label: a label would name the shortcut inside it too. -->
       <div class="field">
-        <!-- A bucket's assignee is its owner: the person accountable for the
-             milestone (SPEC.md §6.2). -->
         <span class="field-label">
           {chosen === "bucket" ? "Owner" : "Assignee"}
-          <!-- The one assignee picked most often, without the drop-down (DEV-82). -->
           <button type="button" class="pick-me" onclick={() => (assigneeId = app.user.id)}>(Me!)</button>
         </span>
         <select class="input" aria-label={chosen === "bucket" ? "Owner" : "Assignee"} bind:value={assigneeId}>
@@ -185,12 +165,9 @@
       </div>
       {@render complaint("relations")}
     </div>
-    <!-- A refusal that names no field still has to land somewhere: here, at
-         the foot of the form. -->
     {@render complaint("")}
   {/snippet}
   {#snippet footer()}
-    <!-- Beside Create, where it decides where the item lands (DEV-101). -->
     <label style="display:flex;gap:8px;align-items:center">
       <input class="check" type="checkbox" bind:checked={accepted} />
       <span>Mark as accepted</span>

@@ -1,22 +1,17 @@
 <script>
   import Dialog from "../components/Dialog.svelte";
 
-  // Which square of a picture becomes the avatar (DEV-110). Drag to move it,
-  // the slider or the wheel to zoom. The picture always covers the square, so
-  // there is no empty edge to crop by mistake. Closes with the square in the
-  // picture's own pixels: { x, y, side }.
   let { img, close } = $props();
 
-  const VIEW = 320;           // the square, in CSS pixels
+  const VIEW = 320;
   const MAX_ZOOM = 4;
-  const base = VIEW / Math.min(img.naturalWidth, img.naturalHeight); // cover at zoom 1
+  const base = VIEW / Math.min(img.naturalWidth, img.naturalHeight);
 
   let zoom = $state(1);
-  let x = $state(0);          // the picture's top-left inside the square
+  let x = $state(0);
   let y = $state(0);
   let scale = $derived(base * zoom);
 
-  // Keeps the picture over the whole square.
   function clamp() {
     x = Math.min(0, Math.max(VIEW - img.naturalWidth * scale, x));
     y = Math.min(0, Math.max(VIEW - img.naturalHeight * scale, y));
@@ -24,7 +19,6 @@
   x = (VIEW - img.naturalWidth * base) / 2;
   y = (VIEW - img.naturalHeight * base) / 2;
 
-  // Zooms about the square's centre, so what is in the middle stays there.
   function setZoom(z) {
     const cx = (VIEW / 2 - x) / scale, cy = (VIEW / 2 - y) / scale;
     zoom = Math.min(MAX_ZOOM, Math.max(1, z));
@@ -45,8 +39,6 @@
     clamp();
   }
 
-  // Not onwheel: Svelte adds that listener as passive, and the wheel would
-  // scroll the page behind the dialog as well as zoom.
   let view;
   $effect(() => {
     const zoomBy = (e) => { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); };

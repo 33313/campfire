@@ -9,8 +9,6 @@ import (
 )
 
 func (s *Server) listItems(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	// A saved view is applied by naming it in view, and-ed like the rest
-	// (SPEC.md §9.4).
 	f := filterFrom(r)
 	return s.svc.ListItems(r.Context(), a, f, r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
 }
@@ -35,8 +33,6 @@ func (s *Server) getItem(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	return s.svc.GetItem(r.Context(), a, id)
 }
 
-// lookup resolves a permalink such as SOL-42. One format means one pattern for
-// finding references in text (SPEC.md §6.3).
 func (s *Server) lookup(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	return s.svc.GetItemByIdentifier(r.Context(), a, r.PathValue("identifier"))
 }
@@ -61,8 +57,6 @@ func (s *Server) deleteItem(w http.ResponseWriter, r *http.Request, a core.Actor
 	return nil, s.svc.DeleteItem(r.Context(), a, id)
 }
 
-// itemImpact is what a deletion confirm shows before it happens: how many
-// items across how many teams (SPEC.md §6.4).
 func (s *Server) itemImpact(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := pathID(r, "id")
 	if err != nil {
@@ -236,9 +230,6 @@ func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, a core.Ac
 	return nil, s.svc.DeleteComment(r.Context(), a, id)
 }
 
-// Pictures pasted into descriptions and comments (DEV-40). The body of an
-// upload is the picture itself, not JSON, and what comes back is the address
-// the Markdown names it by.
 func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	data, err := io.ReadAll(io.LimitReader(r.Body, s.MaxImage+1))
 	if err != nil {

@@ -1,12 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { ROOT, PNG, newTeam, column } from "./helpers.js";
 
-// What only a browser shows: the client's main flows end to end, drag and
-// drop, live updates, and what the client renders. Rules the server enforces
-// are tested in Go.
-
-// First, so it meets the instance empty. Run after another test it skips
-// locally (as with -g), and fails in CI, where the whole suite runs.
 test("the first visit creates the first account, then the first team", async ({ page }) => {
   const { needsBootstrap } = await (await page.request.get("/api/instance")).json();
   test.skip(!needsBootstrap && !process.env.CI, "another test bootstrapped the instance first");
@@ -40,7 +34,6 @@ test("a new ticket lands in the backlog with what the form set", async ({ page }
   await form.getByLabel("Labels").fill("plumbing");
   await form.getByRole("button", { name: "Create" }).click();
 
-  // Creating leaves you on the board.
   const id = `${team.shortCode}-1`;
   await expect(page).toHaveURL(new RegExp(`${team.board}$`));
   await expect(page.locator(".toast")).toHaveText(new RegExp(`${id} created`));
@@ -189,7 +182,6 @@ test("chips and raw CSQL filter the board, and a refused query is not applied", 
   await page.keyboard.press("Enter");
   await expect(cards).toHaveText([/Sweep the flue/]);
 
-  // The chips' filter is where the raw query starts.
   await bar.getByRole("button", { name: "</>" }).click();
   const query = bar.getByLabel("Query");
   await expect(query).toHaveValue("priority = 1");
@@ -197,8 +189,6 @@ test("chips and raw CSQL filter the board, and a refused query is not applied", 
   await query.press("Enter");
   await expect(cards).toHaveText([/Replace the boiler/]);
 
-  // A syntax error is the client's to catch; a bad name is the server's.
-  // Neither changes the board.
   await query.fill("priority = 9 and label = plumbing");
   await expect(query).toHaveAttribute("aria-invalid", "true");
   await query.fill("assignee = nobody-yet");
@@ -220,7 +210,6 @@ test("saved views switch on in the sidebar, are and-ed, and stay on over a reloa
   const cards = page.locator(".card");
   await expect(cards).toHaveCount(2);
 
-  // Saving the bar's filter moves it into a view that is on.
   await bar.getByRole("button", { name: "Priority" }).click();
   await page.locator(".filter-pop").getByRole("option", { name: /P1 · Highest/ }).click();
   await page.keyboard.press("Enter");
@@ -307,7 +296,6 @@ test("a card dropped between two others lands where the line said, and Escape pu
   const titles = () => cards.locator(".card-title").allTextContents();
   const [first, second, last] = await titles();
 
-  // Held over the top half of the second card, the line is in the gap above it.
   const from = await cards.last().boundingBox();
   const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
   await page.mouse.move(from.x + 20, from.y + 10);
@@ -317,13 +305,11 @@ test("a card dropped between two others lands where the line said, and Escape pu
   expect(line.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
   expect(line.y + line.height).toBeLessThanOrEqual(b.y + 1);
 
-  // Dropped, it is second, and the release opened no preview.
   await page.mouse.up();
   await expect.poll(titles).toEqual([first, last, second]);
   await expect(page.locator(".card.ghost")).toHaveCount(0);
   await expect(page.locator(".detail-aside")).toHaveCount(0);
 
-  // Escape puts a held card back: the release after it writes nothing.
   const order = await titles();
   const writes = [];
   page.on("request", (r) => r.method() !== "GET" && r.url().includes("/api/") && writes.push(r.url()));
@@ -334,16 +320,13 @@ test("a card dropped between two others lands where the line said, and Escape pu
   await page.keyboard.press("Escape");
   await expect(page.locator(".card.ghost")).toHaveCount(0);
   await page.mouse.up();
-  await page.waitForTimeout(300); // a drop would have sent its move by now
+  await page.waitForTimeout(300);
   expect(writes).toEqual([]);
   expect(await titles()).toEqual(order);
 });
 
-// A held card near the top or bottom of the screen scrolls it, and near the
-// left or right of the board scrolls the board (DEV-69).
 test("a held card scrolls the screen at its edge, and the board at its side", async ({ page }) => {
   const team = await newTeam(page);
-  // Short, so To Do runs past the bottom; narrow, so the board runs past the side.
   await page.setViewportSize({ width: 1000, height: 520 });
   for (let i = 0; i < 12; i++) await team.ticket(`Pile ${i}`, { accepted: true });
   await page.goto(team.board);
@@ -420,7 +403,6 @@ test("the card menu sets a field on the whole selection", async ({ page }) => {
     (await (await page.request.get(`/api/items/${id}`)).json()).priority))).toEqual([1, 1]);
 });
 
-// The rest of the suite runs with reduced motion; this one needs the motion.
 test.describe(() => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -431,7 +413,6 @@ test.describe(() => {
     await expect(page.locator(".card", { hasText: "Light the fire" })).toBeVisible();
     await expect(page.locator("canvas.embers")).toHaveCount(0);
 
-    // Moved behind the board's back: it hears of it on the stream (DEV-71).
     await page.request.post(`/api/items/${item.id}/move`, { data: { stateId: team.done.id } });
     await expect(column(page, "Done").locator(".card.kindled", { hasText: "Light the fire" })).toBeAttached();
     await expect(page.locator("canvas.embers")).toBeAttached();
@@ -440,7 +421,6 @@ test.describe(() => {
   });
 });
 
-// The server closes a hidden tab's stream after two seconds (e2e/serve.sh).
 test("a hidden tab sleeps, and catches up on what it missed when shown", async ({ page }) => {
   const team = await newTeam(page);
   await team.ticket("Here before", { accepted: true });
@@ -464,8 +444,6 @@ test("a hidden tab sleeps, and catches up on what it missed when shown", async (
   await expect(page.locator(".card", { hasText: "Written while it slept" })).toBeVisible();
 });
 
-// Descriptions and comments are GitHub-flavoured Markdown, and nothing in
-// them runs (DEV-76).
 test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   const team = await newTeam(page);
   const first = await team.ticket("Lay the fire");
@@ -496,12 +474,9 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   await expect(prose.locator("input[type=checkbox]:checked")).toHaveCount(1);
   await expect(prose.locator("td")).toHaveText(["1", "2"]);
   expect(await prose.locator("p").first().innerText()).toContain("gone.\nA second line");
-  // An identifier links to its item, except in code.
   await expect(prose.getByRole("link", { name: first.identifier, exact: true })).toHaveAttribute("href", `/${first.identifier}`);
   await expect(prose.getByRole("link", { name: `${code}-2` })).toHaveCount(0);
   await expect(prose.getByRole("link", { name: "elsewhere" })).toHaveAttribute("target", "_blank");
-  // A picture from elsewhere is a link, not a fetch; HTML is text; a script
-  // address is no link.
   await expect(prose.locator("img")).toHaveCount(0);
   await expect(prose.getByRole("link", { name: "far" })).toHaveAttribute("href", "https://example.com/x.png");
   await expect(prose).toContainText("<script>");
@@ -509,7 +484,6 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   expect(await page.evaluate(() => window.ran)).toBeUndefined();
   await expect(page.locator(".comment-body em")).toHaveText("emphasis");
 
-  // The preview renders it too, and a click opens the Markdown for editing.
   await page.goto(team.backlog);
   await page.locator("td.cell-title", { hasText: "Read as Markdown" }).click();
   const aside = page.locator(".detail-aside");
@@ -518,8 +492,6 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   await expect(aside.getByRole("textbox", { name: "Description" })).toHaveValue(text);
 });
 
-// A pasted picture is uploaded, and Markdown naming it goes in at the caret
-// (DEV-40).
 test("a picture pasted into a description or a comment is uploaded and drawn", async ({ page }) => {
   const team = await newTeam(page);
   const item = await team.ticket("Pictured");
@@ -530,7 +502,6 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
     const data = new DataTransfer();
     data.items.add(new File([bytes], "image.png", { type: "image/png" }));
     el.focus();
-    // Firefox drops file entries passed through the synthetic constructor.
     const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "clipboardData", { value: data });
     el.dispatchEvent(event);
@@ -552,7 +523,6 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.locator(".comment-body img")).toBeVisible();
 
-  // Over the instance's limit, it is refused before it is sent.
   await paste(comment, 11 * 2 ** 20);
   await expect(page.locator(".toast").last()).toHaveText(/over the 10MB limit/);
 });
@@ -579,12 +549,10 @@ test("a person's and a team's pictures replace their initials", async ({ page })
   await page.reload();
   await expect(page.locator("img.profile-picture")).toHaveAttribute("src", /^data:image\//);
 
-  // A member's profile lists the team with its picture (DEV-119).
   await page.goto("/users/root");
   const row = page.locator(".profile-teams .relation-row", { has: page.locator(`a[href='/t/${team.id}/profile']`) });
   await expect(row.locator("img.team-avatar")).toHaveAttribute("src", /^data:image\//);
 
-  // Administration uses the same team mark, including its no-picture fallback.
   await page.goto("/admin?tab=people");
   const adminRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: team.name, exact: true }) });
   await expect(adminRow.locator("img.team-avatar")).toHaveAttribute("src", /^data:image\//);
@@ -593,8 +561,6 @@ test("a person's and a team's pictures replace their initials", async ({ page })
   await expect(adminRow.locator(".code-badge")).toHaveText(team.shortCode);
 });
 
-// Preferences are a convenience: with storage blocked, nothing is remembered
-// and the board still works.
 test("the board works where the browser stores nothing", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", {
     get() { throw new DOMException("blocked", "SecurityError"); },

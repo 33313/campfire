@@ -2,11 +2,6 @@
   import { api } from "../lib/api.js";
   import Mark from "../components/Mark.svelte";
 
-  // Sign in, the first-run account, and redeeming a link.
-  //
-  // There is no open registration and no setup wizard: an instance with no
-  // accounts offers to create the first one, and everything after that is an
-  // administrator's invitation (SPEC.md §5.1, §13.1).
   let { mode = "signin", token = "", onsignedin } = $props();
 
   let username = $state("");
@@ -26,13 +21,9 @@
     error = "";
     try {
       if (mode === "bootstrap") await api.bootstrap(username, password);
-      // A reset applies to the account the link was issued for, whatever was
-      // typed above — so sign in as that account, not as what was typed. The
-      // link is spent either way, and a mismatch would be unrecoverable.
       if (mode === "redeem") username = (await api.redeemLink(token, username, password)).username;
       const res = await api.signIn(username, password, code);
       if (res.totpRequired) {
-        // No partial session is issued while the second factor is owed.
         needsCode = true;
         return;
       }
@@ -63,7 +54,6 @@
 
     <label class="field">
       <span class="field-label">Username</span>
-      <!-- svelte-ignore a11y_autofocus -->
       <input class="input" name="username" autocomplete="username" autofocus bind:value={username} />
     </label>
 
@@ -90,9 +80,6 @@
       {mode === "signin" ? "Sign in" : mode === "bootstrap" ? "Create account" : "Continue"}
     </button>
   </form>
-  <!-- The AGPL-3.0 (§13) asks that network users be offered the source, and
-       the last section of docs.md says the same: a modified copy points both
-       at its own. -->
   <p class="explain">
     Campfire is free software under the AGPL-3.0.
     <a href="https://github.com/33313/campfire" target="_blank" rel="noopener">Source code</a>

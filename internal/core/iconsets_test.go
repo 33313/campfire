@@ -7,7 +7,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// An uploaded SVG comes back as its shapes and nothing else (DEV-79).
 func TestCleanSVGKeepsOnlyShapes(t *testing.T) {
 	for _, c := range []struct{ name, src, viewBox, body, err string }{
 		{name: "lucide",
@@ -64,7 +63,7 @@ func TestAnIconSetIsTheAdministratorsAndOutlivesNothing(t *testing.T) {
 		t.Fatalf("kept %+v, skipped %+v", up.Set.Icons, up.Skipped)
 	}
 	_, err = w.CreateIconSet(w.ctx, w.admin, in)
-	requireCode(t, err, CodeInvalid) // the prefix is taken
+	requireCode(t, err, CodeInvalid)
 	bad := in
 	bad.Prefix = "Ops!"
 	_, err = w.CreateIconSet(w.ctx, w.admin, bad)
@@ -77,7 +76,6 @@ func TestAnIconSetIsTheAdministratorsAndOutlivesNothing(t *testing.T) {
 	_, err = w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Icon: &missing})
 	requireCode(t, err, CodeInvalid)
 
-	// Hidden, it is still valid; deleted, the bucket keeps its key.
 	if err := w.SetIconSetHidden(w.ctx, w.admin, up.Set.ID, true); err != nil {
 		t.Fatal(err)
 	}

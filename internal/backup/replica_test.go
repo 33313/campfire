@@ -11,9 +11,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §13.3: the replica restores the database as it was at any moment it
-// holds — here, between two batches of writes, with Campfire's own connections
-// checkpointing on top of the replication's, as they do in production.
 func TestReplicaRestoresToAMoment(t *testing.T) {
 	if testing.Short() {
 		t.Skip("waits on replication")
@@ -37,8 +34,6 @@ func TestReplicaRestoresToAMoment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Each batch is a few thousand pages, past SQLite's automatic checkpoint,
-	// and checkpoints again on top.
 	batch := func(from int) {
 		for n := from; n < from+3000; n++ {
 			if _, err := db.W.Exec(`INSERT INTO t VALUES (?, randomblob(4000))`, n); err != nil {

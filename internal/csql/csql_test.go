@@ -7,11 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-	_ "time/tzdata" // as internal/core embeds it: Windows has no zoneinfo for Warsaw
+	_ "time/tzdata"
 )
 
-// The corpus is what both parsers must say: this one, and the client's
-// (internal/web/src/lib/csql.test.js runs the same file).
 func TestCorpus(t *testing.T) {
 	raw, err := os.ReadFile("testdata/corpus.json")
 	if err != nil {
@@ -45,9 +43,6 @@ func TestCorpus(t *testing.T) {
 	}
 }
 
-// A resolver over a fixed little world: marta is 1, sally 2, the label roses
-// 7, the bucket DEV-6 is 60, the team DEV is 5, and it is the afternoon of
-// 2026-10-01 in Warsaw.
 type world struct{}
 
 var warsaw, _ = time.LoadLocation("Europe/Warsaw")
@@ -90,7 +85,6 @@ func TestCanonicalNamesByIDAndReadsBack(t *testing.T) {
 		if got := Canonical(n); got != tc.canonical {
 			t.Errorf("%q canonical = %q, want %q", tc.in, got, tc.canonical)
 		}
-		// Read back and named again, it is what was typed.
 		again, _ := Parse(Canonical(n))
 		if got, want := Format(again, names), Format(n, nil); got != want && !strings.Contains(tc.in, "#404") {
 			t.Errorf("%q reads back as %q, want %q", tc.in, got, want)

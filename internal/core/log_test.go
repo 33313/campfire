@@ -6,11 +6,8 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §10: the log is ordered by sequence number, never by timestamp, and
-// paginated by keyset, never by offset.
 func TestLogIsOrderedBySequenceAndPagedByKeyset(t *testing.T) {
 	w := newWorld(t)
-	// Freeze the clock so timestamps tie and only the sequence can order them.
 	w.Clock = func() int64 { return 1_700_000_000_000_000 }
 	for i := 0; i < 25; i++ {
 		w.ticket(w.sol, w.marta, "item")
@@ -36,8 +33,6 @@ func TestLogIsOrderedBySequenceAndPagedByKeyset(t *testing.T) {
 	}
 }
 
-// The global log is for instance administrators only; an item's history and a
-// team's log are not (SPEC.md §10).
 func TestGlobalLogIsAdministratorsOnly(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "work")
@@ -54,8 +49,6 @@ func TestGlobalLogIsAdministratorsOnly(t *testing.T) {
 	}
 }
 
-// SPEC.md §14.4: every mutation through the agent interface records the token
-// the call arrived on, as a real column, null for anything done in the client.
 func TestAgentActionsCarryTheirToken(t *testing.T) {
 	w := newWorld(t)
 	issued, err := w.IssueAgentToken(w.ctx, w.marta, "laptop")
@@ -78,7 +71,6 @@ func TestAgentActionsCarryTheirToken(t *testing.T) {
 	if e.ActorID != w.marta.UserID {
 		t.Fatal("the actor is not the user the agent acts as")
 	}
-	// History surfaces name the token beside the actor.
 	if e.ActorName != "marta" || e.AgentName != "laptop" {
 		t.Fatalf("the log renders %q / %q", e.ActorName, e.AgentName)
 	}
@@ -88,7 +80,6 @@ func TestAgentActionsCarryTheirToken(t *testing.T) {
 		t.Fatal("a client action carries an agent token")
 	}
 
-	// "What did agents do here" is a real query, not a scan.
 	agentOnly, err := w.Log(w.ctx, w.admin, store.EventFilter{AgentOnly: true}, 0, 50)
 	if err != nil {
 		t.Fatal(err)
@@ -103,8 +94,6 @@ func TestAgentActionsCarryTheirToken(t *testing.T) {
 	}
 }
 
-// Events are append-only: nothing in the application edits or deletes one
-// (SPEC.md §10). Deleting an item leaves its history behind.
 func TestDeletingAnItemLeavesItsHistory(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "doomed")

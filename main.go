@@ -1,8 +1,3 @@
-// Campfire: a self-hosted kanban work tracker.
-//
-// One binary, one process, one data file (SPEC.md §13). The web client is
-// embedded in and served by this program; backup is copying a file, and
-// recovery is putting it back.
 package main
 
 import (
@@ -31,12 +26,8 @@ import (
 	"github.com/33313/campfire/internal/web"
 )
 
-// version is set when a release is built: -ldflags "-X main.version=v1.2.3".
 var version string
 
-// buildVersion falls back to what the Go toolchain stamps from the git
-// checkout it built: a pseudo-version such as v0.1.1-0.20260924…-abc123, with
-// +dirty when the tree had uncommitted changes.
 func buildVersion() string {
 	if version != "" {
 		return version
@@ -47,7 +38,6 @@ func buildVersion() string {
 	return "dev"
 }
 
-// errRestart asks main to start the program again, with the same arguments.
 var errRestart = errors.New("restart")
 
 func main() {
@@ -100,23 +90,15 @@ func run(args []string) error {
 		return err
 	}
 
-	// The subcommand may equally follow the flags: "campfire -config x
-	// snapshot" asks for the same thing as "campfire snapshot -config x".
-	// Reading it only in the leading position left the flags-first spelling
-	// running the server instead, which is the worst of the answers available
-	// — it takes no snapshot and says nothing.
 	rest := fs.Args()
 	if command == "serve" && len(rest) > 0 {
 		command = rest[0]
-		// Flags may follow it too: campfire -config x restore -at latest.
 		if err := fs.Parse(rest[1:]); err != nil {
 			return err
 		}
 		rest = fs.Args()
 	}
 
-	// Read before the configuration: the version is asked for most when
-	// something is wrong, and that may be the configuration.
 	if command == "version" || *showVersion {
 		if err := requireNoArgs("version", rest); err != nil {
 			return err
@@ -129,8 +111,6 @@ func run(args []string) error {
 		return fmt.Errorf("-at is for restore, not %s", command)
 	}
 
-	// Absolute, so that the paths init writes still hold when the server is
-	// started from another directory.
 	dir, err := filepath.Abs(*dataDir)
 	if err != nil {
 		return err
@@ -190,8 +170,6 @@ func run(args []string) error {
 	return fmt.Errorf("unknown command %q\n\n%s", command, usage())
 }
 
-// An argument nothing reads is a request the program has misunderstood, so it
-// says so rather than carrying on.
 func requireNoArgs(command string, rest []string) error {
 	if len(rest) > 0 {
 		return fmt.Errorf("%s takes no arguments, got %q\n\n%s", command, rest[0], usage())
@@ -203,9 +181,6 @@ func open(cfg config.Config) (*store.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(cfg.Database), 0o700); err != nil {
 		return nil, err
 	}
-	// Integrity is checked at startup; on detecting corruption the server
-	// refuses to start and names the snapshot to restore from
-	// (SPEC.md §13.3 rule 5).
 	db, err := store.OpenMigrating(cfg.Database, func(db *store.DB, from int) error {
 		snap, err := backup.TakeBeforeMigration(context.Background(), db, cfg.Snapshots.Dir)
 		if err != nil {
@@ -224,8 +199,6 @@ func open(cfg config.Config) (*store.DB, error) {
 	return db, nil
 }
 
-// withDowngradeAdvice names the snapshot taken before a newer binary migrated
-// the file, since there are no down-migrations.
 func withDowngradeAdvice(cfg config.Config, err error) error {
 	snap := backup.BeforeMigration(cfg.Snapshots.Dir, store.Version())
 	if snap == "" {
@@ -248,7 +221,6 @@ func check(cfg config.Config) error {
 	return nil
 }
 
-// serve returns any pending data move or binary update after closing the DB.
 func serve(cfg config.Config, configPath string) (change func() error, err error) {
 	db, err := open(cfg)
 	if err != nil {
@@ -258,10 +230,6 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 
 	bus := stream.NewBus()
 	svc := core.New(db)
-	// The page carries the instance's tab title and icon (DEV-184). It is
-	// built at startup and again after an instance change, which is rare, so
-	// a page load reads nothing. The lock keeps an older read from being
-	// stored after a newer one.
 	client := web.Handler()
 	var tabMu sync.Mutex
 	setTab := func() {
@@ -275,9 +243,6 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 		client.SetTab(web.Tab{Title: ap.Title, Icon: ap.Icon})
 	}
 	setTab()
-	// Events are published after the transaction that wrote them has
-	// committed, so a client that refetches on the notification finds the
-	// change already there, and so does setTab.
 	svc.Notify = func(e store.Event) {
 		bus.Publish(stream.Notification{
 			Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID})
@@ -288,7 +253,7 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 
 	mux := http.NewServeMux()
 	apiServer := api.New(svc, bus)
-	apiServer.HiddenTabGrace, _ = cfg.HiddenTabGrace() // validated on load
+	apiServer.HiddenTabGrace, _ = cfg.HiddenTabGrace()
 	apiServer.MaxImage = cfg.Images.MaxMB << 20
 	apiServer.Snapshots = api.Snapshots{Snapshots: cfg.Snapshots,
 		Take: func(ctx context.Context) (backup.Snapshot, error) { return takeSnapshot(ctx, cfg, db) }}
@@ -323,9 +288,7 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	}
 	apiServer.Data = api.Data{Database: cfg.Database, Config: configPath, Snapshots: cfg.Snapshots.Dir,
 		MovesSnapshots: movesSnapshots(cfg),
-		// In the container image the volume sets the data directory, and a
-		// rewritten configuration file is lost with the container.
-		Fixed: os.Getenv("CAMPFIRE_CONTAINER") != "",
+		Fixed:          os.Getenv("CAMPFIRE_CONTAINER") != "",
 		Move: func(dir string) error {
 			if err := checkMoveTarget(cfg, configPath, dir); err != nil {
 				return err
@@ -343,15 +306,9 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 		}}
 	mux.Handle("/api/", apiServer)
 	if cfg.MCP.Enabled {
-		// The agent interface is served from this process, on this origin, at
-		// a fixed path, over streamable HTTP (SPEC.md §14.2). An agent that
-		// speaks only stdio puts its own proxy in front.
 		mux.Handle("/mcp", mcp.New(svc, buildVersion()))
 		log.Print("agent interface (MCP) on /mcp, authenticated by agent token")
 	} else {
-		// While it is disabled the path MUST NOT be served, so that turning
-		// the setting off is a complete answer to whether the interface is
-		// reachable (SPEC.md §14.6).
 		log.Print("agent interface (MCP) is off; enable it in the configuration file")
 	}
 	mux.Handle("/", client)
@@ -360,10 +317,7 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 		Addr:              cfg.Addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
-		// No write timeout: the event stream is a long-lived response, and a
-		// deadline here would cut it at the deadline rather than at the
-		// client's own reconnection (SPEC.md §12.5).
-		IdleTimeout: 120 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	stopSnapshots := startSnapshots(cfg, db)
@@ -408,7 +362,6 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 		}
 		shutdown, done := context.WithTimeout(context.Background(), 5*time.Second)
 		defer done()
-		// Close event streams still open after the grace period.
 		if srv.Shutdown(shutdown) != nil {
 			srv.Close()
 		}
@@ -418,8 +371,6 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return nil, err
 	}
-	// ListenAndServe returns when shutdown starts. Running requests finish
-	// before the database closes.
 	<-stopped
 	log.Print("stopped")
 	return change, nil
@@ -443,14 +394,10 @@ func installAndRestart(exe, staged string) error {
 	return nil
 }
 
-// movesSnapshots reports whether the snapshots are in the data directory, the
-// default. If so, they move with the database.
 func movesSnapshots(cfg config.Config) bool {
 	return cfg.Snapshots.Dir == filepath.Join(filepath.Dir(cfg.Database), "snapshots")
 }
 
-// checkMoveTarget returns why the data can't move to dir. It runs before the
-// server stops.
 func checkMoveTarget(cfg config.Config, configPath, dir string) error {
 	if !filepath.IsAbs(dir) {
 		return errors.New("give the full path of a directory")
@@ -471,7 +418,6 @@ func checkMoveTarget(cfg config.Config, configPath, dir string) error {
 	}
 	probe.Close()
 	os.Remove(probe.Name())
-	// The configuration file is rewritten to point at the new directory.
 	if f, err := os.OpenFile(configPath, os.O_WRONLY, 0); err == nil {
 		f.Close()
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -480,10 +426,6 @@ func checkMoveTarget(cfg config.Config, configPath, dir string) error {
 	return nil
 }
 
-// moveData copies the database, and the snapshots if movesSnapshots, to dir
-// and points the configuration file there. Run it with the server stopped.
-// The old files are kept. A failure before the configuration file is written
-// changes nothing.
 func moveData(cfg config.Config, configPath, dir string) error {
 	dir = filepath.Clean(dir)
 	db, err := store.Open(cfg.Database)
@@ -491,7 +433,6 @@ func moveData(cfg config.Config, configPath, dir string) error {
 		return err
 	}
 	defer db.Close()
-	// A snapshot is a verified, self-contained copy, write-ahead log included.
 	snap, err := backup.Take(context.Background(), db, dir)
 	if err != nil {
 		os.Remove(snap.Path)

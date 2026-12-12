@@ -7,13 +7,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// Comments are markdown, flat, and may be written by any authenticated user on
-// any item, regardless of team membership (SPEC.md §5.2).
-//
-// Editing and deleting are the author's, plus an instance administrator's for
-// deletion: the specification grants everyone the right to comment, not the
-// right to rewrite someone else's words.
-
 const maxComment = 20000
 
 func (s *Service) AddComment(ctx context.Context, a Actor, itemID int64, body string) (*store.Comment, error) {

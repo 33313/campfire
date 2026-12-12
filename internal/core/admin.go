@@ -12,10 +12,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// Account creation is an administrator's act. Open registration WILL NOT be
-// offered (SPEC.md §5.1): an administrator either creates the account or
-// issues an invitation link and hands it over.
-
 const linkLifetime = 7 * 24 * time.Hour
 
 func validateUsername(name string) error {
@@ -31,8 +27,6 @@ func validateUsername(name string) error {
 	return notReserved("username", name)
 }
 
-// CreateUser is the instance administrator's direct route. The password is
-// handed over out of band, the same way an invitation link is.
 func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, email string, isAdmin bool) (*User, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -63,12 +57,10 @@ func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, e
 	return out, err
 }
 
-// Invitation is a one-time link. It is shown once and only its hash is kept.
 type Invitation struct {
 	Token     string `json:"token"`
 	ExpiresAt int64  `json:"expiresAt"`
-	// Username is set for a password reset, naming the account it will act on.
-	Username string `json:"username,omitempty"`
+	Username  string `json:"username,omitempty"`
 }
 
 func (s *Service) CreateInvitation(ctx context.Context, a Actor) (*Invitation, error) {
@@ -78,11 +70,6 @@ func (s *Service) CreateInvitation(ctx context.Context, a Actor) (*Invitation, e
 	return s.oneTimeLink(ctx, a, "invite", 0, "")
 }
 
-// CreatePasswordReset issues a one-time reset for an account.
-//
-// A flow MUST NOT depend on email delivery (SPEC.md §5.1). Email is optional,
-// so the administrator issues the link and hands it over; there is no mailed
-// link anywhere in the application.
 func (s *Service) CreatePasswordReset(ctx context.Context, a Actor, userID int64) (*Invitation, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -117,10 +104,6 @@ func (s *Service) oneTimeLink(ctx context.Context, a Actor, kind string, userID 
 	return out, err
 }
 
-// RedeemInvitation creates the account behind an invitation link, or sets a
-// new password behind a reset link. It is the one unauthenticated write in
-// the application, and the link is spent atomically so two people cannot both
-// redeem it.
 func (s *Service) RedeemInvitation(ctx context.Context, token, username, password string) (*User, error) {
 	if err := validatePassword(password); err != nil {
 		return nil, err
@@ -145,8 +128,6 @@ func (s *Service) RedeemInvitation(ctx context.Context, token, username, passwor
 			if err := store.SetPassword(ctx, t.Tx, l.UserID, hash); err != nil {
 				return err
 			}
-			// Every existing session for the account goes: a reset is issued
-			// because access is in doubt.
 			if err := store.DeleteUserSessions(ctx, t.Tx, l.UserID); err != nil {
 				return err
 			}
@@ -200,23 +181,12 @@ func (s *Service) ListUsers(ctx context.Context, a Actor, afterID int64, limit i
 	return list(out, nil)
 }
 
-// maxAvatar bounds the picture a profile carries. It is stored inline on the
-// user row and ships with every user list, so it is a square the client has
-// already scaled down — not an upload.
-//
-// The client scales to 512px and encodes as WebP, which lands in the tens of
-// kilobytes; the cap is the headroom over that, not a target to fill.
 const maxAvatar = 256 * 1024
 
 var avatarPrefixes = []string{
 	"data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,",
 }
 
-// validateAvatar accepts an inline image and nothing else.
-//
-// A remote URL would make every screen a user appears on fetch from a third
-// party, and any other data: scheme is a script the client would be asked to
-// render as a picture.
 func validateAvatar(avatar string) error {
 	if avatar == "" {
 		return nil
@@ -235,9 +205,6 @@ func validateAvatar(avatar string) error {
 	return invalidField("avatar", "a picture is an inline PNG, JPEG or WebP")
 }
 
-// maxBio bounds the prose a profile carries. It is a paragraph about a person,
-// not a document: long enough to say how to reach them, short enough that a
-// profile page is still a profile page.
 const maxBio = 1000
 
 func (s *Service) UpdateProfile(ctx context.Context, a Actor, email, avatar, bio string) error {
@@ -265,8 +232,6 @@ func (s *Service) SetUserAdmin(ctx context.Context, a Actor, userID int64, isAdm
 		return err
 	}
 	if userID == a.UserID && !isAdmin {
-		// An instance with no administrator cannot create one: there is no
-		// open registration and no mailed link to fall back on.
 		return errf(CodeInvalid, "you cannot remove your own administrator role")
 	}
 	return s.write(ctx, a, func(t *wtx) error {
@@ -277,10 +242,6 @@ func (s *Service) SetUserAdmin(ctx context.Context, a Actor, userID int64, isAdm
 			EntityID: userID, Field: "is_admin", NewValue: strconv.FormatBool(isAdmin)})
 	})
 }
-
-// Agent tokens (SPEC.md §14.2). A user issues them to themselves; an instance
-// administrator may revoke any of them. Neither operation is exposed over MCP:
-// an agent that can mint a credential outlives the one it was given (§14.3).
 
 type IssuedAgentToken struct {
 	Token string           `json:"token"`
@@ -320,8 +281,6 @@ func (s *Service) ListAgentTokens(ctx context.Context, a Actor, userID int64) ([
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
-	// userID 0 lists every token in the instance, which is an administrator's
-	// view; anything else must be the caller's own.
 	if (userID == 0 || userID != a.UserID) && !a.IsAdmin {
 		return nil, errForbidden
 	}
@@ -362,12 +321,6 @@ func clampLimit(limit int) int {
 	return limit
 }
 
-// Bootstrap creates the first account on an empty instance and makes it an
-// instance administrator.
-//
-// First run creates the account, then opens the client:
-// there is no setup wizard (SPEC.md §13.1). It refuses once any account
-// exists, so it cannot become a back door.
 func (s *Service) Bootstrap(ctx context.Context, username, password string) (*User, error) {
 	if err := validateUsername(username); err != nil {
 		return nil, err
@@ -402,26 +355,16 @@ func (s *Service) Bootstrap(ctx context.Context, username, password string) (*Us
 	return out, err
 }
 
-// NeedsBootstrap reports whether the instance has no accounts yet, which is
-// what the sign-in screen asks before offering to create the first one.
 func (s *Service) NeedsBootstrap(ctx context.Context) (bool, error) {
 	n, err := store.CountUsers(ctx, s.DB.R)
 	return n == 0, mapErr(err)
 }
 
-// Profile is a user as the rest of the instance sees them: who they are, the
-// teams they are in, when they were last here, and what they have been doing.
-//
-// Every authenticated user may read it. Reading is instance-wide and
-// permissions govern writing (SPEC.md §3.2), so there is nothing here to hide
-// from a colleague that GET /api/users does not already hand over.
 type Profile struct {
 	User     *User         `json:"user"`
 	Activity []store.Event `json:"activity"`
 }
 
-// recentActivity is how much of a person's trail a profile shows. It is a
-// glance, not the log: the log is where you go to read further (SPEC.md §10).
 const recentActivity = 30
 
 func (s *Service) Profile(ctx context.Context, a Actor, username string) (*Profile, error) {
@@ -446,10 +389,6 @@ func (s *Service) Profile(ctx context.Context, a Actor, username string) (*Profi
 	}
 	out.LastSeenAt = seen[u.ID]
 
-	// A team-scoped event is one every authenticated user can already read.
-	// An instance-level event carries no team and belongs to the global log,
-	// which is an administrator's to read — so a profile only shows those to
-	// an administrator (SPEC.md §10).
 	f := store.EventFilter{ActorID: u.ID, InAnyTeam: !a.IsAdmin}
 	events, err := store.ListEvents(ctx, s.DB.R, f, 0, recentActivity)
 	if err != nil {

@@ -7,11 +7,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// Labels are free text, created by typing them, and never administered
-// (SPEC.md §8.1). They appear on an item's detail view only: a card carries
-// identifier, title, priority, assignee and bucket, and cards carrying labels
-// become unreadable.
-
 const maxLabel = 60
 
 func validateLabel(name string) (string, error) {
@@ -88,7 +83,6 @@ func (s *Service) RemoveLabel(ctx context.Context, a Actor, itemID int64, name s
 	return out, err
 }
 
-// ListLabels is what the filter bar's picker offers.
 func (s *Service) ListLabels(ctx context.Context, a Actor) ([]store.Label, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err

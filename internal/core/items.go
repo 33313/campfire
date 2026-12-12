@@ -9,34 +9,27 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// NewItem is what creating a ticket or a bucket takes.
 type NewItem struct {
-	Kind        string   `json:"kind"`
-	TeamID      int64    `json:"teamId"`
-	Title       string   `json:"title"`
-	Description string   `json:"description,omitempty"`
-	AssigneeID  int64    `json:"assigneeId,omitempty"`
-	Priority    int64    `json:"priority,omitempty"`
-	Icon        string   `json:"icon,omitempty"`
-	Color       string   `json:"color,omitempty"`
-	BucketID    int64    `json:"bucketId,omitempty"`
-	PlannedEnd  string   `json:"plannedEnd,omitempty"`
-	Labels      []string `json:"labels,omitempty"`
-	// Accepted ticks "Mark as accepted": the item enters the accepted state
-	// rather than the default one, and its clock starts (SPEC.md §7.3).
-	Accepted bool `json:"accepted,omitempty"`
-	// Relations are made with the item, in the same write (DEV-94).
-	Relations []NewRelation `json:"relations,omitempty"`
+	Kind        string        `json:"kind"`
+	TeamID      int64         `json:"teamId"`
+	Title       string        `json:"title"`
+	Description string        `json:"description,omitempty"`
+	AssigneeID  int64         `json:"assigneeId,omitempty"`
+	Priority    int64         `json:"priority,omitempty"`
+	Icon        string        `json:"icon,omitempty"`
+	Color       string        `json:"color,omitempty"`
+	BucketID    int64         `json:"bucketId,omitempty"`
+	PlannedEnd  string        `json:"plannedEnd,omitempty"`
+	Labels      []string      `json:"labels,omitempty"`
+	Accepted    bool          `json:"accepted,omitempty"`
+	Relations   []NewRelation `json:"relations,omitempty"`
 }
 
-// NewRelation is an edge from a new item, in any kind AddRelation takes.
 type NewRelation struct {
 	Kind string `json:"kind"`
 	ToID int64  `json:"toId"`
 }
 
-// ItemPatch edits an existing item. A nil field is left alone; a zero value is
-// a clear, which is why every field is a pointer.
 type ItemPatch struct {
 	Title       *string `json:"title,omitempty"`
 	Description *string `json:"description,omitempty"`
@@ -46,9 +39,7 @@ type ItemPatch struct {
 	Color       *string `json:"color,omitempty"`
 	BucketID    *int64  `json:"bucketId,omitempty"`
 	PlannedEnd  *string `json:"plannedEnd,omitempty"`
-	// Version is the value the editor last saw. Zero means "whatever is there
-	// now", which is what a bulk edit and an agent send.
-	Version int64 `json:"version,omitempty"`
+	Version     int64   `json:"version,omitempty"`
 }
 
 const maxTitle = 300
@@ -71,8 +62,6 @@ func validatePriority(p int64) error {
 	return nil
 }
 
-// validatePlannedEnd accepts an ISO date or the empty string. Dates are stored
-// as text so that they sort and compare without a timezone entering the model.
 func validatePlannedEnd(d string) error {
 	if d == "" {
 		return nil
@@ -91,12 +80,6 @@ func validatePlannedEnd(d string) error {
 	return nil
 }
 
-// CreateItem creates a ticket or a bucket.
-//
-// A new item enters its team's default state, or the accepted state if the
-// creator ticked "Mark as accepted" (SPEC.md §7.3). The reporter is the
-// creating user and is not editable; the assignee is empty and is never
-// inferred from the reporter (§6.1).
 func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, error) {
 	if in.Kind != store.KindTicket && in.Kind != store.KindBucket {
 		return nil, invalidField("kind", "an item is a ticket or a bucket")
@@ -106,7 +89,7 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 		return nil, err
 	}
 	if in.Priority == 0 {
-		in.Priority = 3 // P3 is the default (SPEC.md §6.1)
+		in.Priority = 3
 	}
 	if err := validatePriority(in.Priority); err != nil {
 		return nil, err
@@ -116,14 +99,12 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 	}
 	if in.Kind == store.KindBucket {
 		if in.BucketID != 0 {
-			// A bucket WILL NOT belong to another bucket (SPEC.md §6.2).
 			return nil, invalidField("bucketId", "a bucket cannot go inside another bucket")
 		}
 		if in.Icon == "" {
 			in.Icon = store.DefaultBucketIcon
 		}
 	} else if in.Icon != "" {
-		// A ticket carries nothing of the kind (SPEC.md §6.1).
 		return nil, invalidField("icon", "a ticket has no icon")
 	} else if in.Color != "" {
 		return nil, invalidField("color", "a ticket has no colour")
@@ -170,7 +151,6 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 			CreatedAt: t.now, UpdatedAt: t.now,
 		}
 		if in.Accepted {
-			// Accepting work starts its clock (SPEC.md §6.1).
 			it.ActualStart = t.now
 		}
 		if in.BucketID != 0 {
@@ -214,22 +194,15 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 	return out, err
 }
 
-// Item is an item with everything its detail view renders.
 type Item struct {
 	store.Item
-	Relations []store.Relation `json:"relations,omitempty"`
-	// PullRequests include title matches and manually attached links.
+	Relations    []store.Relation    `json:"relations,omitempty"`
 	PullRequests []store.PullRequest `json:"pullRequests,omitempty"`
-	// Progress is a bucket's contents count: items in a terminal state over
-	// the total. It is a view, not a field (SPEC.md §6.2).
-	Progress *Progress `json:"progress,omitempty"`
+	Progress     *Progress           `json:"progress,omitempty"`
 }
 
 type Progress struct {
-	Done int `json:"done"`
-	// Accepted is what has been picked up and is not finished: accepted or
-	// anywhere past it, short of a terminal state. Work in the default state
-	// has not been started and does not count.
+	Done     int `json:"done"`
 	Accepted int `json:"accepted"`
 	Total    int `json:"total"`
 }
@@ -267,8 +240,6 @@ func (s *Service) loadItem(ctx context.Context, q store.Q, id int64) (*Item, err
 	return out, nil
 }
 
-// GetItem reads one item. Reading is instance-wide: every authenticated user
-// may read every item and comment (SPEC.md §3.2).
 func (s *Service) GetItem(ctx context.Context, a Actor, id int64) (*Item, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
@@ -277,7 +248,6 @@ func (s *Service) GetItem(ctx context.Context, a Actor, id int64) (*Item, error)
 	return it, mapErr(err)
 }
 
-// GetItemByIdentifier resolves a permalink such as SOL-42.
 func (s *Service) GetItemByIdentifier(ctx context.Context, a Actor, identifier string) (*Item, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
@@ -289,7 +259,6 @@ func (s *Service) GetItemByIdentifier(ctx context.Context, a Actor, identifier s
 	return s.GetItem(ctx, a, it.ID)
 }
 
-// UpdateItem applies a patch, writing one event per field that changed.
 func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch) (*Item, error) {
 	var out *Item
 	err := s.write(ctx, a, func(t *wtx) error {
@@ -298,9 +267,6 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 			return err
 		}
 		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
-			// The one exception: an administrator of the bucket's owning team
-			// may remove a ticket from that bucket, and nothing else
-			// (SPEC.md §6.4).
 			if !isBucketRemoval(p) {
 				return err
 			}
@@ -354,7 +320,6 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 			if it.Kind != store.KindBucket {
 				return invalidField("color", "a ticket has no colour")
 			}
-			// Empty clears it: a bucket may go back to having no colour.
 			c, err := validColour(ctx, t.Tx, *p.Color)
 			if err != nil {
 				return err
@@ -391,8 +356,6 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 	return out, err
 }
 
-// isBucketRemoval reports whether a patch does nothing but take a ticket out
-// of its bucket.
 func isBucketRemoval(p ItemPatch) bool {
 	return p.BucketID != nil && *p.BucketID == 0 &&
 		p.Title == nil && p.Description == nil && p.AssigneeID == nil &&
@@ -407,8 +370,6 @@ func (s *Service) checkBucketTarget(ctx context.Context, q store.Q, bucketID int
 	if b.Kind != store.KindBucket {
 		return invalidField("bucketId", "%s is not a bucket", b.Identifier)
 	}
-	// A bucket WILL accept tickets from any team. This is how cross-team
-	// milestones work (SPEC.md §6.2), so there is no team check here.
 	return nil
 }
 
@@ -422,8 +383,6 @@ func (s *Service) logDiff(ctx context.Context, t *wtx, before, after store.Item)
 	}
 	add("title", before.Title, after.Title)
 	if before.Description != after.Description {
-		// Prose is not worth two copies in the log; that it changed is the
-		// fact the log is answering.
 		changes = append(changes, change{"description", "", ""})
 	}
 	add("assignee", strconv.FormatInt(before.AssigneeID, 10), strconv.FormatInt(after.AssigneeID, 10))

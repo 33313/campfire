@@ -44,6 +44,6 @@ use `/ticket <ID>`, e.g. `/ticket DEV-120`.
   carries the `skip-changeset` label when nothing changes for people who run Campfire. A change
   that breaks the API, the MCP tools, the configuration file or the command line is `Breaking`
   or `Removed`, and releases a new major version: ask before making one.
-- A schema change appends a migration in `internal/store/store.go` (see the comment there).
+- A schema change appends a migration in `internal/store/store.go` (README "Contributing" has the steps).
 - Multi-part work goes out as stacked PRs with `gh stack`.
 - Release binaries and the Docker image are the only install paths. Tags stay on main.

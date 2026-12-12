@@ -1,11 +1,4 @@
 <script>
-  // The bucket index. A bucket's detail is the item screen: one identifier
-  // namespace, one detail view (SPEC.md §6.2, §6.3).
-  //
-  // The index defaults to participation: buckets my team owns, plus buckets
-  // containing at least one of my team's tickets. Scoping by ownership alone
-  // would show a team the buckets it created and hide the release it is
-  // working toward (SPEC.md §9.1).
 
   import { pref, setPref } from "../lib/prefs.js";
   import { api } from "../lib/api.js";
@@ -33,17 +26,11 @@
   let page = $state(null);
   let error = $state(null);
   let scope = $state(pref("bucketScope", "participation"));
-  // Rejected buckets, and buckets finished more than three days ago, are left
-  // out as the board leaves out old done tickets, unless this is on.
   let all = $state(pref("bucketsAll", false));
 
-  // State and owner narrow the scope's result. They are the ordinary filter
-  // dimensions of SPEC.md §9.2, applied to the list the scope produced.
-  let stateFilter = $state(null); // { id, name }
-  let ownerId = $state(0);        // -1 is unowned
+  let stateFilter = $state(null);
+  let ownerId = $state(0);
   let text = $state("");
-  // Set when live activity arrived while further pages were on screen:
-  // reloading would throw them away, so the refresh is offered rather taken.
   let stale = $state(false);
   let paged = $state(false);
   let menu = $state(null);
@@ -53,7 +40,6 @@
     e.preventDefault();
     const { clientX: x, clientY: y } = e;
     menu = null;
-    // The index can include buckets owned by teams other than the sidebar's.
     const res = await askMenu(() => api.listWorkStates(item.teamId));
     if (res.superseded) return;
     if (res.error) { failure(res.error); return; }
@@ -77,9 +63,6 @@
     }
   }
 
-  // The index is a keyset page like every other unbounded list (SPEC.md §13.2
-  // rule 9), so it continues from the cursor rather than stopping at the first
-  // page and calling that the whole instance.
   async function loadMore() {
     try {
       const next = await api.listBuckets(team ? team.id : 0, scope, page.cursor, all);
@@ -109,8 +92,6 @@
     (!text || b.title.toLowerCase().includes(text.toLowerCase()) ||
       b.identifier.toLowerCase().includes(text.toLowerCase()))));
 
-  // "+" while a page is still unread: the count is what has been loaded,
-  // never a total the list has not seen.
   let more = $derived(!!page?.cursor);
   let description = $derived(scope === "participation"
     ? `${buckets.length}${more ? "+" : ""} that ${team ? team.name : "this team"} takes part in`
@@ -124,8 +105,6 @@
 
   async function pickState() {
     if (stateFilter) { stateFilter = null; return; }
-    // Buckets use their owning team's work states, so the states offered are
-    // the ones the listed buckets actually sit in.
     const seen = new Map();
     for (const b of page.buckets || []) {
       if (!seen.has(b.stateId)) {
@@ -193,9 +172,6 @@
     {/if}
     {#if buckets.length}
       <div class="bucket-grid">
-        <!-- A bucket card: icon and identifier, the owning team's code, the
-             title, progress as a count of items in a terminal state, then
-             state, date and owner. Progress is a view, not a field. -->
         {#each buckets as b (b.id)}
           {@const percent = b.progress.total
             ? Math.round((b.progress.done / b.progress.total) * 100) : 0}

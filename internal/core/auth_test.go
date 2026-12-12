@@ -8,7 +8,7 @@ import (
 )
 
 func TestBootstrapOnlyWorksOnAnEmptyInstance(t *testing.T) {
-	f := newFixture(t) // already bootstrapped
+	f := newFixture(t)
 	if _, err := f.Bootstrap(f.ctx, "second", "correct horse battery"); err == nil {
 		t.Fatal("a second bootstrap was allowed")
 	} else {
@@ -50,8 +50,6 @@ func TestSignInRejectsAWrongPassword(t *testing.T) {
 	requireCode(t, err, CodeUnauthenticated)
 }
 
-// The rate-limit counter is a row, so it survives anything that would clear a
-// process-local map (SPEC.md §13.2 rule 5).
 func TestSignInThrottlesRepeatedFailures(t *testing.T) {
 	f := newFixture(t)
 	var last error
@@ -59,8 +57,6 @@ func TestSignInThrottlesRepeatedFailures(t *testing.T) {
 		_, last = f.SignIn(f.ctx, "root", "wrong password here", "")
 	}
 	requireCode(t, last, CodeRateLimited)
-	// The correct password is refused too: the limit is on the account, not
-	// on whether the guess happened to be right.
 	_, err := f.SignIn(f.ctx, "root", "correct horse battery", "")
 	requireCode(t, err, CodeRateLimited)
 }
@@ -92,8 +88,6 @@ func TestChangePasswordEndsEveryOtherSession(t *testing.T) {
 	if got, _ := f.ResolveSession(f.ctx, second.Token); got.UserID != 0 {
 		t.Fatal("another session outlived the password change")
 	}
-	// The session doing the changing survives it: signing yourself out of the
-	// screen you are standing on is not what "every other session" means.
 	if got, _ := f.ResolveSession(f.ctx, first.Token); got.UserID == 0 {
 		t.Fatal("the caller was signed out of its own session")
 	}
@@ -102,9 +96,6 @@ func TestChangePasswordEndsEveryOtherSession(t *testing.T) {
 	}
 }
 
-// SPEC.md §14.2: a token names a user and carries no permissions of its own,
-// and revocation takes effect on the next call because nothing is held in the
-// process.
 func TestAgentTokenResolvesToItsUserAndRevokesImmediately(t *testing.T) {
 	f := newFixture(t)
 	issued, err := f.IssueAgentToken(f.ctx, f.admin, "laptop")
@@ -133,8 +124,6 @@ func TestAgentTokenResolvesToItsUserAndRevokesImmediately(t *testing.T) {
 	}
 }
 
-// An agent that can mint a credential outlives the one it was given
-// (SPEC.md §14.3), so issuing and revoking are refused on an agent call.
 func TestAgentCannotIssueOrRevokeTokens(t *testing.T) {
 	f := newFixture(t)
 	issued, _ := f.IssueAgentToken(f.ctx, f.admin, "laptop")
@@ -237,11 +226,8 @@ func TestEveryAccountEventReachesTheLog(t *testing.T) {
 	}
 }
 
-// A profile picture is stored inline and drawn by every screen a user appears
-// on, so what may be stored is exactly an inline image (DEV-3).
 func TestProfilePictureIsAnInlineImage(t *testing.T) {
 	f := newFixture(t)
-	// A 1x1 PNG.
 	const png = "data:image/png;base64," +
 		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 	if err := f.UpdateProfile(f.ctx, f.admin, "root@example.invalid", png, ""); err != nil {
@@ -256,9 +242,9 @@ func TestProfilePictureIsAnInlineImage(t *testing.T) {
 	}
 
 	for _, bad := range []string{
-		"https://example.invalid/me.png",              // would make every screen fetch elsewhere
-		"data:text/html;base64,PHNjcmlwdD4=",          // a script asked to be drawn as a picture
-		"data:image/png;base64,not base64 at all !!!", // unreadable
+		"https://example.invalid/me.png",
+		"data:text/html;base64,PHNjcmlwdD4=",
+		"data:image/png;base64,not base64 at all !!!",
 		"data:image/png;base64," + strings.Repeat("A", maxAvatar),
 	} {
 		if err := f.UpdateProfile(f.ctx, f.admin, "", bad, ""); err == nil {
@@ -268,16 +254,11 @@ func TestProfilePictureIsAnInlineImage(t *testing.T) {
 		}
 	}
 
-	// Clearing it is how a picture is removed.
 	if err := f.UpdateProfile(f.ctx, f.admin, "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// A profile is a user as the rest of the instance sees them (DEV-19). Reading
-// is instance-wide (SPEC.md §3.2), so any authenticated user may read one —
-// but the activity it shows is still bounded by §10: an instance-level event
-// belongs to the global log, which is an administrator's to read.
 func TestProfileIsReadableByAnyoneAndScopesActivityByRole(t *testing.T) {
 	w := newWorld(t)
 
@@ -287,8 +268,7 @@ func TestProfileIsReadableByAnyoneAndScopesActivityByRole(t *testing.T) {
 	}
 	w.ticket(w.sol, w.marta, "a ticket marta reported")
 
-	// sam is in another team and is not an administrator, and still sees her.
-	p, err := w.Profile(w.ctx, w.sam, "MARTA") // the lookup folds case
+	p, err := w.Profile(w.ctx, w.sam, "MARTA")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,8 +294,6 @@ func TestProfileIsReadableByAnyoneAndScopesActivityByRole(t *testing.T) {
 		}
 	}
 
-	// The administrator sees the instance-level events too — creating marta's
-	// own account was one of them.
 	full, err := w.Profile(w.ctx, w.admin, "marta")
 	if err != nil {
 		t.Fatal(err)

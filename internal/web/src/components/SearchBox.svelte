@@ -5,20 +5,10 @@
   import { api } from "../lib/api.js";
   import { navigate } from "../lib/router.svelte.js";
 
-  // Search, with the items that match offered as you type.
-  //
-  // The suggestions are a way through to one item, not a second way to filter:
-  // Enter still runs the search the screen is showing, exactly as before.
-  //
-  // What keeps it off the network: nothing until two characters, one request
-  // per pause in the typing rather than one per keystroke, and a reply that
-  // arrives after a newer one was sent is dropped rather than drawn. The query
-  // is the ordinary filtered list of SPEC.md §9.2 — no second index, nothing
-  // kept in memory between keystrokes.
   let { value = "", placeholder = "Title and description", teamId = null, onsearch } = $props();
 
-  const WAIT = 200; // ms of quiet before asking
-  const LEAST = 2;  // shorter than this matches most of the instance
+  const WAIT = 200;
+  const LEAST = 2;
 
   let text = $state(untrack(() => value));
   let hits = $state([]);
@@ -44,8 +34,6 @@
       const items = await api.suggestItems(q, teamId);
       if (mine === issued) hits = items;
     } catch {
-      // A suggestion that cannot be fetched is no suggestion. The search itself
-      // still runs on Enter and reports its own failures.
       if (mine === issued) hits = [];
     }
   }

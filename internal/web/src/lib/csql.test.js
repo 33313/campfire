@@ -1,7 +1,3 @@
-// The client's half of the CSQL corpus: internal/csql/csql_test.go runs the
-// same file against the server's parser, so the two cannot drift apart.
-// Run with `npm test`.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,10 +40,8 @@ test("what the query wants at the caret", () => {
   assert.equal(at("assignee = marta and "), "field");
   assert.equal(at("not ("), "field");
   assert.equal(at("created >= "), "value created");
-  // Wrong before the caret: nothing to offer, the error says it.
   assert.equal(at("asignee = "), "");
   assert.equal(at("priority = 9 and "), "");
-  // The caret, not the end, is where it asks.
   assert.equal(at("assignee = marta and label = api", 11), "value assignee");
 });
 
@@ -64,7 +58,7 @@ test("the chips show a query of their shape, and only that", () => {
   for (const q of [
     "assignee = marta or label = api",
     "not label = api",
-    "label = api and label = roses", // every one of them: not what a chip says
+    "label = api and label = roses",
     "priority <= 2",
     "text ~ boiler",
     "due > today",

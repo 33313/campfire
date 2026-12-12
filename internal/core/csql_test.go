@@ -8,8 +8,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// SPEC.md §9.2: a CSQL query composes conditions with and, or and not, and
-// means the same wherever it is run.
 func TestQueriesComposeWithAndOrNot(t *testing.T) {
 	w := newWorld(t)
 	mk := func(title string, in NewItem) {
@@ -43,7 +41,7 @@ func TestQueriesComposeWithAndOrNot(t *testing.T) {
 		"assignee = marta or label = soil":                        {"compost", "pruning", "watering"},
 		"not label = garden":                                      {"fence", "watering"},
 		"label = garden and not (bucket = Roses or priority = 1)": {"compost"},
-		"assignee != marta":                                       {"compost", "fence"}, // the unassigned are not marta's
+		"assignee != marta":                                       {"compost", "fence"},
 		"assignee = none and label = none":                        {"fence"},
 		"priority <= P2":                                          {"compost", "pruning"},
 		"label in (soil) or bucket != none":                       {"compost", "pruning"},
@@ -57,7 +55,6 @@ func TestQueriesComposeWithAndOrNot(t *testing.T) {
 	}
 }
 
-// SPEC.md §9.2: a date field compares whole days in the reader's time zone.
 func TestDaysAreReadInTheReadersZone(t *testing.T) {
 	w := newWorld(t)
 	at := func(s string) {
@@ -72,7 +69,7 @@ func TestDaysAreReadInTheReadersZone(t *testing.T) {
 	}
 	at("2026-09-20T10:00:00Z")
 	mk("old", "")
-	at("2026-09-30T23:30:00Z") // already 1 October in Warsaw
+	at("2026-09-30T23:30:00Z")
 	mk("late", "2026-09-29")
 	at("2026-10-01T12:00:00Z")
 	mk("fresh", "2026-10-03")
@@ -100,7 +97,7 @@ func TestDaysAreReadInTheReadersZone(t *testing.T) {
 		{"created < 2026-09-21 or due = none", "", []string{"old"}},
 		{"due < today", "", []string{"late"}},
 		{"due >= today and due <= +2d", "", []string{"fresh"}},
-		{"not due > 2026-09-29", "", []string{"late", "old"}}, // not, over an empty due date, includes it
+		{"not due > 2026-09-29", "", []string{"late", "old"}},
 		{"completed = none and started = none", "", []string{"fresh", "late", "old"}},
 	} {
 		if got := titles(tc.q, tc.tz); !slices.Equal(got, tc.want) {
@@ -111,8 +108,6 @@ func TestDaysAreReadInTheReadersZone(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
-// SPEC.md §9.2: the words a query gives a meaning of its own are no one's
-// name, so assignee = none can never mean a user called none.
 func TestReservedWordsAreNoOnesName(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "named")
@@ -134,7 +129,6 @@ func TestReservedWordsAreNoOnesName(t *testing.T) {
 	}
 	_, err := w.CreateTeam(w.ctx, w.admin, "Mirror", "ME")
 	requireCode(t, err, CodeInvalid)
-	// A word that only contains one is anyone's.
 	if _, err := w.AddLabel(w.ctx, w.marta, it.ID, "none-yet"); err != nil {
 		t.Fatal(err)
 	}

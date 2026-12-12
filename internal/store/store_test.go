@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// Testing opens a fresh database in the test's temporary directory.
 func Testing(t *testing.T) *DB {
 	t.Helper()
 	db, err := Open(filepath.Join(t.TempDir(), "campfire.db"))
@@ -22,7 +21,6 @@ func Testing(t *testing.T) *DB {
 	return db
 }
 
-// A new file gets the schema; a file with tables is opened as it is.
 func TestOpenCreatesTheSchemaOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	db, err := Open(path)
@@ -43,8 +41,6 @@ func TestOpenCreatesTheSchemaOnce(t *testing.T) {
 	}
 }
 
-// A file at every past schema version opens, migrates, and ends up with the
-// schema a new file gets. Past schemas are kept in testdata (see migrations).
 func TestEveryPastVersionMigrates(t *testing.T) {
 	want := shape(t, Testing(t))
 	for v := 0; v < Version(); v++ {
@@ -74,9 +70,6 @@ func TestEveryPastVersionMigrates(t *testing.T) {
 	}
 }
 
-// A file written by DEV-178's build before v1.3.0 is at version 4 with the tab
-// columns and without v1.3.0's instance_settings. It migrates to the schema a
-// new file gets, keeping its tab title.
 func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	old, err := sql.Open("sqlite", dsn(path, false))
@@ -104,7 +97,6 @@ func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 	}
 }
 
-// schemaAt is the schema a binary wrote at version v.
 func schemaAt(t *testing.T, v int) string {
 	t.Helper()
 	if v == Version() {
@@ -117,9 +109,6 @@ func schemaAt(t *testing.T, v int) string {
 	return string(b)
 }
 
-// shape is the tables' columns, and the indexes and triggers: what a migration
-// changes. ponytail: CHECK constraints are not compared; compare
-// sqlite_master.sql too if one ever drifts.
 func shape(t *testing.T, db *DB) string {
 	t.Helper()
 	rows, err := db.W.Query(`
@@ -141,8 +130,6 @@ func shape(t *testing.T, db *DB) string {
 	return b.String()
 }
 
-// A migration runs only after its snapshot succeeds, in one transaction, and a
-// file newer than the binary is refused.
 func TestMigrationNeedsItsSnapshotAndRunsAtomically(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	db, err := Open(path)
@@ -222,8 +209,6 @@ func TestUniqueViolationIsRecognised(t *testing.T) {
 	}
 }
 
-// SPEC.md §6.2: a bucket never belongs to another bucket, and a ticket never
-// carries an icon. Both are held by the schema, not by application code.
 func TestItemKindConstraints(t *testing.T) {
 	db := Testing(t)
 	seedTeam(t, db)

@@ -1,5 +1,4 @@
 <script>
-  // Every stroke here is square and mitred; round caps are off-language.
   let { body, size = 15, stroke = 1.4, color = null, label = null, viewBox = "0 0 16 16" } = $props();
 </script>
 

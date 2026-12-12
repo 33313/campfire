@@ -1,15 +1,4 @@
 <script>
-  // Right-click on a card: the actions that were already on the selection bar,
-  // at the pointer instead of at the top of the screen, plus the two that only
-  // mean anything for one ticket.
-  //
-  // It acts on whatever is selected. Right-clicking a card outside the
-  // selection selects that card first, so the menu always names what it will
-  // touch and never quietly acts on something else.
-  //
-  // Move to, Assignee, Priority and Bucket open a sub-menu of their values
-  // beside the row, and a value is applied as it is clicked, with no dialog
-  // between (DEV-81). Reject keeps its dialog: it asks for a reason.
 
   import { untrack, tick } from "svelte";
 
@@ -27,17 +16,12 @@
 
   let { ids, item, states, x, y, onapplied, onclose } = $props();
 
-  // What the menu named when it opened, copied out of the props: the actions
-  // outlive the menu — it closes before the dialog it opens — and a prop read
-  // after that is a read of a board state that has already moved on.
   const [picked, target, workStates] = untrack(() => [[...ids], item, states]);
 
   let el = $state(null);
   let one = picked.length === 1;
   const ticket = target.kind === "ticket";
 
-  // Each sub-menu: its field, and its values. For one card the value it has
-  // now is marked.
   const SUBS = {
     "Move to": { field: "state", now: target.stateId, options: () => workStates
       .filter((s) => s.role !== "rejected")
@@ -47,10 +31,6 @@
     Bucket: { field: "bucket", now: target.bucketId || 0, options: () => bucketOptions(target.bucketId) },
   };
 
-  // The sub-menu that is open: its name, its values, and the row it hangs
-  // from. A pointer crossing other rows on its way into the sub-menu does not
-  // swap it for theirs: a change waits a moment, and reaching the sub-menu
-  // calls it off.
   let sub = $state(null);
   let bucketQuery = $state("");
   let wait = 0;
@@ -74,10 +54,8 @@
     wait = setTimeout(() => (name ? openSub(name, row) : (sub = null)), sub ? 160 : 60);
   }
 
-  // Closes when you look away from it or press Escape, like the team
-  // drop-down. The pointer check is on the way down and ignores its own panel.
   $effect(() => {
-    el.querySelector("button").focus(); // so a menu opened from the keyboard is in reach
+    el.querySelector("button").focus();
     const away = (e) => { if (!el?.contains(e.target)) onclose(); };
     const key = (e) => e.key === "Escape" && onclose();
     addEventListener("pointerdown", away, true);
@@ -89,10 +67,6 @@
     };
   });
 
-  // Kept on screen: a card near the right edge or the bottom would otherwise
-  // open a menu half of which cannot be reached. A sub-menu opens to the
-  // right, or to the left where the right has no room, and scrolls within
-  // itself when its list is longer than the window.
   const MARGIN = 8;
   let viewportWidth = $state(innerWidth), viewportHeight = $state(innerHeight);
   let width = $state(0), height = $state(0), subWidth = $state(0), subHeight = $state(0);
@@ -104,8 +78,6 @@
     ? left - subWidth + 1 : left + width - 1, subWidth, viewportWidth));
   const subTop = $derived(sub ? fit(top + sub.row.offsetTop - scrollY - 4, subHeight, viewportHeight) : 0);
 
-  // The menu goes before the dialog it opens: leaving it up behind a modal is
-  // two things asking for the same answer.
   async function run(fn) {
     onclose();
     if (await fn()) onapplied();
@@ -120,7 +92,7 @@
   const clone = () => run(async () => {
     try {
       navigate(`/${(await api.cloneItem(target.id)).identifier}`);
-      return false; // the clone is its own screen; there is nothing to reload
+      return false;
     } catch (err) { failure(err); return false; }
   });
 

@@ -5,8 +5,6 @@ import (
 	"os/exec"
 )
 
-// restart starts the same program again and exits: Windows cannot replace a
-// running process.
 func restart() error {
 	exe, err := os.Executable()
 	if err != nil {

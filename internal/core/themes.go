@@ -32,7 +32,6 @@ func (s *Service) Themes(ctx context.Context, a Actor) (out Themes, err error) {
 	return out, err
 }
 
-// InstanceTheme is read before sign-in; the rest of the library needs a session.
 func (s *Service) InstanceTheme(ctx context.Context) (store.ThemeSettings, error) {
 	v, err := store.GetThemeSettings(ctx, s.DB.R, 0)
 	v.Themes = slices.DeleteFunc(v.Themes, func(t store.Theme) bool { return "instance:"+t.Key != v.Selected })

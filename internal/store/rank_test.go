@@ -31,9 +31,6 @@ func TestRankBetweenOrders(t *testing.T) {
 	}
 }
 
-// The failure mode fractional ranks have is repeated insertion at the same
-// midpoint. Lexical ranks must survive it: after a thousand drops in the same
-// gap the column is still strictly ordered.
 func TestRankBetweenSurvivesRepeatedMidpointInsertion(t *testing.T) {
 	lo, hi := "1", "2"
 	seen := map[string]bool{}
@@ -49,7 +46,7 @@ func TestRankBetweenSurvivesRepeatedMidpointInsertion(t *testing.T) {
 			t.Fatalf("drop %d: %q repeated", i, mid)
 		}
 		seen[mid] = true
-		hi = mid // always drop just above lo, the worst case
+		hi = mid
 	}
 }
 

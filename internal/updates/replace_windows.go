@@ -5,8 +5,6 @@ import (
 	"os"
 )
 
-// Windows allows renaming a running executable out of the way but does not
-// allow replacing it in place.
 func Replace(exe, staged string) error {
 	previous := exe + ".previous"
 	if err := os.Remove(previous); err != nil && !os.IsNotExist(err) {

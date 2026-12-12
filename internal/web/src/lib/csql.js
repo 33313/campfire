@@ -1,16 +1,6 @@
-// CSQL in the browser: the same grammar as internal/csql, for suggestions and
-// for syntax errors as you type, at no request (SPEC.md §9.2). The server
-// parses again and is the authority; it alone resolves names. Both parsers
-// answer to internal/csql/testdata/corpus.json, message for message.
-//
-// Also here: the chips' half of the language. A query of the "basic" shape —
-// per field one any-of set and one none-of set, or a range of days, all
-// and-ed — is what the chips can show and build.
-
 const VALUE_OPS = ["=", "!=", "in", "not in"];
 const DAY_OPS = ["=", "!=", "<", "<=", ">", ">="];
 
-/** Fields, in the order they are offered, and what each takes. */
 export const FIELDS = ["assignee", "reporter", "label", "bucket", "priority", "state", "team",
   "kind", "created", "started", "completed", "due", "text"];
 export const FIELD = {
@@ -30,7 +20,6 @@ export const FIELD = {
 };
 
 export class CsqlError extends Error {
-  /** `expect` is set when the query ended where more was needed: what that was. */
   constructor(msg, pos, end, expect = null) {
     super(msg);
     this.pos = pos;
@@ -39,10 +28,8 @@ export class CsqlError extends Error {
   }
 }
 
-// Lexing -------------------------------------------------------------------
-
 const wordChar = (c) => /[A-Za-z0-9_\-+.@]/.test(c) || c.charCodeAt(0) >= 0x80;
-const quoteGo = (s) => JSON.stringify(s); // as Go's strconv.Quote, for what a query holds
+const quoteGo = (s) => JSON.stringify(s);
 
 function lex(src) {
   const out = [];
@@ -88,8 +75,6 @@ function lex(src) {
   return out;
 }
 
-// Parsing ------------------------------------------------------------------
-
 const describe = (t) => (t.kind ? quoteGo(t.text) : "the end");
 const RELATIVE = /^[+-]\d{1,4}[dw]$/;
 
@@ -106,8 +91,6 @@ function parser(toks) {
   const next = () => toks[i++];
   const kw = (w) => peek().kind === "w" && peek().text.toLowerCase() === w;
   const punct = (s) => peek().kind === "p" && peek().text === s;
-  // An error at the end of the query says what was wanted there, for
-  // suggestions; anywhere else it is just wrong.
   const fail = (t, msg, expect) => new CsqlError(msg, t.pos, t.end, t.kind ? null : expect);
 
   function or() {
@@ -225,27 +208,21 @@ function parser(toks) {
   return { parse };
 }
 
-/** The query as a tree, or a CsqlError saying where it is wrong. Empty is null. */
 export function parse(src) {
   return parser(lex(src)).parse();
 }
 
-// Printing -----------------------------------------------------------------
-
-/** A value as a query writes it: bare when it reads back as one word. */
 export function quote(s) {
   const bare = s !== "" && [...s].every(wordChar)
     && !["and", "or", "not", "in", "none", "me", "today"].includes(s.toLowerCase());
   return bare ? s : `"${s.replace(/[\\"]/g, "\\$&")}"`;
 }
 
-/** One value as printed, which is also how the chips hold it. */
 export function token(v) {
   if (v.ref || v.none || (!v.quoted && (v.raw === "me" || v.raw === "today"))) return v.raw;
   return quote(v.raw);
 }
 
-/** The query as written, normalised: what the corpus compares. */
 export function format(n) {
   const walk = (n, outer) => {
     if (n.type === "or" || n.type === "and") {
@@ -261,14 +238,6 @@ export function format(n) {
   return n ? walk(n, 0) : "";
 }
 
-// Suggesting ---------------------------------------------------------------
-
-/**
- * What the query wants at the caret: `want` is field, op, value, open, next
- * or joiner, or null when the query is wrong before the caret. `from` is where
- * the word being typed starts, which an offer replaces, and `prefix` is that
- * word so far, unquoted.
- */
 export function complete(src, caret) {
   const before = src.slice(0, caret);
   let toks;
@@ -276,12 +245,11 @@ export function complete(src, caret) {
   try {
     toks = lex(before);
   } catch (err) {
-    // An open quote at the caret is a quoted value being typed.
     if (err.message !== "this quote is never closed") return { want: null };
     typing = { pos: err.pos, prefix: before.slice(err.pos + 1) };
     try { toks = lex(before.slice(0, err.pos)); } catch { return { want: null }; }
   }
-  toks.pop(); // the end
+  toks.pop();
   const last = toks.at(-1);
   if (!typing && last && last.end === caret && (last.kind === "w" || last.kind === "#")) {
     toks.pop();
@@ -300,16 +268,8 @@ export function complete(src, caret) {
   }
 }
 
-// The chips' shape ---------------------------------------------------------
-
 const DAY_FIELDS = FIELDS.filter((f) => FIELD[f].day);
 
-/**
- * The chips' state for a query, or null when it is not of their shape. A
- * value field holds the tokens it takes (`plus`) and refuses (`minus`); a
- * day field holds a range (`from`, `to`), a day before which (`before`), or
- * `none`.
- */
 export function toBasic(n) {
   const basic = {};
   const conds = !n ? [] : n.type === "and" ? n.of : [n];
@@ -329,13 +289,12 @@ export function toBasic(n) {
     }
     const chip = (basic[c.field] ||= { plus: [], minus: [] });
     const side = c.op === "=" || c.op === "in" ? "plus" : c.op === "!=" || c.op === "not in" ? "minus" : null;
-    if (!side || chip[side].length) return null; // a second set would be all-of, which chips do not say
+    if (!side || chip[side].length) return null;
     chip[side] = c.values.map(token);
   }
   return basic;
 }
 
-/** The query the chips' state says. */
 export function fromBasic(basic) {
   const parts = [];
   for (const field of FIELDS) {
@@ -360,11 +319,6 @@ export function fromBasic(basic) {
   return parts.join(" and ");
 }
 
-/**
- * A reader's query and-ed with a screen's own clauses (its search, its
- * buckets toggle), as one query. The reader's comes first, bracketed when
- * there is more, so a span the server reports in it is `offset` too far.
- */
 export function conjoin(query, ...clauses) {
   const more = clauses.filter(Boolean);
   if (!more.length) return { query, offset: 0 };
@@ -372,7 +326,6 @@ export function conjoin(query, ...clauses) {
   return { query: `(${query}) and ${more.join(" and ")}`, offset: 1 };
 }
 
-/** A server's error span, in UTF-8 bytes, as indices into the string. */
 export function spanOf(src, span) {
   if (!span) return null;
   const enc = new TextEncoder();

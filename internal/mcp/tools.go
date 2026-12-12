@@ -10,16 +10,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-// The tool list is derived from the exposed subset of api/openapi.yaml: one
-// tool per operation marked `x-agent: true`, and nothing else (SPEC.md §14.1,
-// §14.3).
-//
-// An agent may do what a member does. It may not do what an administrator
-// does, and it may not perform an operation that is irreversible: no creating
-// accounts, no team or membership changes, no reassigning a bucket's owning
-// team, no hard deletion, no backup or restore, and no issuing or revoking
-// tokens. Each of those is excluded by having no tool, not by a rule.
-
 func obj(props map[string]any, required ...string) map[string]any {
 	schema := map[string]any{"type": "object", "properties": props}
 	if len(required) > 0 {
@@ -29,21 +19,17 @@ func obj(props map[string]any, required ...string) map[string]any {
 }
 
 var (
-	pInt     = map[string]any{"type": "integer"}
-	pString  = map[string]any{"type": "string"}
-	pBool    = map[string]any{"type": "boolean"}
-	pIntList = map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}
-	pStrList = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
-	pEmpty   = map[string]any{"type": "object", "properties": map[string]any{}}
-	// A relation's kind as seen from the item it is added from.
+	pInt          = map[string]any{"type": "integer"}
+	pString       = map[string]any{"type": "string"}
+	pBool         = map[string]any{"type": "boolean"}
+	pIntList      = map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}
+	pStrList      = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+	pEmpty        = map[string]any{"type": "object", "properties": map[string]any{}}
 	pRelationKind = map[string]any{"type": "string", "enum": []string{"blocks", "blocked_by",
 		"follows_up", "followed_up_by", "duplicates", "duplicated_by", "relates_to"}}
 	pQuery = map[string]any{"type": "string", "description": csqlHelp}
 )
 
-// call is a tool's Call for arguments of type T. They are decoded strictly, so
-// a mistyped argument is an error the agent can see rather than a silently
-// ignored value.
 func call[T any](fn func(context.Context, core.Actor, T) (any, error)) func(context.Context, core.Actor, json.RawMessage) (any, error) {
 	return func(ctx context.Context, a core.Actor, args json.RawMessage) (any, error) {
 		var in T
@@ -59,8 +45,6 @@ func call[T any](fn func(context.Context, core.Actor, T) (any, error)) func(cont
 func (s *Server) toolset() []tool {
 	svc := s.svc
 	return []tool{
-		// Reading. Every authenticated user may read every item and comment,
-		// so these carry no extra permission of their own.
 		{
 			Name: "list_teams", Operation: "listTeams",
 			Description: "List the teams in this instance, with their short codes.",
@@ -195,8 +179,6 @@ func (s *Server) toolset() []tool {
 				if in.Scope == "" {
 					in.Scope = core.ScopeParticipation
 				}
-				// Every bucket, finished ones too: an agent asks about the work
-				// as recorded, not as the index screen tidies it.
 				cards, cursor, err := svc.BucketIndex(ctx, a, in.TeamID, in.Scope, in.Cursor, 0, true)
 				if err != nil {
 					return nil, err
@@ -252,8 +234,6 @@ func (s *Server) toolset() []tool {
 			}),
 		},
 
-		// Writing. Each goes through the same handler and the same permission
-		// check as its counterpart in the client.
 		{
 			Name: "create_item", Operation: "createItem",
 			Description: "Create a ticket or a bucket in a team you belong to. It enters the " +
@@ -477,7 +457,6 @@ func (s *Server) toolset() []tool {
 	}
 }
 
-// csqlHelp is how an agent learns CSQL: the whole language in one breath.
 const csqlHelp = "A CSQL query. Conditions are field, operator, value, joined by and, or, not " +
 	"and parentheses: assignee in (marta, me) and (bucket = SOL-6 or label = roses) and not priority = 4. " +
 	"Fields: assignee, reporter (a username or me), label, bucket (an identifier such as SOL-6, or a " +
