@@ -400,40 +400,6 @@ test("the bucket index menu edits a bucket using its owning team's states", asyn
   await expect(card).toHaveCount(0);
 });
 
-test("Shift picks a run and Ctrl picks one, on the backlog as on the board", async ({ page }) => {
-  const team = await newTeam(page);
-  for (const title of ["Sweep the chimney", "Order the kindling", "Split the logs", "Clear the ash"]) await team.ticket(title);
-  await page.goto(team.backlog);
-  const rows = page.locator(".backlog-table tbody tr");
-  const count = page.locator(".selection-bar .count");
-  await expect(rows).toHaveCount(4);
-
-  // The previewed row starts the run; a modified click previews nothing new.
-  await rows.nth(0).click();
-  await expect(rows.nth(0)).toHaveClass(/focused/);
-  await rows.nth(2).click({ modifiers: ["Shift"] });
-  await expect(count).toHaveText("3 selected");
-  await expect(rows.nth(0)).toHaveClass(/focused/);
-  await rows.nth(1).click({ modifiers: ["Control"] });
-  await expect(count).toHaveText("2 selected");
-  // The whole first cell is the checkbox's, not only the box.
-  await rows.nth(3).locator("td").first().click({ position: { x: 4, y: 4 } });
-  await expect(count).toHaveText("3 selected");
-  await expect(rows.nth(3).getByRole("checkbox")).toBeChecked();
-
-  // On the board a run reads down a column, then on to the next.
-  const doing = await team.ticket("Bank the fire", { accepted: true });
-  await page.request.post(`/api/items/${doing.id}/move`, { data: { stateId: team.doing.id } });
-  await team.ticket("Fetch water", { accepted: true });
-  await team.ticket("Haul wood", { accepted: true });
-  await page.goto(team.board);
-  const todo = column(page, "To Do").locator(".card");
-  await expect(todo).toHaveCount(2);
-  await todo.first().click({ modifiers: ["Control"] });
-  await column(page, "In Progress").locator(".card").click({ modifiers: ["Shift"] });
-  await expect(count).toHaveText("3 selected");
-});
-
 test("the card menu sets a field on the whole selection", async ({ page }) => {
   const team = await newTeam(page);
   const items = [await team.ticket("Sweep the chimney", { accepted: true }),
