@@ -5,6 +5,17 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.5.0 - 2026-12-12
+
+### Added
+
+- Shift-click selects a range of items on the board and the backlog. Ctrl/⌘-click on a backlog row selects it instead of previewing it, and the whole checkbox cell toggles the checkbox.
+
+### Changed
+
+- The Version section in Administration → Instance lists Current, Latest, Last checked, then Automatic updates.
+- The button that removes a custom browser tab icon in Administration → Appearance reads Reset icon.
+
 ## v1.4.0 - 2026-12-11
 
 ### Added
