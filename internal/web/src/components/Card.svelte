@@ -18,7 +18,7 @@
   //
   // A drag is the board's: the card only says where the pointer went down.
   let { item, selected = false, focused = false, dragging = false,
-         ontoggle, ongrab, onpreview, onmenu } = $props();
+         onpick, ongrab, onpreview, onmenu } = $props();
 
   let tint = $derived(colourOf(item.bucketColor));
   // A deadline three days away or less is drawn in the accent so it is seen
@@ -33,10 +33,13 @@
 <a class="card" class:selected class:focused class:dragging data-id={item.id}
   href="/{item.identifier}"
   onpointerdown={(e) => ongrab?.(item, e)}
+  onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
   onclick={(e) => {
     // A modifier picks the card into the selection instead of opening it; the
     // router leaves modified clicks alone, so only the navigation is stopped.
-    if (e.metaKey || e.ctrlKey) { e.preventDefault(); ontoggle(item.id); }
+    // Shift alone picks a range. The press above is stopped too, so the
+    // browser selects no text on the way.
+    if (e.metaKey || e.ctrlKey || e.shiftKey) { e.preventDefault(); onpick(item.id, e.shiftKey && !e.metaKey && !e.ctrlKey); }
     // A plain click previews the ticket beside the board; the identifier in
     // the preview is what opens the full view.
     else if (onpreview) { e.preventDefault(); onpreview(item); }

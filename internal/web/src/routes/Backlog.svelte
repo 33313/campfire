@@ -10,7 +10,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { createItem } from "../lib/create.js";
-  import { keepAfter, clearAway } from "../lib/bulk.js";
+  import { keepAfter, clearAway, pick } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { conjoin, quote } from "../lib/csql.js";
   import { whenDay } from "../lib/format.js";
@@ -142,9 +142,17 @@
     showBuckets = on;
     setPref(key, on);
   }
-  function toggle(id) {
-    const i = selected.indexOf(id);
-    if (i < 0) selected.push(id); else selected.splice(i, 1);
+  // Picking works as on the board (DEV-177): ⌘/Ctrl picks a row, Shift picks
+  // a run of rows, a plain click previews. A checkbox stands for its own row
+  // only, so ticking one leaves the previewed row out.
+  let anchor = null;
+  function choose(id, range, box = false) {
+    const previewed = box ? null : focused?.item.id;
+    ({ selected, anchor } = pick({ selected, anchor, previewed, order: items.map((i) => i.id), id, range }));
+  }
+  function clickRow(item, e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) choose(item.id, e.shiftKey && !e.metaKey && !e.ctrlKey);
+    else focus(item);
   }
 
   let items = $derived(column?.items || []);
@@ -221,10 +229,12 @@
         <table class="table backlog-table">
           <thead>
             <tr>
-              <th style="width:34px">
-                <input class="check" type="checkbox" aria-label="Select every row"
-                       checked={allSelected} indeterminate={someSelected && !allSelected}
-                       onchange={toggleAll} />
+              <th class="pick" style="width:34px">
+                <label>
+                  <input class="check" type="checkbox" aria-label="Select every row"
+                         checked={allSelected} indeterminate={someSelected && !allSelected}
+                         onchange={toggleAll} />
+                </label>
               </th>
               <!-- Unlabelled: the glyphs say it, and name themselves on hover. -->
               <th style="width:26px" aria-label="Priority"></th>
@@ -238,15 +248,19 @@
           </thead>
           <tbody>
             {#each items as item (item.id)}
-              <!-- A click focuses the row into the aside; the identifier opens the item. -->
+              <!-- A click focuses the row into the aside; the identifier opens the item.
+                   A modified press is stopped, or the browser selects the cell or the
+                   text under it. The whole first cell is the checkbox's. -->
               <tr class:selected={selected.includes(item.id)} class:focused={focused?.item.id === item.id}
-                  onclick={() => focus(item)} ondblclick={() => navigate(`/${item.identifier}`)}
+                  onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
+                  onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
                   oncontextmenu={(e) => openMenu(item, e)}>
-                <td>
-                  <input class="check" type="checkbox" aria-label="Select {item.identifier}"
-                         checked={selected.includes(item.id)}
-                         onclick={(e) => e.stopPropagation()}
-                         onchange={() => toggle(item.id)} />
+                <td class="pick" onclick={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}>
+                  <label>
+                    <input class="check" type="checkbox" aria-label="Select {item.identifier}"
+                           checked={selected.includes(item.id)}
+                           onchange={() => choose(item.id, false, true)} />
+                  </label>
                 </td>
                 <td><PriorityGlyph level={item.priority} /></td>
                 <td class="num">

@@ -214,7 +214,10 @@ not refused, when it stands less than 3:1 off `surface`, the floor every palette
 
 Behaviour is in `SPEC.md` §6.5.
 
-- Selection lives on the board and the backlog. ⌘/Ctrl-click picks a card; a plain click previews.
+- Selection lives on the board and the backlog, and works the same on both. ⌘/Ctrl-click picks a
+  card or row; Shift-click adds every item from the last one picked, in reading order (down a
+  column, then the next); a plain click previews. A selection started from a preview includes the
+  previewed item.
 - The selection bar and the card menu offer the same actions: `Move to…`, `Reject…`, `Assignee`,
   `Priority`, `Bucket`.
 - **Bulk edit is one field at a time.** No multi-field form.
