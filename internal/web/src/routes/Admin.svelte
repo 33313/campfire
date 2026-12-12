@@ -381,19 +381,19 @@
               <Section title="Version" sub={updates?.check ? "checking every 3 hours" : "not checking"}>
                 {#snippet children()}
                   <dl class="facts">
-                      <dt class="field-label">Running</dt><dd>{updates?.current || "unknown"}</dd>
+                      <dt class="field-label">Current</dt><dd>{updates?.current || "unknown"}</dd>
+                    {#if updates?.latest}
+                      <dt class="field-label">Latest</dt>
+                      <dd>{updates.latest.version}{updates.newer ? "" : " · up to date"}</dd>
+                      <dt class="field-label">Last checked</dt>
+                      <dd>{at(updates.latest.checked)}</dd>
+                    {/if}
                       <dt class="field-label">Automatic updates</dt>
                       <dd>
                         <button class="toggle" class:on={updates?.automatic} aria-label="Automatic updates"
                                 aria-pressed={!!updates?.automatic} disabled={!updates?.automatic && (!updates?.check || !!updates.unavailable)}
                                 onclick={() => setAutomatic(!updates.automatic)}><i></i></button>
                       </dd>
-                    {#if updates?.latest}
-                      <dt class="field-label">Latest</dt>
-                      <dd>{updates.latest.version}{updates.newer ? "" : " · up to date"}</dd>
-                      <dt class="field-label">Checked</dt>
-                      <dd>{at(updates.latest.checked)}</dd>
-                    {/if}
                   </dl>
                   {#if !updates?.check}
                     <p class="explain">
