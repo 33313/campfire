@@ -14,7 +14,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { createItem } from "../lib/create.js";
-  import { keepAfter, clearAway } from "../lib/bulk.js";
+  import { keepAfter, clearAway, pick } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { NAV } from "../lib/icons.js";
   import { ms, easeOut, QUICK, GLIDE } from "../lib/motion.js";
@@ -228,14 +228,12 @@
     allDone = on;
     setPref(doneKey, on);
   }
-  // The previewed card is the anchor of a selection that starts from it: a
-  // modifier-click on a second card takes it along. Without that, the card you
-  // were already looking at is the one the bulk action misses, and it has to
-  // be clicked a second time to join the selection it started.
-  function toggle(id) {
-    if (!selected.length && focused && focused.item.id !== id) selected.push(focused.item.id);
-    const i = selected.indexOf(id);
-    if (i < 0) selected.push(id); else selected.splice(i, 1);
+  // A Shift range runs in reading order: down each column, then the next one,
+  // the order a drag carries a selection in.
+  let anchor = null;
+  function choose(id, range) {
+    const order = (board?.columns || []).flatMap((c) => (c.items || []).map((i) => i.id));
+    ({ selected, anchor } = pick({ selected, anchor, previewed: focused?.item.id, order, id, range }));
   }
 
   const create = () => createItem({ team, states, reload: () => load() });
@@ -487,7 +485,7 @@
                     <Card {item} selected={selected.includes(item.id)}
                           focused={focused?.item.id === item.id}
                           dragging={drag?.live && drag.ids.includes(item.id)}
-                          ontoggle={toggle} ongrab={grab} onpreview={preview} onmenu={openMenu} />
+                          onpick={choose} ongrab={grab} onpreview={preview} onmenu={openMenu} />
                   </div>
                 {/each}
                 {#if !col.items?.length}

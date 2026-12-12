@@ -1,0 +1,3 @@
+kind: Added
+body: "Shift-click selects a range of items on the board and the backlog. Ctrl/⌘-click on a backlog row selects it instead of previewing it, and the whole checkbox cell toggles the checkbox."
+time: 2026-12-12T02:58:22.304645248+01:00

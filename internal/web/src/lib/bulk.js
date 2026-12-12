@@ -71,6 +71,27 @@ export function clearAway(clear) {
   };
 }
 
+/** A modifier-click on the board or the backlog (DEV-177). ⌘/Ctrl adds the
+    item or takes it out; Shift adds every item from the anchor to it, in the
+    order the screen shows them, and takes nothing out. The anchor is the item
+    last picked, while it is still selected; a selection made some other way
+    (a right-click, select all) runs from its last item. A selection that
+    starts from the previewed item takes it along: without that, the item
+    already being looked at is the one the bulk action misses. Returns the new
+    selection and anchor. */
+export function pick({ selected, anchor, previewed, order, id, range }) {
+  const from = !selected.length ? previewed : selected.includes(anchor) ? anchor : selected.at(-1);
+  if (range) {
+    const a = order.indexOf(from), b = order.indexOf(id);
+    const run = a < 0 || b < 0 ? [id] : order.slice(Math.min(a, b), Math.max(a, b) + 1);
+    return { selected: [...selected, ...run.filter((i) => !selected.includes(i))], anchor: a < 0 ? id : from };
+  }
+  const next = !selected.length && previewed != null && previewed !== id ? [previewed] : [...selected];
+  const i = next.indexOf(id);
+  if (i < 0) next.push(id); else next.splice(i, 1);
+  return { selected: next, anchor: id };
+}
+
 /** What a selection keeps once a change has gone through (DEV-89). Several
     items stay selected, so the next change can follow without picking them
     again, less any the change took off the screen. One item is done with: a
