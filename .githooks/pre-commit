@@ -7,6 +7,7 @@ unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
 if [ -n "$unformatted" ]; then
   echo "not gofmt-clean:"; echo "$unformatted"; exit 1
 fi
+npm run lint --silent
 go vet ./...
 go test ./...
 npm test --silent

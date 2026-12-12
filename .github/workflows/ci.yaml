@@ -51,6 +51,9 @@ jobs:
             echo "not gofmt-clean:"; echo "$unformatted"; exit 1
           fi
 
+      - name: Comments
+        run: npm run lint -- --format github
+
       - name: Vet
         run: go vet ./...
 
