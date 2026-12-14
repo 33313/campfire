@@ -223,26 +223,6 @@
       <span>/</span>
       <span class="here">{item.identifier}</span>
     </nav>
-    <div class="right">
-      <button class="btn small" onclick={() => {
-        navigator.clipboard?.writeText(`${location.origin}/${item.identifier}`);
-        toast("Link copied");
-      }}>
-        <Icon body={NAV.link} size={13} /><span>Copy link</span>
-      </button>
-      {#if !isBucket}
-        <button class="btn small" onclick={clone}>
-          <Icon body={NAV.clone} size={13} /><span>Clone</span>
-        </button>
-        <button class="btn small" onclick={split}>
-          <Icon body={NAV.split} size={13} /><span>Split</span>
-        </button>
-      {/if}
-      <button class="btn small" onclick={() => moveTo((s) => s.role === "rejected")}>Reject</button>
-      {#if isBucket && app.user.isAdmin}
-        <button class="btn small destructive" onclick={removeBucket}>Delete</button>
-      {/if}
-    </div>
   </header>
 
   <div class="body">
@@ -254,7 +234,28 @@
           {#if isBucket}<span class="state-badge" style="margin-top:8px">bucket</span>{/if}
         </h1>
 
-        <div style="display:flex;align-items:center;gap:8px;margin:10px 0 18px;font-size:12.5px;color:var(--muted)">
+        <div class="item-actions">
+          <button class="btn small" onclick={() => {
+            navigator.clipboard?.writeText(`${location.origin}/${item.identifier}`);
+            toast("Link copied");
+          }}>
+            <Icon body={NAV.link} size={13} /><span>Copy link</span>
+          </button>
+          {#if !isBucket}
+            <button class="btn small" onclick={clone}>
+              <Icon body={NAV.clone} size={13} /><span>Clone</span>
+            </button>
+            <button class="btn small" onclick={split}>
+              <Icon body={NAV.split} size={13} /><span>Split</span>
+            </button>
+          {/if}
+          <button class="btn small" onclick={() => moveTo((s) => s.role === "rejected")}>Reject</button>
+          {#if isBucket && app.user.isAdmin}
+            <button class="btn small destructive" onclick={removeBucket}>Delete</button>
+          {/if}
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;margin:12px 0 18px;font-size:12.5px;color:var(--muted)">
           <span>Created on {when(item.createdAt, true)}</span>
           <span class="rule-v" style="height:12px"></span>
           <span>Updated on {when(item.updatedAt, true)}</span>

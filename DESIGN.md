@@ -221,7 +221,8 @@ Behaviour is in `SPEC.md` §6.5.
 - The selection bar and the card menu offer the same actions: `Move to…`, `Reject…`, `Assignee`,
   `Priority`, `Bucket`.
 - **Bulk edit is one field at a time.** No multi-field form.
-- **Clone** and **Split** are buttons on the item header.
+- **Clone** and **Split** are buttons under the item's title, with its other actions. The item
+  page's screen header holds only the breadcrumbs.
 
 ---
 
