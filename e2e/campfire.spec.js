@@ -507,7 +507,7 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
     el.dispatchEvent(event);
   }, [PNG.toString("base64"), size]);
 
-  const description = page.getByLabel("Description");
+  const description = page.getByRole("textbox", { name: "Description" });
   await description.fill("Before. ");
   await paste(description);
   await expect(description).toHaveValue(/^Before\. !\[image\.png\]\(\/api\/images\/\d+\)$/);
