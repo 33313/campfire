@@ -37,6 +37,36 @@ func TestSignInIssuesASessionAndResolvesIt(t *testing.T) {
 	}
 }
 
+func TestProfileShowsTheLastSignInNotTheLastRequest(t *testing.T) {
+	f := newFixture(t)
+	marta := f.user("marta")
+	signedIn := int64(1_700_000_000_000_000)
+	f.Clock = func() int64 { return signedIn }
+	res, err := f.SignIn(f.ctx, "root", "correct horse battery", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Clock = func() int64 { return signedIn + 3_600_000_000 }
+	if _, err := f.ResolveSession(f.ctx, res.Token); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := f.Profile(f.ctx, marta, "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.User.LastLoginAt != signedIn {
+		t.Fatalf("last login %d, want the sign-in at %d", p.User.LastLoginAt, signedIn)
+	}
+	never, err := f.Profile(f.ctx, f.admin, "marta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if never.User.LastLoginAt != 0 {
+		t.Fatalf("an account that never signed in has last login %d", never.User.LastLoginAt)
+	}
+}
+
 func TestSignInIsCaseInsensitiveOnUsername(t *testing.T) {
 	f := newFixture(t)
 	if _, err := f.SignIn(f.ctx, "ROOT", "correct horse battery", ""); err != nil {

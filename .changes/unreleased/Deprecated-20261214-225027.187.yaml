@@ -1,0 +1,3 @@
+kind: Deprecated
+body: The lastSeenAt field of a user, in the API and the list_users MCP tool. Use lastLoginAt.
+time: 2026-12-14T22:50:27.187673732+01:00
