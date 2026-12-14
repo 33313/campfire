@@ -2,7 +2,7 @@
   import Icon from "./Icon.svelte";
   import { NAV } from "../lib/icons.js";
 
-  let { title, close, destructive = false, wide = false, body, footer = null } = $props();
+  let { title, close, destructive = false, wide = false, width = null, body, footer = null } = $props();
 
   let panel;
 
@@ -18,7 +18,7 @@
 <svelte:window on:keydown={onKey} />
 
 <div class="scrim" role="presentation" onclick={(e) => e.target === e.currentTarget && close(undefined)}>
-  <div class="dialog" bind:this={panel} class:destructive class:wide use:focusFirst role="dialog" aria-modal="true">
+  <div class="dialog" bind:this={panel} class:destructive class:wide style:width={width} use:focusFirst role="dialog" aria-modal="true">
     <div class="dialog-title">
       {title}
       <button class="btn quiet small" style="margin-left:auto" aria-label="Close"

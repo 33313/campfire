@@ -8,7 +8,7 @@
   import { moveMany, applyToAll } from "../lib/bulk.js";
   import { assigneeOptions, priorityOptions, bucketOptions } from "../lib/options.js";
   import { ranked } from "../lib/matches.js";
-  import { plural } from "../lib/format.js";
+  import { cloneItem } from "../lib/create.js";
   import { NAV } from "../lib/icons.js";
   import Icon from "./Icon.svelte";
   import OptionIcon from "../dialogs/OptionIcon.svelte";
@@ -91,19 +91,16 @@
 
   const clone = () => run(async () => {
     try {
-      navigate(`/${(await api.cloneItem(target.id)).identifier}`);
-      return false;
+      return !!(await cloneItem(await api.getItem(target.id), async () => {}));
     } catch (err) { failure(err); return false; }
   });
 
   const split = () => run(async () => {
-    const res = await openModal(SplitDialog, { item: target });
-    if (!res) return false;
-    try {
-      await api.splitItem(target.id, res.titles, res.rejectSource);
-      toast(`${plural(res.titles.length, "new ticket")}`);
-      return true;
-    } catch (err) { failure(err); return false; }
+    let full;
+    try { full = await api.getItem(target.id); } catch (err) { failure(err); return false; }
+    const created = await openModal(SplitDialog, { item: full });
+    if (created) toast(`${created.identifier} created`);
+    return true;
   });
 </script>
 

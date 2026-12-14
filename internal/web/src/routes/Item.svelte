@@ -10,6 +10,7 @@
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
   import { pictures } from "../lib/pictures.js";
+  import { cloneItem } from "../lib/create.js";
   import { NAV, PRIORITY } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -110,17 +111,13 @@
     ? Math.round(((progress.accepted || 0) / progress.total) * 100) : 0);
 
   async function clone() {
-    try { navigate(`/${(await api.cloneItem(item.id)).identifier}`); } catch (err) { failure(err); }
+    try { await cloneItem(item, load); } catch (err) { failure(err); }
   }
 
   async function split() {
-    const res = await openModal(SplitDialog, { item });
-    if (!res) return;
-    try {
-      await api.splitItem(item.id, res.titles, res.rejectSource);
-      await load();
-      toast(`${plural(res.titles.length, "new ticket")}`);
-    } catch (err) { failure(err); }
+    const created = await openModal(SplitDialog, { item });
+    if (created) toast(`${created.identifier} created`);
+    await load();
   }
 
   async function moveTo(only) {
