@@ -45,7 +45,9 @@ use, then connecting your own tools.
 ### Editing
 
 - **Click a card** to open it in the preview beside the board, and edit any field there.
-- **Click the identifier** in the preview to open the full page. Each item also has its own
+- **Click the identifier** in the preview to open the full page, where every field is edited the
+  same way. Click the title or the description to change it; Enter saves the title, and the save
+  button below each saves it. Each item also has its own
   link: Campfire's address, a slash and the identifier, such as
   `https://campfire.example.com/SOL-42`. Open or share it to go straight to the item.
 - **Actual start** is set when an item first leaves the backlog. **Actual end** is set when it is
@@ -133,8 +135,8 @@ selected first.
 ## Text formatting
 
 Descriptions and comments are written in Markdown ([CommonMark](https://commonmark.org) with
-GitHub's extensions) and can include pictures. Click a description in the preview to edit it;
-Escape discards the edit.
+GitHub's extensions) and can include pictures. Click a description to edit it; Escape discards
+the edit.
 
 ### Inline
 

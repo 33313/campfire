@@ -6,7 +6,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
   import { assigneeOptions, priorityOptions } from "../lib/options.js";
-  import { when, whenDay, plural } from "../lib/format.js";
+  import { when, plural } from "../lib/format.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
   import { pictures } from "../lib/pictures.js";
@@ -20,6 +20,8 @@
   import StateBadge from "../components/StateBadge.svelte";
   import LabelEditor from "../components/LabelEditor.svelte";
   import Markdown from "../components/Markdown.svelte";
+  import TitleField from "../components/TitleField.svelte";
+  import DescriptionField from "../components/DescriptionField.svelte";
   import ErrorPanel from "../components/ErrorPanel.svelte";
   import MoveDialog from "../dialogs/MoveDialog.svelte";
   import SplitDialog from "../dialogs/SplitDialog.svelte";
@@ -42,9 +44,6 @@
   let contents = $state(null);
   let error = $state(null);
   let tab = $state("comments");
-  let editing = $state(false);
-  let draftTitle = $state("");
-  let draftDescription = $state("");
   let newComment = $state("");
   let labelDraft = $state("");
 
@@ -102,20 +101,6 @@
     await fn();
     app.labels = (await api.listLabels()) || [];
   });
-
-  function startEditing() {
-    draftTitle = item.title;
-    draftDescription = item.description || "";
-    editing = true;
-  }
-
-  async function saveEdits() {
-    const body = {};
-    if (draftTitle.trim() && draftTitle !== item.title) body.title = draftTitle;
-    if (draftDescription !== (item.description || "")) body.description = draftDescription;
-    if (Object.keys(body).length) await patch(body);
-    editing = false;
-  }
 
   let team = $derived(app.allTeams.find((t) => t.id === item?.teamId));
   let isBucket = $derived(item?.kind === "bucket");
@@ -254,18 +239,6 @@
         </button>
       {/if}
       <button class="btn small" onclick={() => moveTo((s) => s.role === "rejected")}>Reject</button>
-      {#if editing}
-        <button class="btn small" onclick={() => (editing = false)}>
-          <Icon body={NAV.close} size={11} /><span>Cancel</span>
-        </button>
-        <button class="btn small primary" onclick={saveEdits}>
-          <Icon body={NAV.save} size={13} /><span>Save</span>
-        </button>
-      {:else}
-        <button class="btn small" onclick={startEditing}>
-          <Icon body={NAV.pen} size={13} /><span>Edit</span>
-        </button>
-      {/if}
       {#if isBucket && app.user.isAdmin}
         <button class="btn small destructive" onclick={removeBucket}>Delete</button>
       {/if}
@@ -275,15 +248,10 @@
   <div class="body">
     <div class="detail">
       <div class="detail-main">
-        <h1 style="display:flex;align-items:center;gap:10px">
-          {#if isBucket}<BucketIcon name={item.icon} size={18} color={item.color} />{/if}
-          {#if editing}
-            <input class="input" style="flex:1;font-size:17px;height:38px" aria-label="Title"
-                   bind:value={draftTitle} />
-          {:else}
-            <span>{item.title}</span>
-          {/if}
-          {#if isBucket}<span class="state-badge">bucket</span>{/if}
+        <h1 style="display:flex;align-items:flex-start;gap:10px">
+          {#if isBucket}<span style="display:flex;padding-top:8px"><BucketIcon name={item.icon} size={18} color={item.color} /></span>{/if}
+          <div style="flex:1;min-width:0"><TitleField {item} save={patch} /></div>
+          {#if isBucket}<span class="state-badge" style="margin-top:8px">bucket</span>{/if}
         </h1>
 
         <div style="display:flex;align-items:center;gap:8px;margin:10px 0 18px;font-size:12.5px;color:var(--muted)">
@@ -292,15 +260,7 @@
           <span>Updated on {when(item.updatedAt, true)}</span>
         </div>
 
-        {#if editing}
-          <textarea class="input" rows="10" aria-label="Description"
-                    style="width:100%;font-family:var(--serif);font-size:15px"
-                    bind:value={draftDescription} use:pictures></textarea>
-        {:else if item.description}
-          <Markdown class="prose" text={item.description} />
-        {:else}
-          <div class="explain">No description.</div>
-        {/if}
+        <DescriptionField {item} save={patch} />
 
         <div class="fields">
           <div class="aside-field">
@@ -392,15 +352,9 @@
           <div class="aside-field">
             <span class="field-label">Planned end</span>
             <div class="aside-value">
-              {#if editing}
-                <input class="input" style="width:100%" type="date" aria-label="Planned end"
-                       value={item.plannedEnd || ""}
-                       onchange={(e) => patch({ plannedEnd: e.currentTarget.value })} />
-              {:else if item.plannedEnd}
-                <span class="mono">{whenDay(item.plannedEnd)}</span>
-              {:else}
-                <span class="dash">—</span>
-              {/if}
+              <input class="bare" style="height:34px" type="date" aria-label="Planned end"
+                     value={item.plannedEnd || ""}
+                     onchange={(e) => patch({ plannedEnd: e.currentTarget.value })} />
             </div>
           </div>
           <div class="aside-field">
