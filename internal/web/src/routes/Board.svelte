@@ -354,9 +354,9 @@
     {/if}
   </div>
 
-  <div class="body">
-    <div class="backlog-layout">
-      <div class="grow" style="overflow-x:auto">
+  <div class="preview-layout">
+    <div class="body">
+      <div class="board-scroll">
         <div class="board">
           {#each board.columns as col (col.state.id)}
             <section class="column">
@@ -391,13 +391,13 @@
           {/each}
         </div>
       </div>
-
-      {#if focused}
-        <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
-                     onclose={() => (focused = null)}
-                     onchange={() => load()} />
-      {/if}
     </div>
+
+    {#if focused}
+      <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
+                   onclose={() => (focused = null)}
+                   onchange={() => load()} />
+    {/if}
   </div>
 
   {#if menu}
