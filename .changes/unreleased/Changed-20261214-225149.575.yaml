@@ -1,0 +1,3 @@
+kind: Changed
+body: The board no longer shows buckets, and its Show buckets toggle is gone. Buckets are worked in the bucket index; the backlog keeps its toggle.
+time: 2026-12-14T22:51:49.575089427+01:00
