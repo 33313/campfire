@@ -1,6 +1,6 @@
 # Campfire — Architectural Specification
 
-**Version:** 1.0 (release candidate)
+**Version:** 1.1
 **Covers:** what the application does, what it does not do, and how it is built.
 **Does not cover:** visual design, layout, colour, copy. These belong to a separate design
 document that derives from this one.
@@ -9,28 +9,14 @@ document that derives from this one.
 
 - **WILL** / **WILL NOT** describe product behaviour: what the application does for a user.
 - **MUST** / **MUST NOT** describe implementation requirements: rules the code has to satisfy.
-- Section references are links. Terms in **bold** on first use are defined in [§2](#2-definitions).
-- Rejected alternatives are listed in [Appendix B](#appendix-b--rejected-alternatives), not in the
-  body.
+- **MAY** describes optional behaviour or data.
+- All terms specific to or redefined by this application must be appropriately defined in [§2](#2-definitions).
 
 ---
 
-## 1. Purpose and audience
+## 1. Purpose
 
-Campfire is a work-tracking application organised as a kanban board.
-
-The audience is **individuals and small to medium teams who run the application themselves**. A
-typical deployment has no operator, no database administrator, and no infrastructure team. The
-expected adoption path is one person using it, then bringing it to a team of five to fifty.
-
-This is not an enterprise product. It is self-hosted and freely available, and no revenue model
-depends on hosting it.
-
-Two principles govern every decision in this document:
-
-1. **Small surface.** Anything expressible with an existing concept WILL NOT become a new concept.
-2. **One deployment story.** A laptop and a shared server run the same application, configured the
-   same way. Editions WILL NOT exist.
+Campfire is a free, self-hosted work tracker. The core experience offers a kanban board shared with other users.
 
 ---
 
@@ -38,73 +24,75 @@ Two principles govern every decision in this document:
 
 | Term | Definition |
 |---|---|
-| **Instance** | One running copy of the application with its own data. All users of an instance share one trust boundary. |
-| **Team** | A group that owns work. Has a short code, members, and work states. |
-| **Short code** | A team's unique prefix, e.g. `SOL`. Immutable, never reused. |
-| **Item** | A ticket or a bucket. Both are stored in one table and share almost all fields. |
-| **Ticket** | A unit of work. May belong to one bucket. |
-| **Bucket** | A milestone that groups related work, e.g. "Release: 1.0". Cannot contain other buckets. |
-| **Icon** | A glyph carried by a bucket: one of the built-in set, or of a set the instance adds. Tickets have none. |
-| **Identifier** | An item's permanent public name, e.g. `SOL-42`. Also its permalink. |
-| **Work state** | A column on a board, defined per team, e.g. "In Progress". |
-| **State role** | A lifecycle meaning attached to one work state: `default`, `accepted`, `rejected`, or `final`. |
-| **Terminal state** | A state whose role is `final` or `rejected`. |
-| **Board** | A team's view of its items, one column per work state, excluding the default and rejected states. |
+| **Agent** | A program acting on one user's behalf. |
+| **Agent token** | A revocable credential that identifies an agent. |
 | **Backlog** | A team's view of items in its default state. |
-| **Label** | A free-text tag, created by typing it. Instance-wide. |
-| **Relation** | A directed link between two items, e.g. *blocks*. |
+| **Board** | A team's view of its items, organized per work state. |
+| **Bucket** | A milestone that groups related work (tickets), e.g. "Release: 1.0". |
+| **CSQL** | Campfire Simple Query Language: a custom language used by the filter feature ([§9.2](#92-filtering)). |
 | **Event** | One entry in the audit log, recording a single change and who made it. |
+| **Icon** | A glyph carried by a bucket. |
+| **Identifier** | An item's permanent name, e.g. `SOL-42`. |
+| **Instance** | One running copy of the application with its own data. |
+| **Item** | A ticket or a bucket. |
+| **Label** | A free-text tag, created by typing it. Instance-wide. |
+| **Local instance** | An instance reached locally, without a network. |
 | **Rank** | An item's manual position within a board column. |
-| **CSQL** | The Campfire Simple Query Language: the one way a filter is written ([§9.2](#92-filtering)). |
-| **Saved view** | A named, stored CSQL query, owned by one team. |
-| **Local instance** | The application running against storage on the same machine. |
+| **Relation** | A directed link between two items, e.g. *blocks*. |
 | **Remote instance** | An instance reached over a network. |
-| **Agent** | A program acting on one user's behalf, holding exactly that user's permissions. |
-| **Agent token** | A revocable credential naming the user an agent acts as. Carries no permissions of its own. |
+| **Saved view** | A named, stored CSQL query, owned by one team. |
+| **Short code** | A team's unique, immutable prefix, e.g. `SOL`. |
+| **State role** | A lifecycle meaning attached to one work state: `default`, `accepted`, `rejected`, or `final`. |
+| **Team** | A group that owns items. Has a short code, members, and work states. |
+| **Terminal state** | A state whose role is `final` or `rejected`. |
+| **Ticket** | A unit of work. |
+| **Work state** | A column on a board, defined per team, e.g. "In Progress". |
 
 ---
 
 ## 3. Scope
 
-### 3.1 In scope for v1
+### 3.1 In scope
+- [x] Accounts and authentication
+- [x] Teams and permissions
+- [x] Tickets and buckets
+- [x] Per-team work states
+- [x] Labels
+- [x] Relations
+- [x] Comments
+- [x] Cloning, splitting and moving a ticket
+- [x] Bulk moves and bulk edits
+- [x] Manual ordering
+- [x] Filtering in CSQL
+- [x] Saved views
+- [x] An audit log
+- [x] Live board updates
+- [x] An agent interface over the Model Context Protocol
+- [x] Backup and restore
+- [ ] Inbox (watchers, tags)
+- [ ] Sprints, iterations, time tracking
+- [ ] Custom fields
+- [ ] Bulk editing
+- [ ] External authentication (SSO, OIDC or LDAP)
+- [ ] Public (or authenticated) read-only access (instance-wide)
+- [ ] Migrate data from other trackers
+- [ ] Audit log retention and archival management
 
-Accounts and authentication; teams and permissions; tickets and buckets; per-team work states;
-labels; relations; comments; cloning and splitting a ticket; bulk moves and bulk edits; manual
-ordering; filtering in CSQL; saved views; an audit log; live board updates; an agent interface
-over the Model Context Protocol; backup and restore.
+### 3.2 Out of scope
 
-### 3.2 Out of scope, permanently
-
-These WILL NOT be built. Each is listed with what the application does instead.
-
-| The application WILL NOT | It WILL instead |
+| The application WILL NOT | Reason |
 |---|---|
-| Move a ticket between teams | Keep every ticket in the team that created it. Identifiers are permanent and a moved ticket would break its own permalink. |
-| Nest a bucket inside another bucket | Support one level of grouping. Cross-team milestones are handled by [§6.4](#64-bucket-membership). |
-| Classify a ticket by type | Let the bucket, the title and the description say what the work is ([Appendix B](#appendix-b--rejected-alternatives)). A bucket carries an icon; a ticket carries nothing of the kind. |
-| Offer per-ticket or per-team privacy | Let every authenticated user read every item and comment in the instance. Permissions govern writing, not reading. |
-| Support offline editing and later synchronisation | Run against a local instance or a remote instance ([§13.1](#131-delivery)). An export, if offered, is a one-way copy and never a merge. |
-| Ship a native, desktop, or mobile client | Serve a web client from the server ([§13.1](#131-delivery)). The API contract ([§11](#11-api-contract)) is published so that others can build one. |
-
-The term "offline" WILL NOT appear in the product.
-
-### 3.3 Deferred to a later specification
-
-Not built in v1, not designed here, and not to be re-argued during v1:
-
-Attachments, beyond pictures in prose ([§6.1](#61-fields)) · notifications · email delivery ·
-watchers and subscriptions · sprints and iterations · time tracking · custom fields · WIP limits ·
-bulk editing of title, description, planned end and labels · external authentication (SSO, LDAP,
-OIDC) · public or anonymous access · imports from other trackers · audit log retention and archival
-policy.
-
-The data model MUST NOT preclude these. Scaffolding for them WILL NOT be built.
+| Nest a bucket inside another bucket | Cross-team milestones are handled by [§6.4](#64-bucket-membership). |
+| Classify a ticket by type of work | Let the bucket, the title and the description say what the work is. |
+| Restrict viewing of boards or items for registered users | If you don't trust your own team to see a ticket describing a vulnerability, you have bigger problems than organizing work in a free kanban board. |
+| Support offline editing and later synchronisation | If it's a local instance, there is no difference between online and offline editing. If it's a remote instance, there is nowhere to store the data while it waits for a connection. Implementing this was deemed not worth the complexity and future maintenance. |
+| Ship a native, desktop, or mobile client | The API contract ([§11](#11-api-contract)) is published so that others can build one. |
+| Allow setting per-column ticket limits | Limits like these usually create friction instead of removing it. |
+| Rate-limit requests to its API | If this is an issue, consider using a solution of your choice to filter/block incoming requests. |
 
 ---
 
 ## 4. Entities
-
-Eight.
 
 | Entity | Purpose |
 |---|---|
@@ -117,17 +105,13 @@ Eight.
 | **SavedView** | A named, stored CSQL query belonging to one team. |
 | **Event** | One audit log entry. |
 
-A `Board` entity WILL NOT exist. A team has one board, and everything configurable about it is its
-work states. The board is a view.
+A `Board` entity MUST NOT exist, because the board is a view, and it's unique to a team.
 
-A `Bucket` entity WILL NOT exist. A bucket is an `Item` with `kind = 'bucket'`
+A `Bucket` entity MUST NOT exist. A bucket is an `Item` with `kind = 'bucket'`
 ([§6.2](#62-buckets)).
 
-A `SavedView` entity does exist, because a saved view has its own name, owner and lifecycle and
-nothing to be an attribute of: a team would have to carry a list of filters, and
-[§13.2](#132-implementation-rules) rule 7 keeps relational structures relational. What its query
-names by id is rows belonging to the saved view, in the same way comments are rows belonging to an
-item, and is no more an entity than comments are ([§9.4](#94-saved-views)).
+A `SavedView` entity MUST exist, because a saved view has its own name, owner and lifecycle and
+nothing to be an attribute of.
 
 ---
 
@@ -135,46 +119,32 @@ item, and is no more an entity than comments are ([§9.4](#94-saved-views)).
 
 ### 5.1 Accounts
 
-- Required: username (unique), password.
-- Optional: email, TOTP second factor, avatar.
-- A flow MUST NOT depend on email delivery. Email is optional, so a password reset is issued by an
-  instance administrator as a one-time reset, never by a mailed link.
-- Open registration WILL NOT be offered. An instance administrator creates accounts or issues
-  invitation links.
-- Instance administrators may manage the shared theme library and set the default palette. Each
-  account may manage a private theme library and choose a built-in, shared or private palette.
-  An account's selection overrides the instance default. With no available selection the instance
-  default applies; with no available default the built-in Campfire palette applies.
-- Instance administrators may set the browser tab's title and upload its icon, for every page of the
-  instance, signed in or not. Without them the tab shows Campfire and its mark. An uploaded icon is
-  stored as it came and served sandboxed, so an SVG is drawn and runs nothing.
+- An account MUST have all of the following: unique username, password
+- An account MAY have any of the following: email, avatar, TOTP 2FA
+- Creating new accounts WILL belong to instance administrators.
+- Email delivery MUST NOT be a dependency of any process.
 
 ### 5.2 Roles
-
-Three roles exist. Others WILL NOT be added in v1.
 
 | Role | Can |
 |---|---|
 | **Instance administrator** | Create users and teams, issue invitations and password resets, read the global log, reassign bucket ownership, decide which bucket icons and colours are offered, set the browser tab's title and icon, act as a team administrator anywhere. |
 | **Team administrator** | Manage one team: membership, work states, team name, picture and description, archival of the team's items. |
-| **Member** | Create and edit tickets in teams they belong to. |
+| **Member** | Create and edit tickets in teams they belong to. View and comment on any item. |
 
-Any authenticated user may comment on any item, regardless of team membership.
+Instance administrator WILL apply globally.
 
-A user may belong to any number of teams, with a different role in each.
+A user MAY belong to any number of teams, with a different role in each.
 
 ### 5.3 Teams
 
-A team owns a name, a short code, members, work states ([§7](#7-work-states-and-lifecycle)), and an
-optional picture and description.
-The picture and description are presentation: nothing derives from them.
+A team WILL have a name, a short code, members, work states ([§7](#7-work-states-and-lifecycle)).
 
-A team WILL NOT own a list of ticket types. A ticket is described by the bucket it sits in, its title
-and its description, and a type field adds a taxonomy to administer without adding anything the three
-of them do not already say ([Appendix B](#appendix-b--rejected-alternatives)).
+A team MAY have a picture and description.
 
-A team's short code is set at creation and MUST NOT change. A short code MUST NOT be reused after a
-team is archived; reuse would mint identifiers colliding with the archived team's.
+A team's short code MUST be unique.
+
+A team's short code MUST NOT change after creation.
 
 ---
 
@@ -189,7 +159,7 @@ Every item, ticket or bucket, has:
 | Identifier | Permanent. See [§6.3](#63-identifiers). |
 | Title | Required. |
 | Description | Markdown. |
-| Reporter | Set automatically to the creating user. Not editable. |
+| Reporter | Set automatically to the creating user; immutable. |
 | Assignee | Optional, single, empty by default. Never inferred from the reporter. |
 | Priority | `P1`–`P4`, default `P3`. |
 | Icon | Buckets only. A built-in icon or one of the instance's own ([§6.2](#62-buckets)). A ticket WILL NOT have one. |
@@ -199,7 +169,7 @@ Every item, ticket or bucket, has:
 | Actual end | Set automatically on entering a terminal state. Cleared on leaving one. |
 | Labels | Zero or more. See [§8.1](#81-labels). |
 | Relations | Zero or more. See [§8.2](#82-relations). |
-| Comments | Markdown, flat, editable, by any user. |
+| Comments | Markdown, flat, editable. |
 | Rank | Position within a board column. See [§9.3](#93-ordering). |
 
 **Pictures.** A description or a comment may show pictures pasted or dropped into it. Each is
@@ -208,7 +178,7 @@ text stays the one thing that is edited, logged and copied. Pictures are kept in
 backup is still one file, and readable by every authenticated user, like the text that shows them.
 
 - A picture MUST be PNG, JPEG, GIF or WebP, decided from its bytes, never from what the client
-  says it sent. SVG MUST NOT be accepted: it is a document that can run script.
+  says it sent.
 - One setting bounds a picture's size, `images.maxMB`, 10 by default; 0 turns pictures off.
 - An upload writes no event. A picture changes nothing until a description or a comment shows it,
   and that edit is the event.
@@ -220,7 +190,7 @@ the first move out of the default state, which includes acceptance.
 
 ### 6.2 Buckets
 
-A bucket differs from a ticket in one way: **a bucket WILL NOT belong to another bucket.**
+A bucket WILL NOT belong to another bucket.
 
 A bucket's detail view lists every item assigned to it, grouped by owning team, with progress shown
 as a count of items in a terminal state (`37 / 50`). This is a view, not a field.
