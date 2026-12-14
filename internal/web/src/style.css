@@ -669,10 +669,13 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
 .comment-meta time { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 
 .profile-body { overflow: hidden; }
-.profile-split { height: 100%; padding-bottom: 0; grid-template-rows: minmax(0, 1fr); }
-.profile-top { grid-column: 2; grid-row: 1; overflow: auto; }
+.profile-split {
+  height: 100%; padding-bottom: 0;
+  grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+}
+.profile-top { overflow: auto; }
 .profile-top .profile-head { flex-direction: column; }
-.profile-activity { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; }
+.profile-activity { min-height: 0; display: flex; flex-direction: column; }
 .profile-activity-rows { flex: 0 1 auto; min-height: 0; overflow: auto; }
 
 .profile-head { display: flex; gap: 18px; align-items: flex-start; padding: 20px 20px 4px; }
