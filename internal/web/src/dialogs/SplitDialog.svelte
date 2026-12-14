@@ -57,10 +57,18 @@
     const had = source.labels || [];
     const added = old.labels.filter((n) => !had.includes(n));
     const removed = had.filter((n) => !old.labels.includes(n));
-    for (const name of added) await api.addLabel(source.id, name);
-    for (const name of removed) await api.removeLabel(source.id, name);
+    for (const name of added) {
+      await api.addLabel(source.id, name);
+      source.labels = [...(source.labels || []), name];
+    }
+    for (const name of removed) {
+      await api.removeLabel(source.id, name);
+      source.labels = source.labels.filter((n) => n !== name);
+    }
     if (added.length || removed.length) source = await api.getItem(source.id);
   }
+
+  const shut = (value) => busy || close(value);
 
   async function split() {
     addLabel(old);
@@ -133,7 +141,7 @@
   {@render complaint(side, "")}
 {/snippet}
 
-<Dialog title="Split {item.identifier}" width="920px" {close}>
+<Dialog title="Split {item.identifier}" width="920px" close={shut}>
   {#snippet body()}
     <div class="split-panes">
       <section aria-label={item.identifier}>
@@ -149,7 +157,7 @@
   {#snippet footer()}
     <span class="consequence">Saves {item.identifier} and creates the new ticket</span>
     <div class="actions">
-      <button class="btn" onclick={() => close(undefined)}>Cancel</button>
+      <button class="btn" disabled={busy} onclick={() => shut(undefined)}>Cancel</button>
       <button class="btn primary" disabled={busy} onclick={split}>Split</button>
     </div>
   {/snippet}
