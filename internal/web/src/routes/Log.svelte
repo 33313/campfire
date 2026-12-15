@@ -114,11 +114,11 @@
     <span class="eyebrow">Scope</span>
     {#if team}
       <button class="chip" class:on={scope === "team"}
-              onclick={() => { scope = "team"; load(); }}>{team.name}</button>
+              onclick={() => { scope = "team"; load(); }}>Current team</button>
     {/if}
     {#if app.user.isAdmin}
       <button class="chip" class:on={scope === "instance"}
-              onclick={() => { scope = "instance"; load(); }}>Whole instance</button>
+              onclick={() => { scope = "instance"; load(); }}>All teams</button>
     {/if}
     <span class="rule-v"></span>
     <button class="chip" class:on={!!actorId} onclick={pickActor}>
