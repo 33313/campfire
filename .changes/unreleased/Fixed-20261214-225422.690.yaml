@@ -1,3 +1,0 @@
-kind: Fixed
-body: The preview on the board and in the backlog stays in view and scrolls on its own, so a card far down a column no longer opens a preview at the top of the page.
-time: 2026-12-14T22:54:22.690847726+01:00

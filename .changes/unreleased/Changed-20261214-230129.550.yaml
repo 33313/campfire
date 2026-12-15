@@ -1,3 +1,0 @@
-kind: Changed
-body: Split shows the ticket beside an editable copy of it. Confirming saves the changes to the ticket and creates the copy as a follow-up; nothing is saved before that. The clone and split operations of the API and the MCP tools are unchanged.
-time: 2026-12-14T23:01:29.550682736+01:00

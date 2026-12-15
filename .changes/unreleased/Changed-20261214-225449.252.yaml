@@ -1,3 +1,0 @@
-kind: Changed
-body: A ticket page shows when the item was created and last updated, in place of "<user> reported this on <date>". The Reporter field links to the reporter's profile.
-time: 2026-12-14T22:54:49.252355653+01:00
