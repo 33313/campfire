@@ -286,12 +286,10 @@
           {#if isBucket}<span class="state-badge">bucket</span>{/if}
         </h1>
 
-        <div style="display:flex;align-items:center;gap:8px;margin:10px 0 18px">
-          <Avatar name={item.reporterName} />
-          <span style="font-size:12.5px;color:var(--muted)">
-            <a href="/users/{item.reporterName}">{item.reporterName}</a>
-            reported this on {when(item.createdAt, true)}
-          </span>
+        <div style="display:flex;align-items:center;gap:8px;margin:10px 0 18px;font-size:12.5px;color:var(--muted)">
+          <span>Created on {when(item.createdAt, true)}</span>
+          <span class="rule-v" style="height:12px"></span>
+          <span>Updated on {when(item.updatedAt, true)}</span>
         </div>
 
         {#if editing}
@@ -349,7 +347,10 @@
 
           <div class="aside-field">
             <span class="field-label">Reporter</span>
-            <div class="aside-value"><Avatar name={item.reporterName} /><span>{item.reporterName}</span></div>
+            <div class="aside-value">
+              <Avatar name={item.reporterName} />
+              <a href="/users/{encodeURIComponent(item.reporterName)}">{item.reporterName}</a>
+            </div>
           </div>
 
           {#if isBucket}
