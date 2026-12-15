@@ -86,7 +86,7 @@ uploaded under a prefix, offered as `prefix.name`. Only their stroked shapes are
   **Show finished** is on. The *Bucket* field and the search suggestions leave them out too; a
   filter or a link still reaches them.
 - A bucket has its own state. It doesn't complete when its tickets do.
-- Buckets are hidden on the board unless **Show buckets** is on.
+- Buckets are not shown on the board. In the backlog they are hidden unless **Show buckets** is on.
 - Buckets can't be deleted. Reject one as *cancelled* instead.
 
 ## Board and backlog

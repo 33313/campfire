@@ -252,10 +252,10 @@ its stroked shapes are kept, written out again from the attributes that place th
 fills or any other element is refused. A set MAY be hidden like a built-in group. A deleted set
 leaves its buckets their keys, drawn as the default until a set with that prefix comes back.
 
-Buckets use their owning team's work states. The client WILL hide them from board columns by
-default and show them by a per-board toggle, so that an engineering board is not diluted by
-milestones and a planning team's board can consist entirely of them. The toggle is a CSQL clause,
-`kind = ticket`, and-ed with the reader's filter ([§9.2](#92-filtering)).
+Buckets use their owning team's work states. The client WILL NOT show them in board columns, so
+that a board is not diluted by milestones; buckets are worked in the bucket index. The backlog hides
+them by default and shows them by a toggle. Both are a CSQL clause, `kind = ticket`, and-ed with the
+reader's filter ([§9.2](#92-filtering)).
 
 A bucket WILL accept tickets from any team. This is how cross-team milestones work, and it is why
 the application WILL NOT have a separate organisation-wide "goals" layer.
@@ -1022,7 +1022,7 @@ reopened without new information.
 | Area | The application WILL use | It WILL NOT use | Reason |
 |---|---|---|---|
 | Bucket identity | The owning team's counter (`SOL-42`) | A separate global code (`REL10`) | A second namespace makes every bucket creation a naming negotiation, and blocks converting a ticket into a bucket without breaking links. |
-| Bucket lifecycle | The owning team's work states | A separate `open`/`done`/`cancelled` lifecycle | One lifecycle mechanism. Board clutter is solved by a display toggle ([§6.2](#62-buckets)). |
+| Bucket lifecycle | The owning team's work states | A separate `open`/`done`/`cancelled` lifecycle | One lifecycle mechanism. Board clutter is solved by keeping buckets off the board ([§6.2](#62-buckets)). |
 | Ticket classification | The bucket, the title and the description | A per-team `type` field | A type is a taxonomy every team has to administer, and `SOL-96 · task` says nothing the title and the bucket have not already said. It was the one card field nobody filtered on, and removing it takes a column off the card and a page out of team settings. |
 | Bucket recognition | One icon per bucket, from the built-in set or an instance's own stroked SVGs, and optionally one colour | An uploaded image per bucket | An icon stays legible at the size a card gives it, and a picture does not. A bucket's colour stays off red and the accent, which state and priority have already spoken for. |
 | Duplicating and dividing work | Clone and split, each leaving a relation | Parent and child tickets, or subtasks | Subtasks are a second containment mechanism beside buckets ([§3.2](#32-out-of-scope-permanently)). A *follows up* edge says the same thing with the relation model that already exists, and does not make a ticket's identity depend on another ticket. |

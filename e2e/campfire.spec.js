@@ -568,7 +568,7 @@ test("the board works where the browser stores nothing", async ({ page }) => {
   const team = await newTeam(page);
   await page.goto(team.board);
   await expect(page.locator(".column").first()).toBeVisible();
-  const toggle = page.getByRole("button", { name: "Show buckets" });
+  const toggle = page.getByRole("button", { name: "Show old done" });
   await toggle.click();
   await expect(toggle).toHaveClass(/on/);
 });
