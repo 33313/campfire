@@ -7,7 +7,7 @@
   import { userOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
-  import { clock } from "../lib/format.js";
+  import { stamp } from "../lib/format.js";
   import { NAV } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -146,24 +146,25 @@
     <table class="table">
       <thead>
         <tr>
-          <th style="width:70px">Seq</th>
-          <th style="width:100px">When</th>
+          <th style="width:110px">When</th>
           <th style="width:160px">Actor</th>
           <th style="width:90px">Item</th>
           <th style="width:110px">Field</th>
           <th>Change</th>
-          <th style="width:70px">Team</th>
         </tr>
       </thead>
       <tbody>
         {#each events as e (e.seq)}
           <tr>
-            <td class="num">{e.seq}</td>
-            <td class="num">{clock(e.at)}</td>
+            <td class="num">{stamp(e.at)}</td>
             <td>
               <span style="display:flex;align-items:center;gap:6px">
                 <Avatar name={e.actorName} />
-                <span style="font-size:12.5px">{actorName(e)}</span>
+                {#if e.actorName}
+                  <a href="/users/{encodeURIComponent(e.actorName)}" style="font-size:12.5px">{e.actorName}</a>
+                {:else}
+                  <span style="font-size:12.5px">{actorName(e)}</span>
+                {/if}
                 {#if e.agentName}
                   <span title="agent: {e.agentName}" style="color:var(--accent);display:flex">
                     <Icon body={NAV.agent} size={11} />
@@ -180,7 +181,6 @@
             </td>
             <td class="field-label">{fieldName(e)}</td>
             <td style="font-size:12.5px">{eventChange(e)}</td>
-            <td class="num">{e.teamShortCode || ""}</td>
           </tr>
         {/each}
       </tbody>

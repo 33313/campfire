@@ -32,10 +32,9 @@ export function ago(micros) {
   return when(micros);
 }
 
-export function clock(micros) {
+export function stamp(micros) {
   const d = new Date(micros / 1000);
-  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}` +
-    `.${String(Math.floor((micros / 1000) % 1000)).padStart(3, "0")}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
 export function initials(name) {
