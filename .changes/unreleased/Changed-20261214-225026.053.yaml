@@ -1,0 +1,3 @@
+kind: Changed
+body: Profiles and the Administration user list show Last login, the time of the last sign-in, instead of Last seen. Users gain a lastLoginAt field.
+time: 2026-12-14T22:50:26.053740616+01:00

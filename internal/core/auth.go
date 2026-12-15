@@ -23,15 +23,16 @@ type SignInResult struct {
 }
 
 type User struct {
-	ID         int64             `json:"id"`
-	Username   string            `json:"username"`
-	Email      string            `json:"email,omitempty"`
-	Avatar     string            `json:"avatar,omitempty"`
-	Bio        string            `json:"bio,omitempty"`
-	IsAdmin    bool              `json:"isAdmin"`
-	HasTOTP    bool              `json:"hasTotp"`
-	Teams      []store.TeamBadge `json:"teams,omitempty"`
-	LastSeenAt int64             `json:"lastSeenAt,omitempty"`
+	ID          int64             `json:"id"`
+	Username    string            `json:"username"`
+	Email       string            `json:"email,omitempty"`
+	Avatar      string            `json:"avatar,omitempty"`
+	Bio         string            `json:"bio,omitempty"`
+	IsAdmin     bool              `json:"isAdmin"`
+	HasTOTP     bool              `json:"hasTotp"`
+	Teams       []store.TeamBadge `json:"teams,omitempty"`
+	LastSeenAt  int64             `json:"lastSeenAt,omitempty"`
+	LastLoginAt int64             `json:"lastLoginAt,omitempty"`
 }
 
 func publicUser(u store.User) *User {
@@ -83,6 +84,9 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 		}
 		expires := t.now + int64(sessionLifetime/time.Microsecond)
 		if _, err := store.CreateSession(ctx, t.Tx, u.ID, hash, t.now, expires); err != nil {
+			return err
+		}
+		if err := store.RecordLogin(ctx, t.Tx, u.ID, t.now); err != nil {
 			return err
 		}
 		if err := store.ReapExpiredSessions(ctx, t.Tx, t.now); err != nil {

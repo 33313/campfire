@@ -464,7 +464,7 @@
                     <th style="width:140px">Instance role</th>
                     <th style="width:200px">Teams</th>
                     <th style="width:70px">2FA</th>
-                    <th style="width:100px">Last seen</th>
+                    <th style="width:100px">Last login</th>
                     <th style="width:130px"></th>
                   </tr>
                 </thead>
@@ -498,7 +498,7 @@
                           <span class="field-label">off</span>
                         {/if}
                       </td>
-                      <td class="num" class:dash={!u.lastSeenAt}>{ago(u.lastSeenAt)}</td>
+                      <td class="num" class:dash={!u.lastLoginAt}>{ago(u.lastLoginAt)}</td>
                       <td>
                         <button class="btn quiet small"
                                 onclick={() => guard(async () =>

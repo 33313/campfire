@@ -10,7 +10,8 @@ CREATE TABLE users (
     bio            TEXT,
     theme_settings TEXT    NOT NULL DEFAULT '{}',
     is_admin       INTEGER NOT NULL DEFAULT 0,
-    created_at     INTEGER NOT NULL
+    created_at     INTEGER NOT NULL,
+    last_login_at  INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE UNIQUE INDEX users_username_folded ON users (username_folded);

@@ -168,6 +168,10 @@ ALTER TABLE appearance ADD COLUMN title TEXT NOT NULL DEFAULT '';
 ALTER TABLE appearance ADD COLUMN icon_type TEXT NOT NULL DEFAULT '';
 ALTER TABLE appearance ADD COLUMN icon BLOB;
 ALTER TABLE appearance ADD COLUMN icon_at INTEGER NOT NULL DEFAULT 0;
+`, `
+ALTER TABLE users ADD COLUMN last_login_at INTEGER NOT NULL DEFAULT 0;
+UPDATE users SET last_login_at = coalesce(
+    (SELECT max(created_at) FROM sessions WHERE sessions.user_id = users.id), 0);
 `}
 
 func Version() int { return 1 + len(migrations) }

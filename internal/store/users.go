@@ -18,15 +18,16 @@ type User struct {
 	Bio          string `json:"bio,omitempty"`
 	IsAdmin      bool   `json:"isAdmin"`
 	CreatedAt    int64  `json:"createdAt"`
+	LastLoginAt  int64  `json:"-"`
 }
 
-const userColumns = `id, username, password_hash, email, totp_secret, avatar, bio, is_admin, created_at`
+const userColumns = `id, username, password_hash, email, totp_secret, avatar, bio, is_admin, created_at, last_login_at`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var email, secret, avatar, bio sql.NullString
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &email, &secret, &avatar, &bio,
-		&u.IsAdmin, &u.CreatedAt)
+		&u.IsAdmin, &u.CreatedAt, &u.LastLoginAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -103,6 +104,11 @@ func MembershipBadges(ctx context.Context, q Q) (map[int64][]TeamBadge, error) {
 		out[userID] = append(out[userID], b)
 	}
 	return out, rows.Err()
+}
+
+func RecordLogin(ctx context.Context, q Q, userID, now int64) error {
+	_, err := q.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now, userID)
+	return err
 }
 
 func LastSeen(ctx context.Context, q Q) (map[int64]int64, error) {

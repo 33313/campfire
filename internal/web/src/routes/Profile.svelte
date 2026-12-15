@@ -130,8 +130,8 @@
             <span class="explain">No email address.</span>
           {/if}
           <div class="profile-meta">
-            <span class="field-label">Last seen</span>
-            <span class="ident">{user.lastSeenAt ? ago(user.lastSeenAt) : "never"}</span>
+            <span class="field-label">Last login</span>
+            <span class="ident">{ago(user.lastLoginAt)}</span>
           </div>
           {#if editing}
             <textarea class="input" rows="3" aria-label="Bio" style="width:100%;max-width:62ch"
