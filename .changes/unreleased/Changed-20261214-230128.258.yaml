@@ -1,0 +1,3 @@
+kind: Changed
+body: Clone opens the create form with the ticket's priority, assignee, bucket and labels, and an empty title and description. The new ticket is not related to the original.
+time: 2026-12-14T23:01:28.258970027+01:00

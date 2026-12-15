@@ -13,18 +13,18 @@
   import { PRIORITY, NAV, RELATION_LABELS } from "../lib/icons.js";
   import { pictures } from "../lib/pictures.js";
 
-  let { team, states, kind = "ticket", close } = $props();
+  let { team, states, kind = "ticket", from = null, close } = $props();
 
   let chosen = $state(untrack(() => kind));
   let icon = $state("bookmark");
   let color = $state("");
   let title = $state("");
   let description = $state("");
-  let priority = $state(3);
-  let assigneeId = $state("");
-  let bucketId = $state(0);
+  let priority = $state(untrack(() => from?.priority ?? 3));
+  let assigneeId = $state(untrack(() => from?.assigneeId || ""));
+  let bucketId = $state(untrack(() => from?.bucketId || 0));
   let plannedEnd = $state("");
-  let labels = $state([]);
+  let labels = $state(untrack(() => [...(from?.labels || [])]));
   let labelDraft = $state("");
   let accepted = $state(false);
   let relations = $state([]);
@@ -82,15 +82,21 @@
   {#if invalid?.field === field}<span class="field-error">{invalid.message}</span>{/if}
 {/snippet}
 
-<Dialog title="New item in {team.name}" {close}>
+<Dialog title={from ? `Clone ${from.identifier}` : `New item in ${team.name}`} {close}>
   {#snippet body()}
-    <div style="display:flex;gap:6px">
-      {#each ["ticket", "bucket"] as k}
-        <button class="chip" class:on={chosen === k} onclick={() => (chosen = k)}>
-          {k === "ticket" ? "Ticket" : "Bucket"}
-        </button>
-      {/each}
-    </div>
+    {#if from}
+      <p class="explain" style="margin:0">
+        A new ticket with {from.identifier}'s priority, assignee, bucket and labels.
+      </p>
+    {:else}
+      <div style="display:flex;gap:6px">
+        {#each ["ticket", "bucket"] as k}
+          <button class="chip" class:on={chosen === k} onclick={() => (chosen = k)}>
+            {k === "ticket" ? "Ticket" : "Bucket"}
+          </button>
+        {/each}
+      </div>
+    {/if}
     <label class="field">
       <span class="field-label">Title</span>
       <input class="input" class:error={invalid?.field === "title"} placeholder="What needs doing?"

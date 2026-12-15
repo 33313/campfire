@@ -67,10 +67,12 @@ use, then connecting your own tools.
 
 ### Clone and split
 
-- **Clone** copies a ticket's title, description, priority, assignee, bucket and labels into a new
-  ticket in the backlog, related to the original.
-- **Split** creates one ticket per title you enter, each marked as a follow-up of the original. It
-  can also reject the original.
+- **Clone** opens the create form with the ticket's priority, assignee, bucket and labels. Enter a
+  title and a description, change anything else, and create. The new ticket isn't related to the
+  original.
+- **Split** shows the ticket beside a copy of it, and both can be edited. **Split** saves the
+  changes to the ticket and creates the copy, marked as a follow-up of the original. Nothing is
+  saved until then.
 
 ## Buckets
 
