@@ -417,7 +417,8 @@ img.avatar { object-fit: cover; }
 .empty-note { padding: 24px 20px; color: var(--dim); font-size: 12.5px; }
 .dash { color: var(--ghost); }
 
-.board { display: flex; gap: 12px; padding: 16px 20px 20px; height: 100%; align-items: stretch; }
+.board-scroll { display: flex; min-height: 100%; overflow-x: auto; }
+.board { display: flex; flex: 1; gap: 12px; padding: 16px 20px 20px; align-items: stretch; }
 .column {
   display: flex; flex-direction: column; flex: 1 1 280px; max-width: 420px;
   background: var(--sunk); border: 1px solid var(--border); min-height: 0;
@@ -516,8 +517,9 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 }
 .load-older:hover { color: var(--muted); }
 
-.backlog-layout { display: flex; min-height: 100%; align-items: stretch; }
-.backlog-layout > .grow { flex: 1; min-width: 0; }
+.preview-layout { display: flex; flex: 1; min-height: 0; }
+.preview-layout > .body { min-width: 0; }
+.preview-layout > .detail-aside { overflow-y: auto; }
 
 .toolbar { position: relative; flex: 0 0 auto; }
 .selection-bar {
