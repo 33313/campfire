@@ -59,20 +59,20 @@ test("a ticket moved on its page appears in that column", async ({ page }) => {
   await expect(column(page, "In Progress").locator(".card")).toHaveText(/Replace the boiler/);
 });
 
-test("a ticket is edited behind Edit on its page, and in place in the board's preview", async ({ page }) => {
+test("a ticket is edited in place on its page and in the board's preview", async ({ page }) => {
   const team = await newTeam(page);
   const item = await team.ticket("Replace the boiler", { accepted: true, assigneeId: 1 });
   await page.goto(`/${item.identifier}`);
 
-  const header = page.getByRole("banner");
-  await header.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Title").fill("nonsense");
-  await header.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("heading", { name: "Replace the boiler", exact: true })).toBeVisible();
-  await header.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Title").fill("Replace the boiler and its flue");
-  await header.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("heading", { name: "Replace the boiler and its flue" })).toBeVisible();
+  const onPage = page.getByLabel("Title", { exact: true });
+  await onPage.fill("nonsense");
+  await page.getByRole("button", { name: "Discard title" }).click();
+  await expect(onPage).toHaveValue("Replace the boiler");
+  await onPage.fill("Replace the boiler and its flue");
+  await onPage.press("Enter");
+  await expect(page.getByRole("button", { name: "Save title" })).toHaveCount(0);
+  await page.reload();
+  await expect(onPage).toHaveValue("Replace the boiler and its flue");
 
   await page.goto(team.board);
   await page.locator(".card", { hasText: "Replace the boiler and its flue" }).click();
@@ -90,7 +90,7 @@ test("a ticket is edited behind Edit on its page, and in place in the board's pr
   await expect(preview.getByRole("button", { name: /Unassigned/ })).toBeVisible();
 
   await page.goto(`/${item.identifier}`);
-  await expect(page.getByRole("heading", { name: "Replace the boiler", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Replace the boiler");
 });
 
 test("a comment and a label are added on the ticket page, the label from what exists", async ({ page }) => {
@@ -507,12 +507,11 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
     el.dispatchEvent(event);
   }, [PNG.toString("base64"), size]);
 
-  await page.getByRole("banner").getByRole("button", { name: "Edit" }).click();
-  const description = page.getByLabel("Description");
+  const description = page.getByRole("textbox", { name: "Description" });
   await description.fill("Before. ");
   await paste(description);
   await expect(description).toHaveValue(/^Before\. !\[image\.png\]\(\/api\/images\/\d+\)$/);
-  await page.getByRole("banner").getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save description" }).click();
   const drawn = page.locator(".prose img");
   await expect(drawn).toBeVisible();
   await expect.poll(() => drawn.evaluate((img) => img.complete && img.naturalWidth)).toBe(2);

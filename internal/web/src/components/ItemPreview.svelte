@@ -16,6 +16,8 @@
   import BucketIcon from "./BucketIcon.svelte";
   import PriorityGlyph from "./PriorityGlyph.svelte";
   import Markdown from "./Markdown.svelte";
+  import TitleField from "./TitleField.svelte";
+  import DescriptionField from "./DescriptionField.svelte";
   import { openModal, failure } from "../lib/ui.svelte.js";
   import { assigneeOptions, priorityOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
@@ -43,22 +45,6 @@
       await api.addComment(it.id, body);
       await onchange();
     } catch (err) { failure(err); }
-  }
-
-  let draft = $state({ id: null, title: "", description: "" });
-  $effect(() => {
-    if (draft.id !== it.id) draft = { id: it.id, title: it.title, description: it.description || "" };
-  });
-  let writing = $state(false);
-  function focusIf(el, on) {
-    if (on) { el.focus(); el.selectionStart = el.value.length; }
-  }
-  let titleChanged = $derived(draft.id === it.id && draft.title !== it.title);
-  let descriptionChanged = $derived(draft.id === it.id && draft.description !== (it.description || ""));
-
-  function saveTitle() {
-    draft.title = draft.title.replace(/\s*\n\s*/g, " ");
-    draft.title.trim() ? patch({ title: draft.title }) : (draft.title = it.title);
   }
 
   async function patch(body) {
@@ -97,51 +83,9 @@
       <Icon body={NAV.close} size={11} />
     </button>
   </div>
-  <div>
-    <textarea class="bare" rows="1" aria-label="Title" bind:value={draft.title}
-              style="font-size:17px;font-weight:600;letter-spacing:-0.008em;color:var(--bright)"
-              onkeydown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); saveTitle(); }
-                else if (e.key === "Escape") draft.title = it.title;
-              }}></textarea>
-    {#if titleChanged}
-      <div class="field-actions">
-        <button class="btn" title="Save title" aria-label="Save title" onclick={saveTitle}>
-          <Icon body={NAV.save} size={12} />
-        </button>
-        <button class="btn" title="Discard" aria-label="Discard title"
-                onclick={() => (draft.title = it.title)}>
-          <Icon body={NAV.close} size={11} />
-        </button>
-      </div>
-    {/if}
-  </div>
-  <div>
-    {#if it.description && !writing && !descriptionChanged}
-      <Markdown class="prose bare-read" style="font-size:14px" text={it.description}
-                tabindex="0" aria-label="Description" title="Click to edit"
-                onclick={(e) => !e.target.closest("a") && (writing = true)}
-                onkeydown={(e) => e.key === "Enter" && (e.preventDefault(), (writing = true))} />
-    {:else}
-      <textarea class="bare prose" rows="1" style="font-size:14px" aria-label="Description"
-                placeholder="No description. Write one here." bind:value={draft.description}
-                use:focusIf={writing} use:pictures onblur={() => (writing = false)}
-                onkeydown={(e) => e.key === "Escape" && (draft.description = it.description || "")}
-      ></textarea>
-    {/if}
-    {#if descriptionChanged}
-      <div class="field-actions">
-        <button class="btn" title="Save description" aria-label="Save description"
-                onclick={() => patch({ description: draft.description })}>
-          <Icon body={NAV.save} size={12} />
-        </button>
-        <button class="btn" title="Discard" aria-label="Discard description"
-                onclick={() => (draft.description = it.description || "")}>
-          <Icon body={NAV.close} size={11} />
-        </button>
-      </div>
-    {/if}
-  </div>
+  <TitleField item={it} save={patch}
+              style="font-size:17px;font-weight:600;letter-spacing:-0.008em;color:var(--bright)" />
+  <DescriptionField item={it} save={patch} style="font-size:14px" />
   <div class="aside-rule"></div>
   <div class="aside-field">
     <span class="field-label">State</span>
