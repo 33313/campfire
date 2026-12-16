@@ -4,34 +4,61 @@
   import Dialog from "../components/Dialog.svelte";
   import LabelEditor from "../components/LabelEditor.svelte";
   import BucketPicker from "../components/BucketPicker.svelte";
+  import RelationList from "../components/RelationList.svelte";
+  import ItemSearch from "../components/ItemSearch.svelte";
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
-  import { PRIORITY } from "../lib/icons.js";
+  import { PRIORITY, RELATION_LABELS } from "../lib/icons.js";
   import { pictures } from "../lib/pictures.js";
 
   let { item, close } = $props();
 
-  const fields = (it) => ({
+  const fields = (it, relations) => ({
     title: it.title, description: it.description || "", priority: it.priority,
     assigneeId: it.assigneeId || "", bucketId: it.bucketId || 0,
     labels: [...(it.labels || [])], labelDraft: "",
+    relations, relationKind: "blocks", relationDraft: "",
   });
+  const held = (it) => (it.relations || []).map((r) => ({
+    kind: r.kind, id: r.itemId, identifier: r.identifier, title: r.title, relationId: r.id,
+  }));
+  const followUp = untrack(() => [{ kind: "follows_up", id: item.id, identifier: item.identifier, title: item.title }]);
 
   let source = $state(untrack(() => item));
-  let old = $state(untrack(() => fields(item)));
-  let made = $state(untrack(() => fields(item)));
+  let old = $state(untrack(() => fields(item, held(item))));
+  let made = $state(untrack(() => fields(item, [])));
   let invalid = $state(null);
   let busy = $state(false);
 
   const entered = (d) => JSON.stringify([d.title, d.description, +d.priority, +d.assigneeId || 0,
-    d.bucketId, d.labels, d.labelDraft.trim()]);
-  const blank = untrack(() => entered(fields(item)));
-  let dirty = $derived(entered(old) !== blank || entered(made) !== blank);
+    d.bucketId, d.labels, d.labelDraft.trim(), d.relations, d.relationDraft.trim()]);
+  const blank = { old: untrack(() => entered(old)), made: untrack(() => entered(made)) };
+  let dirty = $derived(entered(old) !== blank.old || entered(made) !== blank.made);
 
   function addLabel(d, name) {
     const value = (name ?? d.labelDraft).trim();
     d.labelDraft = "";
     if (value && !d.labels.includes(value)) d.labels.push(value);
+  }
+
+  function addRelation(d, side, other) {
+    if (invalid?.side === side && invalid.field === "relations") invalid = null;
+    const shown = side === "new" ? [...followUp, ...d.relations] : d.relations;
+    if (!shown.some((r) => r.id === other.id && r.kind === d.relationKind)) {
+      d.relations.push({ kind: d.relationKind, id: other.id, identifier: other.identifier, title: other.title });
+    }
+  }
+
+  async function relateSource() {
+    const same = (a) => (b) => a.id === b.id && a.kind === b.kind;
+    const had = held(await api.getItem(source.id));
+    for (const r of had) {
+      if (!old.relations.some(same(r))) await api.removeRelation(r.relationId);
+    }
+    for (const r of old.relations) {
+      if (!had.some(same(r))) await api.addRelation(source.id, r.id, r.kind);
+    }
+    source = await api.getItem(source.id);
   }
 
   function changes(d, it) {
@@ -84,15 +111,22 @@
         invalid = { side, field: "title", message: "A ticket needs a title." };
         return;
       }
+      if (d.relationDraft.trim()) {
+        invalid = { side, field: "relations", message: "Pick the related item from the list, or clear the box." };
+        return;
+      }
     }
     busy = true;
     let created = null;
-    const done = await step("old", updateSource) && await step("new", async () => {
+    const done = await step("old", async () => {
+      await updateSource();
+      await relateSource();
+    }) && await step("new", async () => {
       created = await api.createItem({
         kind: "ticket", teamId: source.teamId, title: made.title, description: made.description,
         priority: +made.priority, assigneeId: +made.assigneeId || 0, labels: made.labels,
         ...(made.bucketId && { bucketId: made.bucketId }),
-        relations: [{ kind: "follows_up", toId: source.id }],
+        relations: [...followUp, ...made.relations].map((r) => ({ kind: r.kind, toId: r.id })),
       });
     });
     busy = false;
@@ -142,6 +176,25 @@
     <span class="field-label">Labels</span>
     <LabelEditor labels={d.labels} bind:draft={d.labelDraft} onadd={(name) => addLabel(d, name)}
                  onremove={(name) => d.labels.splice(d.labels.indexOf(name), 1)} />
+  </div>
+  <div class="field">
+    <span class="field-label">Relations</span>
+    {#if d.relations.length || side === "new"}
+      <div>
+        {#if side === "new"}<RelationList relations={followUp} compact links={false} />{/if}
+        <RelationList relations={d.relations} compact links={false}
+                      onremove={(r) => d.relations.splice(d.relations.indexOf(r), 1)} />
+      </div>
+    {/if}
+    <div style="display:flex;gap:6px">
+      <select class="input" aria-label="Relation kind" bind:value={d.relationKind}>
+        {#each Object.entries(RELATION_LABELS) as [value, label]}<option {value}>{label}</option>{/each}
+      </select>
+      <ItemSearch bind:text={d.relationDraft} placeholder="A title, or {item.teamShortCode}-42"
+                  invalid={invalid?.side === side && invalid.field === "relations"}
+                  onpick={(other) => addRelation(d, side, other)} />
+    </div>
+    {@render complaint(side, "relations")}
   </div>
   {@render complaint(side, "")}
 {/snippet}
