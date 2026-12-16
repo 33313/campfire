@@ -24,7 +24,7 @@ export function toast(message, kind = "") {
   setTimeout(() => {
     const i = toasts.findIndex((t) => t.id === id);
     if (i >= 0) toasts.splice(i, 1);
-  }, 6000);
+  }, kind === "alert" ? 6000 : 4000);
 }
 
 export function failure(err) {
