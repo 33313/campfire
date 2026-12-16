@@ -155,8 +155,6 @@ export const api = {
   moveItem: (id, stateId, reason, note) => post(`/api/items/${id}/move`, { stateId, reason, note }),
   rankItem: (id, stateId, afterId, beforeId) =>
     post(`/api/items/${id}/rank`, { stateId, afterId, beforeId }),
-  cloneItem: (id) => post(`/api/items/${id}/clone`),
-  splitItem: (id, titles, rejectSource) => post(`/api/items/${id}/split`, { titles, rejectSource }),
   getBucketContents: (id) => get(`/api/items/${id}/contents`),
   addLabel: (id, name) => post(`/api/items/${id}/labels`, { name }),
   removeLabel: (id, name) => del(`/api/items/${id}/labels/${encodeURIComponent(name)}`),

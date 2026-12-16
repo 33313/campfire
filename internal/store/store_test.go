@@ -97,6 +97,37 @@ func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 	}
 }
 
+func TestMigrationTakesTheLastLoginFromTheNewestSession(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	old, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{schemaAt(t, 5), `PRAGMA user_version = 5`,
+		`INSERT INTO users (id, username, username_folded, password_hash, created_at) VALUES (1, 'marta', 'marta', 'x', 1), (2, 'sam', 'sam', 'x', 1)`,
+		`INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ('a', 1, 100, 900, 9999), ('b', 1, 200, 300, 9999)`} {
+		if _, err := old.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for id, want := range map[int64]int64{1: 200, 2: 0} {
+		u, err := UserByID(t.Context(), db.R, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.LastLoginAt != want {
+			t.Fatalf("user %d: last login %d, want %d", id, u.LastLoginAt, want)
+		}
+	}
+}
+
 func schemaAt(t *testing.T, v int) string {
 	t.Helper()
 	if v == Version() {

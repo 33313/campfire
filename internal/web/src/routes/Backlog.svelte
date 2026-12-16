@@ -187,9 +187,9 @@
     {/if}
   </div>
 
-  <div class="body">
-    <div class="backlog-layout">
-      <div class="grow">
+  <div class="preview-layout">
+    <div class="body">
+      <div>
         {#if stale}
           <LoadOlder label="New activity — refresh" onclick={() => load()} />
         {/if}
@@ -263,13 +263,13 @@
           <LoadOlder label="Load {older} older" onclick={loadOlder} />
         {/if}
       </div>
-
-      {#if focused}
-        <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
-                     onclose={() => (focused = null)}
-                     onchange={() => load()} />
-      {/if}
     </div>
+
+    {#if focused}
+      <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
+                   onclose={() => (focused = null)}
+                   onchange={() => load()} />
+    {/if}
   </div>
 
   {#if menu}

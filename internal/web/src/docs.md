@@ -45,7 +45,9 @@ use, then connecting your own tools.
 ### Editing
 
 - **Click a card** to open it in the preview beside the board, and edit any field there.
-- **Click the identifier** in the preview to open the full page. Each item also has its own
+- **Click the identifier** in the preview to open the full page, where every field is edited the
+  same way. Click the title or the description to change it; Enter saves the title, and the save
+  button below each saves it. Each item also has its own
   link: Campfire's address, a slash and the identifier, such as
   `https://campfire.example.com/SOL-42`. Open or share it to go straight to the item.
 - **Actual start** is set when an item first leaves the backlog. **Actual end** is set when it is
@@ -65,10 +67,12 @@ use, then connecting your own tools.
 
 ### Clone and split
 
-- **Clone** copies a ticket's title, description, priority, assignee, bucket and labels into a new
-  ticket in the backlog, related to the original.
-- **Split** creates one ticket per title you enter, each marked as a follow-up of the original. It
-  can also reject the original.
+- **Clone** opens the create form with the ticket's priority, assignee, bucket and labels. Enter a
+  title and a description, change anything else, and create. The new ticket isn't related to the
+  original.
+- **Split** shows the ticket beside a copy of it, and both can be edited. **Split** saves the
+  changes to the ticket and creates the copy, marked as a follow-up of the original. Nothing is
+  saved until then.
 
 ## Buckets
 
@@ -86,7 +90,7 @@ uploaded under a prefix, offered as `prefix.name`. Only their stroked shapes are
   **Show finished** is on. The *Bucket* field and the search suggestions leave them out too; a
   filter or a link still reaches them.
 - A bucket has its own state. It doesn't complete when its tickets do.
-- Buckets are hidden on the board unless **Show buckets** is on.
+- Buckets are not shown on the board. In the backlog they are hidden unless **Show buckets** is on.
 - Buckets can't be deleted. Reject one as *cancelled* instead.
 
 ## Board and backlog
@@ -133,8 +137,8 @@ selected first.
 ## Text formatting
 
 Descriptions and comments are written in Markdown ([CommonMark](https://commonmark.org) with
-GitHub's extensions) and can include pictures. Click a description in the preview to edit it;
-Escape discards the edit.
+GitHub's extensions) and can include pictures. Click a description to edit it; Escape discards
+the edit.
 
 ### Inline
 

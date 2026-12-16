@@ -252,10 +252,10 @@ its stroked shapes are kept, written out again from the attributes that place th
 fills or any other element is refused. A set MAY be hidden like a built-in group. A deleted set
 leaves its buckets their keys, drawn as the default until a set with that prefix comes back.
 
-Buckets use their owning team's work states. The client WILL hide them from board columns by
-default and show them by a per-board toggle, so that an engineering board is not diluted by
-milestones and a planning team's board can consist entirely of them. The toggle is a CSQL clause,
-`kind = ticket`, and-ed with the reader's filter ([§9.2](#92-filtering)).
+Buckets use their owning team's work states. The client WILL NOT show them in board columns, so
+that a board is not diluted by milestones; buckets are worked in the bucket index. The backlog hides
+them by default and shows them by a toggle. Both are a CSQL clause, `kind = ticket`, and-ed with the
+reader's filter ([§9.2](#92-filtering)).
 
 A bucket WILL accept tickets from any team. This is how cross-team milestones work, and it is why
 the application WILL NOT have a separate organisation-wide "goals" layer.
@@ -308,17 +308,29 @@ Three operations over items that already exist. None of them is a new concept. E
 for edits a member could make one at a time, governed by ordinary ticket-edit permission
 ([§6.4](#64-bucket-membership)), and each leaves the same trail in the log as the long way round.
 
-**Clone.** One ticket becomes two. The new ticket takes a fresh identifier from its team's counter
-and copies title, description, priority, assignee, bucket and labels. It enters the default state,
-its reporter is the cloning user, and it carries a *relates to* relation
-([§8.2](#82-relations)) to the ticket it came from. Provenance is a relation rather than a new field,
-because a relation is already stored, already displayed from both ends, and already filterable.
+**Clone.** One ticket becomes two. In the client, Clone opens the create form filled with the
+source's priority, assignee, bucket and labels; the title and description start empty, because a
+clone is different work with the same settings. Nothing is created until the form is submitted, and
+the new ticket carries no relation to the source: two tickets with the same settings are not
+necessarily related.
 
-**Split.** One ticket becomes several. The actor gives a title per new ticket; each new ticket is
-created the way a clone is, and carries a *follows up* relation to the source instead of *relates
-to*, and a *relates to* relation to each of the other tickets the same split made. The source keeps its state unless the actor also rejects it in the same action, in which case
-the reason is `cancelled`. A split WILL NOT delete or absorb the source: deletion is not a state, and
-the tickets that replaced it are reachable from it.
+The agent interface's clone creates the ticket at once. The new ticket takes a fresh identifier
+from its team's counter and copies title, description, priority, assignee, bucket and labels. It
+enters the default state, its reporter is the cloning user, and it carries a *relates to* relation
+([§8.2](#82-relations)) to the ticket it came from.
+
+**Split.** One ticket becomes two. In the client, Split shows the source beside a draft of a new
+ticket filled from it, both editable; nothing is written until the actor confirms. Confirming saves
+the source's changes as ordinary edits and creates the new ticket, which carries a *follows up*
+relation to the source.
+
+The agent interface's split takes a title per new ticket; each new ticket is created the way its
+clone creates one, carries a *follows up* relation to the source instead of *relates to*, and a
+*relates to* relation to each of the other tickets the same split made. The source keeps its state
+unless the actor also rejects it in the same action, in which case the reason is `cancelled`.
+
+A split WILL NOT delete or absorb the source: deletion is not a state, and the tickets that replaced
+it are reachable from it.
 
 **Bulk edit.** A selection of items on a board or in a backlog takes one new value for one field, in
 one action. Four fields are editable this way:
@@ -1022,10 +1034,10 @@ reopened without new information.
 | Area | The application WILL use | It WILL NOT use | Reason |
 |---|---|---|---|
 | Bucket identity | The owning team's counter (`SOL-42`) | A separate global code (`REL10`) | A second namespace makes every bucket creation a naming negotiation, and blocks converting a ticket into a bucket without breaking links. |
-| Bucket lifecycle | The owning team's work states | A separate `open`/`done`/`cancelled` lifecycle | One lifecycle mechanism. Board clutter is solved by a display toggle ([§6.2](#62-buckets)). |
+| Bucket lifecycle | The owning team's work states | A separate `open`/`done`/`cancelled` lifecycle | One lifecycle mechanism. Board clutter is solved by keeping buckets off the board ([§6.2](#62-buckets)). |
 | Ticket classification | The bucket, the title and the description | A per-team `type` field | A type is a taxonomy every team has to administer, and `SOL-96 · task` says nothing the title and the bucket have not already said. It was the one card field nobody filtered on, and removing it takes a column off the card and a page out of team settings. |
 | Bucket recognition | One icon per bucket, from the built-in set or an instance's own stroked SVGs, and optionally one colour | An uploaded image per bucket | An icon stays legible at the size a card gives it, and a picture does not. A bucket's colour stays off red and the accent, which state and priority have already spoken for. |
-| Duplicating and dividing work | Clone and split, each leaving a relation | Parent and child tickets, or subtasks | Subtasks are a second containment mechanism beside buckets ([§3.2](#32-out-of-scope-permanently)). A *follows up* edge says the same thing with the relation model that already exists, and does not make a ticket's identity depend on another ticket. |
+| Duplicating and dividing work | Clone, which copies a ticket's settings, and split, which leaves a *follows up* relation | Parent and child tickets, or subtasks | Subtasks are a second containment mechanism beside buckets ([§3.2](#32-out-of-scope-permanently)). A *follows up* edge says the same thing with the relation model that already exists, and does not make a ticket's identity depend on another ticket. |
 | Acting on many items | A bulk edit of one field over a selection | A form editing several fields at once | One field is a change the actor can state before making it and reverse afterwards; a multi-field form over a selection is the one place a mis-click is both easy and invisible. The fields left out are deferred, not refused ([§3.3](#33-deferred-to-a-later-specification)). |
 | Ordering | Lexical string ranks | Fractional numeric ranks | A float between two neighbours exhausts double precision after roughly fifty drops on the same midpoint, and repairing it needs a background job the application otherwise does not have. |
 | Storage | One embedded file database | A database server as a second backend | The audience has no operator. A second backend costs two divergent implementations and a class of bugs that only reproduce in production, for users who do not exist. |

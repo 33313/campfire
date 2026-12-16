@@ -44,8 +44,6 @@
   let held = null;
   $effect(() => clearAway(() => { if (!drag) selected = []; }));
 
-  let key = $derived(`buckets:${teamId}:board`);
-  let showBuckets = $state(untrack(() => !!pref(key)));
   let doneKey = $derived(`done:${teamId}:board`);
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let allDone = $state(untrack(() => !!pref(doneKey)));
@@ -53,7 +51,7 @@
   let applied = $state({ csql: "", text: "" });
   const ask = latest();
   let drawn = "";
-  const asking = (filter) => JSON.stringify([filter, viewsOn().map((v) => [v.id, v.query]), showBuckets, allDone]);
+  const asking = (filter) => JSON.stringify([filter, viewsOn().map((v) => [v.id, v.query]), allDone]);
 
   $effect(() => {
     const now = asking(applied);
@@ -75,7 +73,7 @@
   }
 
   const composed = (filter) => conjoin(filter.csql,
-    filter.text && `text ~ ${quote(filter.text)}`, !showBuckets && "kind = ticket");
+    filter.text && `text ~ ${quote(filter.text)}`, "kind = ticket");
   const fetchBoard = (filter, signal) => api.getBoard(teamId,
     { csql: composed(filter).query, viewIds: viewsOn().map((v) => v.id), tz: TZ }, allDone, 100, signal);
 
@@ -135,8 +133,7 @@
 
   let onScreen = $derived(new Set((board?.columns || []).flatMap((c) => c.items || [])
     .flatMap((i) => [i.identifier, i.bucketIdentifier])));
-  $effect(() => onNotify(refresh, (n) => n.teamId === teamId || touches(n, onScreen, teamId)
-    || (showBuckets && n.kind.startsWith("item."))));
+  $effect(() => onNotify(refresh, (n) => n.teamId === teamId || touches(n, onScreen, teamId)));
 
   async function keep(shown, next) {
     const there = new Set(next.columns.flatMap((c) => (c.items || []).map((i) => i.id)));
@@ -169,10 +166,6 @@
     }
   }
   const refresh = () => (trying ? (again = true) : load());
-  function setShowBuckets(on) {
-    showBuckets = on;
-    setPref(key, on);
-  }
   function setAllDone(on) {
     allDone = on;
     setPref(doneKey, on);
@@ -352,7 +345,7 @@
 
   <div class="toolbar">
     <div inert={selected.length > 0}>
-      <FilterBar {teamId} {applied} {apply} {showBuckets} {setShowBuckets} {allDone} {setAllDone} />
+      <FilterBar {teamId} {applied} {apply} {allDone} {setAllDone} />
     </div>
     {#if selected.length}
       <SelectionBar ids={selected} {states}
@@ -361,9 +354,9 @@
     {/if}
   </div>
 
-  <div class="body">
-    <div class="backlog-layout">
-      <div class="grow" style="overflow-x:auto">
+  <div class="preview-layout">
+    <div class="body">
+      <div class="board-scroll">
         <div class="board">
           {#each board.columns as col (col.state.id)}
             <section class="column">
@@ -398,13 +391,13 @@
           {/each}
         </div>
       </div>
-
-      {#if focused}
-        <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
-                     onclose={() => (focused = null)}
-                     onchange={() => load()} />
-      {/if}
     </div>
+
+    {#if focused}
+      <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
+                   onclose={() => (focused = null)}
+                   onchange={() => load()} />
+    {/if}
   </div>
 
   {#if menu}

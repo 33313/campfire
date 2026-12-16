@@ -176,6 +176,7 @@ func (s *Service) ListUsers(ctx context.Context, a Actor, afterID int64, limit i
 		p := publicUser(u)
 		p.Teams = badges[u.ID]
 		p.LastSeenAt = seen[u.ID]
+		p.LastLoginAt = u.LastLoginAt
 		out = append(out, p)
 	}
 	return list(out, nil)
@@ -388,6 +389,7 @@ func (s *Service) Profile(ctx context.Context, a Actor, username string) (*Profi
 		return nil, mapErr(err)
 	}
 	out.LastSeenAt = seen[u.ID]
+	out.LastLoginAt = u.LastLoginAt
 
 	f := store.EventFilter{ActorID: u.ID, InAnyTeam: !a.IsAdmin}
 	events, err := store.ListEvents(ctx, s.DB.R, f, 0, recentActivity)
