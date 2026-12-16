@@ -280,6 +280,16 @@
     finally { updating = false; }
   }
 
+  let checking = $state(false);
+  async function checkNow() {
+    checking = true;
+    try {
+      updates = await api.checkUpdates();
+      if (!updates.error) toast(updates.newer ? `Campfire ${updates.latest.version} is out` : "Campfire is up to date");
+    } catch (err) { failure(err); }
+    finally { checking = false; }
+  }
+
   async function setAutomatic(on) {
     try { updates = await api.setAutomaticUpdates(on); } catch (err) { failure(err); }
   }
@@ -375,22 +385,28 @@
                   </dl>
                   {#if !updates?.check}
                     <p class="explain">
-                      Set <code>updates.check</code> to true and restart to check for new releases.
+                      Set <code>updates.check</code> to true and restart to check every 3 hours.
                     </p>
-                  {:else if updates.error}
+                  {/if}
+                  {#if updates?.error}
                     <p class="explain">Check failed: {updates.error}.</p>
-                  {:else if !updates.latest}
+                  {:else if updates?.check && !updates.latest}
                     <p class="explain">Checking GitHub…</p>
                   {/if}
-                  {#if updates?.newer}
-                    <a class="btn small" style="margin-top:10px" href={updates.latest.url}
-                       target="_blank" rel="noopener">Release notes for {updates.latest.version}</a>
-                    {#if !updates.unavailable && !updates.error}
-                      <button class="btn primary small" disabled={updating} onclick={installUpdate}>
-                        {updating ? "Updating…" : "Update now"}
-                      </button>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+                    <button class="btn small" disabled={checking} onclick={checkNow}>
+                      {checking ? "Checking…" : "Check now"}
+                    </button>
+                    {#if updates?.newer}
+                      <a class="btn small" href={updates.latest.url}
+                         target="_blank" rel="noopener">Release notes for {updates.latest.version}</a>
+                      {#if !updates.unavailable && !updates.error}
+                        <button class="btn primary small" disabled={updating} onclick={installUpdate}>
+                          {updating ? "Updating…" : "Update now"}
+                        </button>
+                      {/if}
                     {/if}
-                  {/if}
+                  </div>
                   {#if updates?.unavailable}
                     <p class="explain">{updates.unavailable}.</p>
                   {/if}

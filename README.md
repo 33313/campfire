@@ -179,7 +179,8 @@ The file is read at startup; restart after editing it.
 - `images.maxMB` limits a picture pasted into a description or comment. Pictures are stored in the
   database; `0` turns them off.
 - `updates.check` asks GitHub every three hours whether a newer release exists, and the
-  administration screen says so. `false` turns it off.
+  administration screen says so. `false` turns it off. **Check now** in *Administration → Instance*
+  asks once, whatever the setting.
 - **Update now** in *Administration → Instance* installs the latest GitHub release for a standalone
   Linux, macOS or Windows binary. The running account needs write access to the binary directory.
   **Automatic updates** on the same screen installs a new release after a check; it needs

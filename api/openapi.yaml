@@ -56,6 +56,14 @@ paths:
         "200": { $ref: "#/components/responses/Ok" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /api/instance/updates/check:
+    post:
+      operationId: checkUpdates
+      summary: Ask GitHub for the latest release now, whether or not the periodic check is on, and return the same status as getUpdates
+      x-agent: false
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Error" }
 
   /api/themes:
     get:
