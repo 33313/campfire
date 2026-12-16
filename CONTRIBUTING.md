@@ -48,6 +48,9 @@ A pull request that changes nothing for the people who run Campfire (tests, CI, 
 carries the `skip-changeset` label instead. The `changeset` check requires one or the other, and its
 summary previews the release.
 
+The `skip-ci` label skips the `ci` workflow's jobs on a pull request. CI reads it when it starts, on
+opening and on each push. Tests on Windows and macOS run only on pushes to main.
+
 On the merge, [`release.yaml`](.github/workflows/release.yaml) writes `CHANGELOG.md`, commits and
 tags `Release vX.Y.Z` with the deploy key in the `GH_DK` secret, pushes the image to ghcr.io, and
 publishes the GitHub release with the binaries and `SHA256SUMS`. If it fails after the tag is
