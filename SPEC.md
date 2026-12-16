@@ -566,9 +566,9 @@ A filter may be named and saved ([§9.4](#94-saved-views)).
 
 ### 9.3 Ordering
 
-Items are ordered within a board column by dragging. Position is stored as a **lexical rank**: a
-short string ordered lexically, where an item dropped between two neighbours takes a string sorting
-between theirs. A move writes one row.
+Items are ordered within a board column, and in the backlog, by dragging. Position is stored as a
+**lexical rank**: a short string ordered lexically, where an item dropped between two neighbours
+takes a string sorting between theirs. A move writes one row.
 
 Requirements:
 

@@ -111,6 +111,7 @@ as a table. Rejected items appear in neither; find them with a filter or by iden
 
 - **Drag** a card to another column, or within one to reorder it. A line shows where it will land.
   Hold it near the edge of the screen to scroll. Escape cancels.
+- **Drag** a row in the backlog to reorder it.
 - Any item can move to any state at any time. The log records every move.
 - Items done for more than three days are hidden unless **Show old done** is on.
 

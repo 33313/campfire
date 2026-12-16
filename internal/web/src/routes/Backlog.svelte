@@ -1,9 +1,10 @@
 <script>
 
-  import { untrack } from "svelte";
+  import { untrack, tick } from "svelte";
 
   import { api, peek } from "../lib/api.js";
   import { latest } from "../lib/latest.js";
+  import { lift } from "../lib/ghost.js";
   import { app, viewsOn } from "../lib/state.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { onNotify, touches } from "../lib/stream.svelte.js";
@@ -155,6 +156,122 @@
     selected = keepAfter(selected, new Set(items.map((i) => i.id)));
   }
 
+  let drag = $state(null);
+  let landing = $state([]);
+  let held = null, ghost = null, scrolling = 0, last = 0, pointer = { x: 0, y: 0 };
+  const EDGE = 48;
+  const EDGE_SPEED = 1100;
+
+  function grab(item, e) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest(".pick")) return;
+    const ids = selected.includes(item.id) ? items.map((i) => i.id).filter((id) => selected.includes(id)) : [item.id];
+    drag = { ids, x: e.clientX, y: e.clientY, live: false, target: null };
+    held = e.currentTarget;
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", release);
+    addEventListener("pointercancel", cancel);
+    addEventListener("keydown", escape);
+  }
+
+  function move(e) {
+    if (!drag.live) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+      drag.live = true;
+      getSelection()?.removeAllRanges();
+      document.body.classList.add("grabbing");
+      ghost = lift(held, drag.x, drag.y, drag.ids.length);
+    }
+    ghost.move(e.clientX, e.clientY);
+    pointer = { x: e.clientX, y: e.clientY };
+    drag.target = targetAt(e.clientY);
+    if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
+  }
+
+  function autoscroll(now) {
+    if (!drag?.live) { scrolling = 0; last = 0; return; }
+    const dt = last ? Math.min(now - last, 50) / 1000 : 0;
+    last = now;
+    const body = held.closest(".body");
+    const r = body.getBoundingClientRect();
+    const zone = Math.min(EDGE, r.height / 4);
+    const y = pointer.y;
+    const depth = y < r.top + zone ? (y - r.top - zone) / zone : y > r.bottom - zone ? (y - r.bottom + zone) / zone : 0;
+    const by = Math.round(Math.sign(depth) * Math.min(1, Math.abs(depth)) ** 2 * EDGE_SPEED * dt);
+    if (by) {
+      const was = body.scrollTop;
+      body.scrollTop += by;
+      if (body.scrollTop !== was) drag.target = targetAt(y);
+    }
+    scrolling = requestAnimationFrame(autoscroll);
+  }
+
+  function targetAt(y) {
+    const rows = held.closest(".backlog-rows");
+    let after = 0, before = 0, edge = null;
+    for (const el of rows.querySelectorAll("tbody tr[data-id]")) {
+      if (drag.ids.includes(+el.dataset.id)) continue;
+      const box = el.getBoundingClientRect();
+      if (y < box.top + box.height / 2) { before = +el.dataset.id; edge = box.top; break; }
+      after = +el.dataset.id; edge = box.bottom;
+    }
+    if (edge === null) return null;
+    return { after, before, top: edge - rows.getBoundingClientRect().top - 1 };
+  }
+
+  function release() {
+    const { live, target, ids } = drag;
+    stop();
+    if (!live) return;
+    swallowClick();
+    drop(target, ids);
+  }
+
+  function swallowClick() {
+    const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
+    addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", eat, { capture: true }));
+  }
+
+  function cancel() {
+    if (drag?.live) drag.target = null;
+    release();
+  }
+
+  function stop() {
+    drag = null;
+    document.body.classList.remove("grabbing");
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", release);
+    removeEventListener("pointercancel", cancel);
+    removeEventListener("keydown", escape);
+  }
+
+  function escape(e) {
+    if (e.key !== "Escape") return;
+    if (drag?.live) addEventListener("pointerup", swallowClick, { capture: true, once: true });
+    cancel();
+  }
+
+  async function drop(target, ids) {
+    const copy = ghost;
+    const home = ids.includes(+held.dataset.id) ? +held.dataset.id : ids[0];
+    ghost = null;
+    if (target) {
+      landing = ids;
+      let { after, before } = target;
+      try {
+        for (const id of ids) {
+          await api.rankItem(id, column.state.id, after, before);
+          after = id;
+        }
+      } catch (err) { failure(err); }
+      await load();
+      await tick();
+    }
+    await copy.land(document.querySelector(`.backlog-rows tr[data-id="${home}"]`)?.getBoundingClientRect());
+    landing = [];
+  }
+
   function openMenu(item, e) {
     e.preventDefault();
     if (!selected.includes(item.id)) selected = [item.id];
@@ -189,7 +306,10 @@
 
   <div class="preview-layout">
     <div class="body">
-      <div>
+      <div class="backlog-rows">
+        {#if drag?.target}
+          <i class="drop-line" style:top="{drag.target.top}px"></i>
+        {/if}
         {#if stale}
           <LoadOlder label="New activity — refresh" onclick={() => load()} />
         {/if}
@@ -215,6 +335,8 @@
           <tbody>
             {#each items as item (item.id)}
               <tr class:selected={selected.includes(item.id)} class:focused={focused?.item.id === item.id}
+                  class:dragging={drag?.live && drag.ids.includes(item.id)} class:landing={landing.includes(item.id)}
+                  data-id={item.id} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
                   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
                   onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
                   oncontextmenu={(e) => openMenu(item, e)}>
