@@ -25,6 +25,7 @@ export function toast(message, kind = "") {
     const i = toasts.findIndex((t) => t.id === id);
     if (i >= 0) toasts.splice(i, 1);
   }, kind === "alert" ? 6000 : 4000);
+  return id;
 }
 
 export function failure(err) {
