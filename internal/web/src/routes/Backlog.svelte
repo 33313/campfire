@@ -191,7 +191,7 @@
     if (!drag?.live) { scrolling = 0; last = 0; return; }
     const dt = last ? Math.min(now - last, 50) / 1000 : 0;
     last = now;
-    const body = held.closest(".body");
+    const body = document.querySelector(".preview-layout > .body");
     const r = body.getBoundingClientRect();
     const zone = Math.min(EDGE, r.height / 4);
     const y = pointer.y;
@@ -206,7 +206,7 @@
   }
 
   function targetAt(y) {
-    const rows = held.closest(".backlog-rows");
+    const rows = document.querySelector(".backlog-rows");
     let after = 0, before = 0, edge = null;
     for (const el of rows.querySelectorAll("tbody tr[data-id]")) {
       if (drag.ids.includes(+el.dataset.id)) continue;
@@ -256,11 +256,16 @@
     const copy = ghost;
     const home = ids.includes(+held.dataset.id) ? +held.dataset.id : ids[0];
     ghost = null;
-    if (target) {
-      landing = ids;
+    const still = ids.filter((id) => items.some((i) => i.id === id));
+    if (target && still.length) {
+      landing = still;
       let { after, before } = target;
       try {
-        for (const id of ids) {
+        if (!before && column.cursor) {
+          const next = await api.getBacklog(teamId, asked(applied), column.cursor, 1);
+          before = next.items?.[0]?.id || 0;
+        }
+        for (const id of still) {
           await api.rankItem(id, column.state.id, after, before);
           after = id;
         }
