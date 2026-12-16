@@ -22,6 +22,7 @@
   const held = (it) => (it.relations || []).map((r) => ({
     kind: r.kind, id: r.itemId, identifier: r.identifier, title: r.title, relationId: r.id,
   }));
+  const opened = untrack(() => held(item));
   const followUp = untrack(() => [{ kind: "follows_up", id: item.id, identifier: item.identifier, title: item.title }]);
 
   let source = $state(untrack(() => item));
@@ -53,10 +54,10 @@
     const same = (a) => (b) => a.id === b.id && a.kind === b.kind;
     const had = held(await api.getItem(source.id));
     for (const r of had) {
-      if (!old.relations.some(same(r))) await api.removeRelation(r.relationId);
+      if (opened.some(same(r)) && !old.relations.some(same(r))) await api.removeRelation(r.relationId);
     }
     for (const r of old.relations) {
-      if (!had.some(same(r))) await api.addRelation(source.id, r.id, r.kind);
+      if (!opened.some(same(r)) && !had.some(same(r))) await api.addRelation(source.id, r.id, r.kind);
     }
     source = await api.getItem(source.id);
   }
@@ -76,7 +77,8 @@
       await fn();
       return true;
     } catch (err) {
-      invalid = { side, field: err.field || "", message: err.message };
+      const shown = ["title", "bucketId", "relations"].includes(err.field);
+      invalid = { side, field: shown ? err.field : "", message: err.message };
       return false;
     }
   }
@@ -190,7 +192,8 @@
       <select class="input" aria-label="Relation kind" bind:value={d.relationKind}>
         {#each Object.entries(RELATION_LABELS) as [value, label]}<option {value}>{label}</option>{/each}
       </select>
-      <ItemSearch bind:text={d.relationDraft} placeholder="A title, or {item.teamShortCode}-42"
+      <ItemSearch bind:text={d.relationDraft} exclude={side === "old" ? [item.id] : []}
+                  placeholder="A title, or {item.teamShortCode}-42"
                   invalid={invalid?.side === side && invalid.field === "relations"}
                   onpick={(other) => addRelation(d, side, other)} />
     </div>
