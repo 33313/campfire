@@ -23,6 +23,11 @@
   let invalid = $state(null);
   let busy = $state(false);
 
+  const entered = (d) => JSON.stringify([d.title, d.description, +d.priority, +d.assigneeId || 0,
+    d.bucketId, d.labels, d.labelDraft.trim()]);
+  const blank = untrack(() => entered(fields(item)));
+  let dirty = $derived(entered(old) !== blank || entered(made) !== blank);
+
   function addLabel(d, name) {
     const value = (name ?? d.labelDraft).trim();
     d.labelDraft = "";
@@ -141,7 +146,7 @@
   {@render complaint(side, "")}
 {/snippet}
 
-<Dialog title="Split {item.identifier}" width="920px" close={shut}>
+<Dialog title="Split {item.identifier}" width="920px" {dirty} close={shut}>
   {#snippet body()}
     <div class="split-panes">
       <section aria-label={item.identifier}>

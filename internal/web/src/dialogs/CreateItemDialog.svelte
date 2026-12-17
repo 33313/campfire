@@ -32,6 +32,11 @@
   let relationDraft = $state("");
   let acceptedState = $derived(states.find((s) => s.role === "accepted"));
 
+  const entered = () => JSON.stringify([title, description, +priority, +assigneeId || 0, bucketId,
+    plannedEnd, labels, labelDraft.trim(), relations, relationDraft.trim(), accepted, icon, color]);
+  const blank = untrack(entered);
+  let dirty = $derived(entered() !== blank);
+
   function addLabel(name) {
     const value = (name ?? labelDraft).trim();
     labelDraft = "";
@@ -82,7 +87,7 @@
   {#if invalid?.field === field}<span class="field-error">{invalid.message}</span>{/if}
 {/snippet}
 
-<Dialog title={from ? `Clone ${from.identifier}` : `New item in ${team.name}`} {close}>
+<Dialog title={from ? `Clone ${from.identifier}` : `New item in ${team.name}`} {dirty} {close}>
   {#snippet body()}
     {#if !from}
       <div style="display:flex;gap:6px">
