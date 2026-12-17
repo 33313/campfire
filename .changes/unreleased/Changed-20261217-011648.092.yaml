@@ -1,0 +1,3 @@
+kind: Changed
+body: Buttons and avatars stand off the page. Primary and destructive buttons have a rim in a darker shade of their colour and a short contact shadow, and sink when pressed. Secondary buttons have a fill, and avatars a highlight and a shadow. Custom themes get the same, in their own colours.
+time: 2026-12-17T01:16:48.092904489+01:00
