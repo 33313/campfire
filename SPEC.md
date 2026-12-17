@@ -320,9 +320,9 @@ enters the default state, its reporter is the cloning user, and it carries a *re
 ([§8.2](#82-relations)) to the ticket it came from.
 
 **Split.** One ticket becomes two. In the client, Split shows the source beside a draft of a new
-ticket filled from it, both editable; nothing is written until the actor confirms. Confirming saves
-the source's changes as ordinary edits and creates the new ticket, which carries a *follows up*
-relation to the source.
+ticket filled from it, both editable, relations included; nothing is written until the actor
+confirms. Confirming saves the source's changes as ordinary edits and creates the new ticket, which
+carries a *follows up* relation to the source and any relations the actor added to the draft.
 
 The agent interface's split takes a title per new ticket; each new ticket is created the way its
 clone creates one, carries a *follows up* relation to the source instead of *relates to*, and a
@@ -358,8 +358,8 @@ Requirements:
 - Each item created by a clone or a split MUST allocate its identifier atomically
   ([§13.2](#132-implementation-rules) rule 2), one item at a time. A batch MUST NOT reserve a range.
 - A clone or a split MUST NOT copy the source's comments, history, relations, actual start or
-  actual end. The edge back to the source, and a split's edges between its new tickets, are the only
-  relations a new item is created with.
+  actual end. The edge back to the source, a split's edges between its new tickets, and the
+  relations the actor adds to a split's draft are the only relations a new item is created with.
 - Every created item and every item touched by a bulk edit MUST write its own event
   ([§10](#10-audit-log)). A bulk operation WILL NOT write one summary event; a log that summarises is
   a log that cannot answer what happened to one ticket.
