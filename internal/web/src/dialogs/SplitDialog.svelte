@@ -149,13 +149,12 @@
         {@render form(old, "old")}
       </section>
       <section aria-label="New ticket">
-        <span class="eyebrow">New ticket · follows up {item.identifier}</span>
+        <span class="eyebrow">New ticket</span>
         {@render form(made, "new")}
       </section>
     </div>
   {/snippet}
   {#snippet footer()}
-    <span class="consequence">Saves {item.identifier} and creates the new ticket</span>
     <div class="actions">
       <button class="btn" disabled={busy} onclick={() => shut(undefined)}>Cancel</button>
       <button class="btn primary" disabled={busy} onclick={split}>Split</button>

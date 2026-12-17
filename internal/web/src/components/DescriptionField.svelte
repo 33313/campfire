@@ -23,7 +23,7 @@
               onkeydown={(e) => e.key === "Enter" && (e.preventDefault(), (writing = true))} />
   {:else}
     <textarea class="bare prose" rows="1" {style} aria-label="Description"
-              placeholder="No description. Write one here." bind:value={description.value}
+              placeholder="No description." bind:value={description.value}
               use:focusIf={writing} use:pictures onblur={() => (writing = false)}
               onkeydown={(e) => e.key === "Escape" && description.discard()}
     ></textarea>

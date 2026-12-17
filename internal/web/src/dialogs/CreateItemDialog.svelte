@@ -84,11 +84,7 @@
 
 <Dialog title={from ? `Clone ${from.identifier}` : `New item in ${team.name}`} {close}>
   {#snippet body()}
-    {#if from}
-      <p class="explain" style="margin:0">
-        A new ticket with {from.identifier}'s priority, assignee, bucket and labels.
-      </p>
-    {:else}
+    {#if !from}
       <div style="display:flex;gap:6px">
         {#each ["ticket", "bucket"] as k}
           <button class="chip" class:on={chosen === k} onclick={() => (chosen = k)}>
