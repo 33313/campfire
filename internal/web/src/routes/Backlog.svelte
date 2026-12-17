@@ -1,6 +1,6 @@
 <script>
 
-  import { untrack } from "svelte";
+  import { untrack, tick } from "svelte";
 
   import { api, peek } from "../lib/api.js";
   import { latest } from "../lib/latest.js";
@@ -8,6 +8,8 @@
   import { navigate } from "../lib/router.svelte.js";
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
+  import { ms, GLIDE } from "../lib/motion.js";
+  import { press } from "../lib/press.js";
   import { createItem } from "../lib/create.js";
   import { keepAfter, clearAway, pick } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
@@ -155,6 +157,111 @@
     selected = keepAfter(selected, new Set(items.map((i) => i.id)));
   }
 
+  let drag = $state(null);
+  let settling = $state([]);
+  let scrolling = 0, last = 0, pointerY = 0;
+  const EDGE = 48;
+  const EDGE_SPEED = 1100;
+  const scroller = () => document.querySelector(".preview-layout > .body");
+
+  function grab(item, e) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest(".pick")) return;
+    const ids = selected.includes(item.id) ? items.map((i) => i.id).filter((id) => selected.includes(id)) : [item.id];
+    drag = { ids, y: e.clientY, scroll: scroller().scrollTop, dy: 0, live: false, target: null };
+    press(e, {
+      lift: () => { drag.live = true; },
+      move: (m) => {
+        pointerY = m.clientY;
+        follow();
+        if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
+      },
+      end: (cancelled) => {
+        const { live, target } = drag;
+        drag = null;
+        if (live) drop(cancelled ? null : target, ids);
+      },
+    });
+  }
+
+  function follow() {
+    drag.dy = pointerY - drag.y + scroller().scrollTop - drag.scroll;
+    drag.target = targetAt(pointerY);
+  }
+
+  function autoscroll(now) {
+    if (!drag?.live) { scrolling = 0; last = 0; return; }
+    const dt = last ? Math.min(now - last, 50) / 1000 : 0;
+    last = now;
+    const body = scroller();
+    const r = body.getBoundingClientRect();
+    const zone = Math.min(EDGE, r.height / 4);
+    const y = pointerY;
+    const depth = y < r.top + zone ? (y - r.top - zone) / zone : y > r.bottom - zone ? (y - r.bottom + zone) / zone : 0;
+    const by = Math.round(Math.sign(depth) * Math.min(1, Math.abs(depth)) ** 2 * EDGE_SPEED * dt);
+    if (by) {
+      const was = body.scrollTop;
+      body.scrollTop += by;
+      if (body.scrollTop !== was) follow();
+    }
+    scrolling = requestAnimationFrame(autoscroll);
+  }
+
+  function targetAt(y) {
+    const rows = document.querySelector(".backlog-rows");
+    let after = 0, before = 0, edge = null;
+    for (const el of rows.querySelectorAll("tbody tr[data-id]")) {
+      if (drag.ids.includes(+el.dataset.id)) continue;
+      const box = el.getBoundingClientRect();
+      if (y < box.top + box.height / 2) { before = +el.dataset.id; edge = box.top; break; }
+      after = +el.dataset.id; edge = box.bottom;
+    }
+    if (edge === null) return null;
+    return { after, before, top: edge - rows.getBoundingClientRect().top - 1 };
+  }
+
+  const rowTops = () => new Map([...document.querySelectorAll(".backlog-rows tbody tr[data-id]")]
+    .map((el) => [el, el.getBoundingClientRect().top]));
+
+  async function settle(was, held) {
+    settling = held;
+    await tick();
+    const lifted = "0 10px 24px rgba(0, 0, 0, 0.5)";
+    const runs = [...rowTops()].map(([el, top]) => {
+      const from = was.get(el) - top;
+      const raised = held.includes(+el.dataset.id);
+      if (!from && !raised) return null;
+      return el.animate([
+        { transform: `translateY(${from || 0}px)`, ...(raised && { boxShadow: lifted }) },
+        { transform: "none", ...(raised && { boxShadow: "0 0 0 transparent" }) },
+      ], { duration: ms(GLIDE), easing: "cubic-bezier(0.33, 1, 0.68, 1)" }).finished.catch(() => {});
+    });
+    await Promise.all(runs);
+    settling = [];
+  }
+
+  async function drop(target, ids) {
+    const was = rowTops();
+    const still = ids.filter((id) => items.some((i) => i.id === id));
+    if (!target || !still.length) { await settle(was, still); return; }
+    let { after, before } = target;
+    const moving = items.filter((i) => still.includes(i.id));
+    const rest = items.filter((i) => !still.includes(i.id));
+    const at = after ? rest.findIndex((i) => i.id === after) + 1 : 0;
+    column.items = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    settle(was, still);
+    try {
+      if (!before && column.cursor) {
+        const next = await api.getBacklog(teamId, asked(applied), column.cursor, 1);
+        before = next.items?.[0]?.id || 0;
+      }
+      for (const id of still) {
+        await api.rankItem(id, column.state.id, after, before);
+        after = id;
+      }
+    } catch (err) { failure(err); }
+    await load();
+  }
+
   function openMenu(item, e) {
     e.preventDefault();
     if (!selected.includes(item.id)) selected = [item.id];
@@ -189,7 +296,10 @@
 
   <div class="preview-layout">
     <div class="body">
-      <div>
+      <div class="backlog-rows">
+        {#if drag?.target}
+          <i class="drop-line" style:top="{drag.target.top}px"></i>
+        {/if}
         {#if stale}
           <LoadOlder label="New activity — refresh" onclick={() => load()} />
         {/if}
@@ -215,6 +325,9 @@
           <tbody>
             {#each items as item (item.id)}
               <tr class:selected={selected.includes(item.id)} class:focused={focused?.item.id === item.id}
+                  class:held={drag?.live && drag.ids.includes(item.id)} class:settling={settling.includes(item.id)}
+                  style:transform={drag?.live && drag.ids.includes(item.id) ? `translateY(${drag.dy}px)` : null}
+                  data-id={item.id} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
                   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
                   onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
                   oncontextmenu={(e) => openMenu(item, e)}>

@@ -240,7 +240,8 @@ over before anyone could wait for it. Nothing loops but the caret, and the fire 
 
 - Exits are instant or `quick`, never `glide`: nobody waits for a dismissed thing.
 - A card that changes column travels there, whoever moved it.
-- The product's only shadow is under a card held in a drag (`0 10px 24px` at 50% black).
+- The product's only shadow is under a card or backlog row held in a drag (`0 10px 24px` at 50%
+  black).
 - A card reaching the final state feeds the fire: embers rise off it to the mark in the sidebar. It
   happens only for open work finished on the board. A rejected card burns away where it was, with
   no ember sent to the mark.

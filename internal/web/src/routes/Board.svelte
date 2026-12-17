@@ -17,6 +17,7 @@
   import { burnRejected, kindle } from "../lib/embers.js";
   import { conjoin, quote } from "../lib/csql.js";
   import { lift } from "../lib/ghost.js";
+  import { press } from "../lib/press.js";
 
   import Icon from "../components/Icon.svelte";
   import ScreenHeader from "../components/ScreenHeader.svelte";
@@ -193,26 +194,25 @@
     const ids = !selected.includes(item.id) ? [item.id]
       : (board?.columns || []).flatMap((c) => c.items || [])
         .map((i) => i.id).filter((id) => selected.includes(id));
-    drag = { ids, x: e.clientX, y: e.clientY, live: false, target: null };
+    drag = { ids, live: false, target: null };
     held = e.currentTarget;
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", release);
-    addEventListener("pointercancel", cancel);
-    addEventListener("keydown", escape);
-  }
-
-  function move(e) {
-    if (!drag.live) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
-      drag.live = true;
-      getSelection()?.removeAllRanges();
-      document.body.classList.add("grabbing");
-      ghost = lift(held, drag.x, drag.y, drag.ids.length);
-    }
-    ghost.move(e.clientX, e.clientY);
-    pointer = { x: e.clientX, y: e.clientY };
-    drag.target = targetAt(e.clientX, e.clientY);
-    if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
+    press(e, {
+      lift: () => {
+        drag.live = true;
+        ghost = lift(held, e.clientX, e.clientY, ids.length);
+      },
+      move: (m) => {
+        ghost.move(m.clientX, m.clientY);
+        pointer = { x: m.clientX, y: m.clientY };
+        drag.target = targetAt(m.clientX, m.clientY);
+        if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
+      },
+      end: (cancelled) => {
+        const { live, target } = drag;
+        drag = null;
+        if (live) drop(cancelled ? null : target, ids);
+      },
+    });
   }
 
   const EDGE = 48;
@@ -268,39 +268,6 @@
     const frame = body.getBoundingClientRect();
     const top = (edge ?? frame.top + 10) - frame.top + body.scrollTop - 1;
     return { stateId: +body.dataset.state, after, before, top };
-  }
-
-  function release() {
-    const { live, target, ids } = drag;
-    stop();
-    if (!live) return;
-    swallowClick();
-    drop(target, ids);
-  }
-
-  function swallowClick() {
-    const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
-    addEventListener("click", eat, { capture: true, once: true });
-    setTimeout(() => removeEventListener("click", eat, { capture: true }));
-  }
-
-  function cancel() {
-    if (drag?.live) drag.target = null;
-    release();
-  }
-
-  function stop() {
-    drag = null;
-    document.body.classList.remove("grabbing");
-    removeEventListener("pointermove", move);
-    removeEventListener("pointerup", release);
-    removeEventListener("pointercancel", cancel);
-    removeEventListener("keydown", escape);
-  }
-  function escape(e) {
-    if (e.key !== "Escape") return;
-    if (drag?.live) addEventListener("pointerup", swallowClick, { capture: true, once: true });
-    cancel();
   }
 
   async function drop(target, ids) {
