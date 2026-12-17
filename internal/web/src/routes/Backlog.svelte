@@ -1,6 +1,6 @@
 <script>
 
-  import { untrack } from "svelte";
+  import { untrack, tick } from "svelte";
 
   import { api, peek } from "../lib/api.js";
   import { latest } from "../lib/latest.js";
@@ -8,6 +8,7 @@
   import { navigate } from "../lib/router.svelte.js";
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
+  import { ms, GLIDE } from "../lib/motion.js";
   import { createItem } from "../lib/create.js";
   import { keepAfter, clearAway, pick } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
@@ -156,6 +157,7 @@
   }
 
   let drag = $state(null);
+  let settling = $state([]);
   let scrolling = 0, last = 0, pointerY = 0;
   const EDGE = 48;
   const EDGE_SPEED = 1100;
@@ -253,14 +255,36 @@
     cancel();
   }
 
+  const rowTops = () => new Map([...document.querySelectorAll(".backlog-rows tbody tr[data-id]")]
+    .map((el) => [el, el.getBoundingClientRect().top]));
+
+  async function settle(was, held) {
+    settling = held;
+    await tick();
+    const lifted = "0 10px 24px rgba(0, 0, 0, 0.5)";
+    const runs = [...rowTops()].map(([el, top]) => {
+      const from = was.get(el) - top;
+      const raised = held.includes(+el.dataset.id);
+      if (!from && !raised) return null;
+      return el.animate([
+        { transform: `translateY(${from || 0}px)`, ...(raised && { boxShadow: lifted }) },
+        { transform: "none", ...(raised && { boxShadow: "0 0 0 transparent" }) },
+      ], { duration: ms(GLIDE), easing: "cubic-bezier(0.33, 1, 0.68, 1)" }).finished.catch(() => {});
+    });
+    await Promise.all(runs);
+    settling = [];
+  }
+
   async function drop(target, ids) {
+    const was = rowTops();
     const still = ids.filter((id) => items.some((i) => i.id === id));
-    if (!target || !still.length) return;
+    if (!target || !still.length) { await settle(was, still); return; }
     let { after, before } = target;
     const moving = items.filter((i) => still.includes(i.id));
     const rest = items.filter((i) => !still.includes(i.id));
     const at = after ? rest.findIndex((i) => i.id === after) + 1 : 0;
     column.items = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    settle(was, still);
     try {
       if (!before && column.cursor) {
         const next = await api.getBacklog(teamId, asked(applied), column.cursor, 1);
@@ -337,7 +361,7 @@
           <tbody>
             {#each items as item (item.id)}
               <tr class:selected={selected.includes(item.id)} class:focused={focused?.item.id === item.id}
-                  class:held={drag?.live && drag.ids.includes(item.id)}
+                  class:held={drag?.live && drag.ids.includes(item.id)} class:settling={settling.includes(item.id)}
                   style:transform={drag?.live && drag.ids.includes(item.id) ? `translateY(${drag.dy}px)` : null}
                   data-id={item.id} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
                   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}

@@ -450,10 +450,9 @@ img.avatar { object-fit: cover; }
 }
 .backlog-rows { position: relative; }
 .backlog-rows .drop-line { left: 0; right: 0; z-index: 2; }
-.table tbody tr.held {
-  position: relative; z-index: 1; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); transition: none;
-}
-.table tbody tr.held td { background: var(--surface); }
+.table tbody tr.held, .table tbody tr.settling { position: relative; z-index: 1; transition: none; }
+.table tbody tr.held { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
+.table tbody tr:is(.held, .settling) td { background: var(--surface); }
 .ghost-count {
   position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px;
   display: flex; align-items: center; justify-content: center;
