@@ -9,6 +9,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
+  import { press } from "../lib/press.js";
   import { createItem } from "../lib/create.js";
   import { keepAfter, clearAway, pick } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
@@ -166,28 +167,25 @@
   function grab(item, e) {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest(".pick")) return;
     const ids = selected.includes(item.id) ? items.map((i) => i.id).filter((id) => selected.includes(id)) : [item.id];
-    drag = { ids, x: e.clientX, y: e.clientY, scroll: scroller().scrollTop, dy: 0, live: false, target: null };
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", release);
-    addEventListener("pointercancel", cancel);
-    addEventListener("keydown", escape);
+    drag = { ids, y: e.clientY, scroll: scroller().scrollTop, dy: 0, live: false, target: null };
+    press(e, {
+      lift: () => { drag.live = true; },
+      move: (m) => {
+        pointerY = m.clientY;
+        follow();
+        if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
+      },
+      end: (cancelled) => {
+        const { live, target } = drag;
+        drag = null;
+        if (live) drop(cancelled ? null : target, ids);
+      },
+    });
   }
 
   function follow() {
     drag.dy = pointerY - drag.y + scroller().scrollTop - drag.scroll;
     drag.target = targetAt(pointerY);
-  }
-
-  function move(e) {
-    if (!drag.live) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
-      drag.live = true;
-      getSelection()?.removeAllRanges();
-      document.body.classList.add("grabbing");
-    }
-    pointerY = e.clientY;
-    follow();
-    if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
   }
 
   function autoscroll(now) {
@@ -219,40 +217,6 @@
     }
     if (edge === null) return null;
     return { after, before, top: edge - rows.getBoundingClientRect().top - 1 };
-  }
-
-  function release() {
-    const { live, target, ids } = drag;
-    stop();
-    if (!live) return;
-    swallowClick();
-    drop(target, ids);
-  }
-
-  function swallowClick() {
-    const eat = (e) => { e.preventDefault(); e.stopPropagation(); };
-    addEventListener("click", eat, { capture: true, once: true });
-    setTimeout(() => removeEventListener("click", eat, { capture: true }));
-  }
-
-  function cancel() {
-    if (drag?.live) drag.target = null;
-    release();
-  }
-
-  function stop() {
-    drag = null;
-    document.body.classList.remove("grabbing");
-    removeEventListener("pointermove", move);
-    removeEventListener("pointerup", release);
-    removeEventListener("pointercancel", cancel);
-    removeEventListener("keydown", escape);
-  }
-
-  function escape(e) {
-    if (e.key !== "Escape") return;
-    if (drag?.live) addEventListener("pointerup", swallowClick, { capture: true, once: true });
-    cancel();
   }
 
   const rowTops = () => new Map([...document.querySelectorAll(".backlog-rows tbody tr[data-id]")]
