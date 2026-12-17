@@ -1,3 +1,0 @@
-kind: Changed
-body: Clicking outside the create, clone or split form no longer closes it while it has unsaved changes; the form shakes and a toast says Esc discards them. Esc still closes it.
-time: 2026-12-17T00:29:07.495104803+01:00
