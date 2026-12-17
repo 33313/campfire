@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"time"
@@ -16,6 +17,7 @@ func (s *Server) routes() {
 	s.handle("GET /api/instance/updates", s.getUpdates)
 	s.handle("POST /api/instance/updates", s.installUpdate)
 	s.handle("PUT /api/instance/updates", s.setUpdates)
+	s.handle("POST /api/instance/updates/check", s.checkUpdates)
 	s.handle("GET /api/themes", s.getThemes)
 	s.handle("PUT /api/themes/{scope}", s.setThemes)
 	s.handle("PUT /api/instance/appearance", s.setAppearance)
@@ -247,6 +249,16 @@ func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor
 	}
 	if err := s.svc.SetAutomaticUpdates(r.Context(), a, in.Automatic); err != nil {
 		return nil, err
+	}
+	return s.getUpdates(w, r, a)
+}
+
+func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if err := core.RequireInstanceAdmin(a); err != nil {
+		return nil, err
+	}
+	if s.Updates != nil {
+		s.Updates.Check(context.WithoutCancel(r.Context()))
 	}
 	return s.getUpdates(w, r, a)
 }

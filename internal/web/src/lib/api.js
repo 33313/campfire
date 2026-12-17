@@ -83,6 +83,7 @@ export const api = {
   getInstance: () => get("/api/instance"),
   getUpdates: () => get("/api/instance/updates"),
   installUpdate: () => post("/api/instance/updates"),
+  checkUpdates: () => post("/api/instance/updates/check"),
   setAutomaticUpdates: (automatic) => put("/api/instance/updates", { automatic }),
   suggestItems: (q, team) => get(`/api/items/suggestions?${new URLSearchParams(team ? { q, team } : { q })}`),
   addManualPull: (id, url) => post(`/api/items/${id}/pull-requests`, { url }),
