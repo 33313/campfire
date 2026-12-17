@@ -14,7 +14,9 @@ before the client and are not kept in step: background only.
 
 ## 1. Tokens
 
-Nothing in the interface uses a colour that is not on this list.
+Nothing in the interface uses a colour that is not on this list or mixed from it
+(`color-mix`), so a theme carries every shade. Highlights and shadows are black or white at low
+opacity.
 
 ### Surfaces and lines
 
@@ -188,6 +190,11 @@ not refused, when it stands less than 3:1 off `surface`, the floor every palette
   in the final state.
 - **Avatars are square.** A picture is cropped square; without one, initials on `border`.
   Unassigned is a dashed `border-strong` square, never a person glyph.
+- **Buttons and avatars stand off the page; they do not shine.** A filled button (primary,
+  destructive) has a flat fill, a 1px rim of its own colour mixed 60% with black, a faint top line,
+  a 1px dark outline and a short contact shadow; pressed, it darkens and sinks. A secondary button
+  is filled between `surface` and `border`. An avatar takes a top highlight and a 1px shadow, no
+  ring. No gradients and no glow.
 - **One button per action, in the place it acts.** Header actions are buttons, not an overflow menu.
   Buttons in a screen header are 28px; a dialog footer keeps 30px.
 - **Destructive is clay, and says what it costs.** A destructive dialog has a 1px `alert` edge and
@@ -240,8 +247,8 @@ over before anyone could wait for it. Nothing loops but the caret, and the fire 
 
 - Exits are instant or `quick`, never `glide`: nobody waits for a dismissed thing.
 - A card that changes column travels there, whoever moved it.
-- The product's only shadow is under a card or backlog row held in a drag (`0 10px 24px` at 50%
-  black).
+- The largest shadow is under a card or backlog row held in a drag (`0 10px 24px` at 50% black).
+  Buttons and avatars cast a contact shadow of 3px at most (§5); nothing else casts one.
 - A card reaching the final state feeds the fire: embers rise off it to the mark in the sidebar. It
   happens only for open work finished on the board. A rejected card burns away where it was, with
   no ember sent to the mark.
