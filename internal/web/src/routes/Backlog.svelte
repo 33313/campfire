@@ -1,10 +1,9 @@
 <script>
 
-  import { untrack, tick } from "svelte";
+  import { untrack } from "svelte";
 
   import { api, peek } from "../lib/api.js";
   import { latest } from "../lib/latest.js";
-  import { lift } from "../lib/ghost.js";
   import { app, viewsOn } from "../lib/state.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { onNotify, touches } from "../lib/stream.svelte.js";
@@ -157,20 +156,24 @@
   }
 
   let drag = $state(null);
-  let landing = $state([]);
-  let held = null, ghost = null, scrolling = 0, last = 0, pointer = { x: 0, y: 0 };
+  let scrolling = 0, last = 0, pointerY = 0;
   const EDGE = 48;
   const EDGE_SPEED = 1100;
+  const scroller = () => document.querySelector(".preview-layout > .body");
 
   function grab(item, e) {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest(".pick")) return;
     const ids = selected.includes(item.id) ? items.map((i) => i.id).filter((id) => selected.includes(id)) : [item.id];
-    drag = { ids, x: e.clientX, y: e.clientY, live: false, target: null };
-    held = e.currentTarget;
+    drag = { ids, x: e.clientX, y: e.clientY, scroll: scroller().scrollTop, dy: 0, live: false, target: null };
     addEventListener("pointermove", move);
     addEventListener("pointerup", release);
     addEventListener("pointercancel", cancel);
     addEventListener("keydown", escape);
+  }
+
+  function follow() {
+    drag.dy = pointerY - drag.y + scroller().scrollTop - drag.scroll;
+    drag.target = targetAt(pointerY);
   }
 
   function move(e) {
@@ -179,11 +182,9 @@
       drag.live = true;
       getSelection()?.removeAllRanges();
       document.body.classList.add("grabbing");
-      ghost = lift(held, drag.x, drag.y, drag.ids.length);
     }
-    ghost.move(e.clientX, e.clientY);
-    pointer = { x: e.clientX, y: e.clientY };
-    drag.target = targetAt(e.clientY);
+    pointerY = e.clientY;
+    follow();
     if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
   }
 
@@ -191,16 +192,16 @@
     if (!drag?.live) { scrolling = 0; last = 0; return; }
     const dt = last ? Math.min(now - last, 50) / 1000 : 0;
     last = now;
-    const body = document.querySelector(".preview-layout > .body");
+    const body = scroller();
     const r = body.getBoundingClientRect();
     const zone = Math.min(EDGE, r.height / 4);
-    const y = pointer.y;
+    const y = pointerY;
     const depth = y < r.top + zone ? (y - r.top - zone) / zone : y > r.bottom - zone ? (y - r.bottom + zone) / zone : 0;
     const by = Math.round(Math.sign(depth) * Math.min(1, Math.abs(depth)) ** 2 * EDGE_SPEED * dt);
     if (by) {
       const was = body.scrollTop;
       body.scrollTop += by;
-      if (body.scrollTop !== was) drag.target = targetAt(y);
+      if (body.scrollTop !== was) follow();
     }
     scrolling = requestAnimationFrame(autoscroll);
   }
@@ -253,28 +254,24 @@
   }
 
   async function drop(target, ids) {
-    const copy = ghost;
-    const home = ids.includes(+held.dataset.id) ? +held.dataset.id : ids[0];
-    ghost = null;
     const still = ids.filter((id) => items.some((i) => i.id === id));
-    if (target && still.length) {
-      landing = still;
-      let { after, before } = target;
-      try {
-        if (!before && column.cursor) {
-          const next = await api.getBacklog(teamId, asked(applied), column.cursor, 1);
-          before = next.items?.[0]?.id || 0;
-        }
-        for (const id of still) {
-          await api.rankItem(id, column.state.id, after, before);
-          after = id;
-        }
-      } catch (err) { failure(err); }
-      await load();
-      await tick();
-    }
-    await copy.land(document.querySelector(`.backlog-rows tr[data-id="${home}"]`)?.getBoundingClientRect());
-    landing = [];
+    if (!target || !still.length) return;
+    let { after, before } = target;
+    const moving = items.filter((i) => still.includes(i.id));
+    const rest = items.filter((i) => !still.includes(i.id));
+    const at = after ? rest.findIndex((i) => i.id === after) + 1 : 0;
+    column.items = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    try {
+      if (!before && column.cursor) {
+        const next = await api.getBacklog(teamId, asked(applied), column.cursor, 1);
+        before = next.items?.[0]?.id || 0;
+      }
+      for (const id of still) {
+        await api.rankItem(id, column.state.id, after, before);
+        after = id;
+      }
+    } catch (err) { failure(err); }
+    await load();
   }
 
   function openMenu(item, e) {
@@ -340,7 +337,8 @@
           <tbody>
             {#each items as item (item.id)}
               <tr class:selected={selected.includes(item.id)} class:focused={focused?.item.id === item.id}
-                  class:dragging={drag?.live && drag.ids.includes(item.id)} class:landing={landing.includes(item.id)}
+                  class:held={drag?.live && drag.ids.includes(item.id)}
+                  style:transform={drag?.live && drag.ids.includes(item.id) ? `translateY(${drag.dy}px)` : null}
                   data-id={item.id} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
                   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
                   onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}

@@ -444,17 +444,16 @@ img.avatar { object-fit: cover; }
   position: absolute; left: 10px; right: 10px; height: 2px; background: var(--accent);
   pointer-events: none; transition: top var(--snap) var(--ease-out);
 }
-.card.ghost, .row-ghost {
+.card.ghost {
   position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none;
   border-color: var(--border-strong); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
 }
-.row-ghost { background: var(--surface); border: 1px solid var(--border-strong); }
-.row-ghost table { table-layout: fixed; }
-.row-ghost td { border-bottom: 0; }
 .backlog-rows { position: relative; }
-.backlog-rows .drop-line { left: 0; right: 0; }
-.table tbody tr.dragging { opacity: 0.4; }
-.table tbody tr.landing { visibility: hidden; }
+.backlog-rows .drop-line { left: 0; right: 0; z-index: 2; }
+.table tbody tr.held {
+  position: relative; z-index: 1; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); transition: none;
+}
+.table tbody tr.held td { background: var(--surface); }
 .ghost-count {
   position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px;
   display: flex; align-items: center; justify-content: center;
