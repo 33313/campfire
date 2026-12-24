@@ -251,5 +251,5 @@ func (s *Server) getImage(w http.ResponseWriter, r *http.Request, a core.Actor) 
 	if err != nil {
 		return nil, err
 	}
-	return file{img.ContentType, img.Data}, nil
+	return img, nil
 }

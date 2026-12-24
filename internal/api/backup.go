@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -68,7 +67,7 @@ func (s *Server) deleteSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 	}
 	for _, snap := range snaps {
 		if filepath.Base(snap.Path) == r.PathValue("name") {
-			if err := os.Remove(snap.Path); err != nil {
+			if err := backup.Remove(snap.Path); err != nil {
 				return nil, backupErr(err)
 			}
 			return nil, nil

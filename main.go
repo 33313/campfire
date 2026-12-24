@@ -61,6 +61,7 @@ usage:
   campfire init                 write a configuration file with every setting in it
   campfire snapshot             take a snapshot now and exit
   campfire restore <snapshot>   replace the data file with a snapshot
+  campfire restore -allow-missing-media <snapshot>   recover with missing or damaged media
   campfire restore -at <time>   rebuild the data file as it was at a moment, from
                                 snapshots.replica ("latest" for the newest)
   campfire check                verify the database's integrity and exit
@@ -85,6 +86,7 @@ func run(args []string) error {
 	configPath := fs.String("config", "", "configuration file")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	at := fs.String("at", "", "restore: the moment to restore to")
+	partial := fs.Bool("allow-missing-media", false, "restore a snapshot with missing or damaged media")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -109,6 +111,9 @@ func run(args []string) error {
 
 	if *at != "" && command != "restore" {
 		return fmt.Errorf("-at is for restore, not %s", command)
+	}
+	if *partial && (command != "restore" || *at != "") {
+		return errors.New("-allow-missing-media requires a snapshot restore")
 	}
 
 	dir, err := filepath.Abs(*dataDir)
@@ -143,7 +148,7 @@ func run(args []string) error {
 		if len(rest) != 1 {
 			return errors.New("restore needs the path of a snapshot, or -at and a moment")
 		}
-		return restore(cfg, rest[0])
+		return restore(cfg, rest[0], *partial)
 	case "snapshot":
 		if err := requireNoArgs(command, rest); err != nil {
 			return err

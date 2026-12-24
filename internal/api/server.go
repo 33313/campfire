@@ -16,6 +16,7 @@ import (
 
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/forge"
+	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/stream"
 	"github.com/33313/campfire/internal/updates"
 )
@@ -75,6 +76,14 @@ func (s *Server) handle(pattern string, h handler) {
 		body, err := h(w, r, a)
 		if err != nil {
 			fail(w, err)
+			return
+		}
+		if media, ok := body.(store.MediaStream); ok {
+			w.Header().Set("Content-Type", media.ContentType)
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+			http.ServeContent(w, r, "", time.Time{}, media.Reader)
 			return
 		}
 		if f, ok := body.(file); ok {

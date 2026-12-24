@@ -35,9 +35,9 @@ func (s *Service) UploadImage(ctx context.Context, a Actor, data []byte, max int
 	return id, mapErr(err)
 }
 
-func (s *Service) Image(ctx context.Context, a Actor, id int64) (store.Image, error) {
+func (s *Service) Image(ctx context.Context, a Actor, id int64) (store.MediaStream, error) {
 	if err := requireUser(a); err != nil {
-		return store.Image{}, err
+		return store.MediaStream{}, err
 	}
 	img, err := store.ImageByID(ctx, s.DB.R, id)
 	return img, mapErr(err)
