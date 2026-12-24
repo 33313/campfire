@@ -33,7 +33,7 @@ use, then connecting your own tools.
 | Field | Notes |
 |---|---|
 | Title | Up to 300 characters. |
-| Description | Markdown and pictures. See [Text formatting](#text-formatting). |
+| Description | Markdown, images and videos. See [Text formatting](#text-formatting). |
 | Priority | `P1` (highest) to `P4`. Default `P3`. |
 | Planned end | Optional due date. |
 | Assignee | One person, or nobody. **(Me!)** assigns it to you. |
@@ -168,13 +168,19 @@ the edit.
 - HTML is shown as plain text.
 - Identifiers inside code are not linked.
 
-### Pictures
+### Media
 
-- **Paste** or **drop** an image into a description or a comment. It uploads and goes in at the
-  cursor as `![name](/api/images/12)`.
-- PNG, JPEG, GIF and WebP are accepted. The size limit is set by the instance, 10 MB by default.
-- Click a picture to open it full size.
-- Pictures from other sites are shown as links and never loaded.
+- **Paste** or **drop** a file into a description or comment. Saving starts the upload and
+  stores a link such as `![demo](/SOL-42/media/demo.webm)`. Keep the tab open. You can hide
+  the progress panel or retry a failed upload without submitting the text again.
+- **Media** on a ticket, bucket or preview lists uploads, including files from comments.
+  Editors can also upload directly. The default limits are 10 MB per PNG, JPEG, GIF or WebP
+  and 500 MB per MP4 or WebM. Download the file if the browser cannot play its codec.
+- Removing the last reference offers to delete the file. **Keep files** leaves it under
+  **Unused**. Only the uploader and instance administrators can delete a file. Deleting a
+  referenced file leaves its links in place. Copies in retained backups are preserved.
+- **Account → Unassigned media** lists older uploads without an item. External media stays
+  linked and is never loaded automatically.
 
 ## Filtering
 

@@ -43,6 +43,19 @@ func TestMigrateSharedAndUnreferencedImages(t *testing.T) {
 	if err := db.R.QueryRow(`SELECT count(*) FROM legacy_media_items WHERE media_id=9`).Scan(&links); err != nil || links != 2 {
 		t.Fatalf("shared references: %d, %v", links, err)
 	}
+	shared, err := MediaByID(t.Context(), db.R, 9)
+	if err != nil || shared.UploaderID != 1 || len(shared.References) != 2 || shared.URL != "/api/images/9" {
+		t.Fatal(shared, err)
+	}
+	for _, ref := range shared.References {
+		if got, err := MediaID(t.Context(), db.R, ref.Identifier, shared.Name); err != nil || got != shared.ID {
+			t.Fatal(ref, got, err)
+		}
+	}
+	orphan, err := MediaByID(t.Context(), db.R, 17)
+	if err != nil || orphan.UploaderID != 1 || len(orphan.References) != 0 || orphan.URL != "/api/images/17" {
+		t.Fatal(orphan, err)
+	}
 	for _, id := range []int64{9, 17} {
 		img, err := ImageByID(t.Context(), db.R, id)
 		if err != nil || img.ContentType != "image/png" {

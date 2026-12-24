@@ -228,9 +228,16 @@ CREATE TABLE media (
     status       TEXT NOT NULL CHECK (status IN ('pending', 'ready', 'deleted', 'missing')),
     legacy       INTEGER NOT NULL DEFAULT 0,
     created_at   INTEGER NOT NULL,
+    attempt      INTEGER NOT NULL DEFAULT 0,
+    touched      INTEGER NOT NULL DEFAULT 0,
+    owner        TEXT COLLATE NOCASE,
+    request_key  TEXT,
     UNIQUE (item_id, filename),
     CHECK (status != 'ready' OR (digest IS NOT NULL AND length(digest) = 64))
 ) STRICT;
+
+CREATE UNIQUE INDEX media_address ON media (owner, filename);
+CREATE UNIQUE INDEX media_request ON media (item_id, uploader_id, request_key);
 
 CREATE TABLE media_chunks (
     media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
@@ -244,6 +251,15 @@ CREATE TABLE legacy_media_items (
     media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
     PRIMARY KEY (item_id, media_id)
 ) STRICT;
+
+CREATE TABLE media_refs (
+    item_id    INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    comment_id INTEGER NOT NULL,
+    media_id   INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, comment_id, media_id)
+) STRICT;
+CREATE INDEX media_refs_file ON media_refs (media_id);
+CREATE INDEX media_pending ON media (touched) WHERE status = 'pending';
 
 CREATE TABLE forges (
     id             INTEGER PRIMARY KEY,

@@ -165,6 +165,7 @@ every setting in it, to `campfire.json` in the data directory:
   "mcp": { "enabled": false },
   "liveUpdates": { "hiddenTabGrace": "1m" },
   "images": { "maxMB": 10 },
+  "videos": { "maxMB": 500 },
   "updates": { "check": true }
 }
 ```
@@ -177,8 +178,10 @@ The file is read at startup; restart after editing it.
 - `mcp.enabled` turns on the agent interface. See [Agents (MCP)](#agents-mcp).
 - `liveUpdates.hiddenTabGrace` is how long a hidden browser tab keeps its live-update connection.
   The tab catches up when it is shown again.
-- `images.maxMB` limits a picture pasted into a description or comment. Pictures are stored in the
-  database; `0` turns them off.
+- `images.maxMB` and `videos.maxMB` limit each image and video upload, respectively. Set either
+  to `0` to disable those uploads. Files are stored in the database. If you limit request sizes
+  at a proxy, allow for the largest upload. Administration shows the last 30 server upload errors
+  since startup, including storage failures.
 - `updates.check` asks GitHub every three hours whether a newer release exists, and the
   administration screen says so. `false` turns it off. **Check now** in *Administration → Instance*
   asks once, whatever the setting.
@@ -207,6 +210,8 @@ image, mount a different volume instead.
   Older single-file snapshots still work. Unchanged files share space through hard links where
   the filesystem supports them. Otherwise each snapshot needs its own copy. Never edit files
   inside a snapshot: changing a linked file affects every snapshot that shares it.
+  If a media export fails, Campfire keeps the records and available files, reports the missing
+  IDs and skips pruning on that run. Check available disk space and take a new snapshot.
 - **Replica.** Set `snapshots.replica` to a directory, ideally a mount of another machine, and the
   write-ahead log is copied there within a second of each write, by
   [Litestream](https://litestream.io) running inside the server. You can then restore to any moment

@@ -4,12 +4,24 @@
   import { pictures } from "../lib/pictures.js";
 
   let { title, fields, explain = null, action = "Save", consequence = null,
-        destructive = false, wide = false, close } = $props();
+        destructive = false, wide = false, close, submit = null } = $props();
 
   let values = $state(untrack(() => Object.fromEntries(fields.map((f) => [f.name, f.value ?? ""]))));
+  let busy = $state(false);
+  let error = $state("");
+  async function save() {
+    if (busy) return;
+    busy = true;
+    try {
+      if (submit) await submit({ ...values });
+      close({ ...values });
+    } catch (err) {
+      error = err.message;
+    } finally { busy = false; }
+  }
 </script>
 
-<Dialog {title} {destructive} {wide} {close}>
+<Dialog {title} {destructive} {wide} close={(value) => !busy && close(value)}>
   {#snippet body()}
     {#each fields as f}
       {#if f.type === "checkbox"}
@@ -22,7 +34,7 @@
           <span class="field-label">{f.label}</span>
           {#if f.type === "textarea"}
             <textarea class="input" rows={f.rows || 5} placeholder={f.placeholder}
-                      bind:value={values[f.name]} use:pictures={f.pictures}></textarea>
+                      readonly={busy} bind:value={values[f.name]} use:pictures={!!f.pictures}></textarea>
           {:else if f.type === "select"}
             <select class="input" bind:value={values[f.name]}>
               {#each f.options as o}<option value={o.value}>{o.label}</option>{/each}
@@ -37,13 +49,14 @@
       {/if}
     {/each}
     {#if explain}<p class="explain">{explain}</p>{/if}
+    {#if error}<p class="field-error" role="alert">{error}</p>{/if}
   {/snippet}
   {#snippet footer()}
     {#if consequence}<span class="consequence">{consequence}</span>{/if}
     <div class="actions">
-      <button class="btn" onclick={() => close(undefined)}>Cancel</button>
+      <button class="btn" disabled={busy} onclick={() => close(undefined)}>Cancel</button>
       <button class="btn" class:primary={!destructive} class:destructive
-              onclick={() => close({ ...values })}>{action}</button>
+              disabled={busy} onclick={save}>{action}</button>
     </div>
   {/snippet}
 </Dialog>

@@ -22,6 +22,7 @@ type Config struct {
 	LiveUpdates LiveUpdates `json:"liveUpdates"`
 
 	Images Images `json:"images"`
+	Videos Images `json:"videos"`
 
 	Updates Updates `json:"updates"`
 }
@@ -63,6 +64,7 @@ func Default(dir string) Config {
 		},
 		LiveUpdates: LiveUpdates{HiddenTabGrace: "1m"},
 		Images:      Images{MaxMB: 10},
+		Videos:      Images{MaxMB: 500},
 		Updates:     Updates{Check: true},
 	}
 }
@@ -127,6 +129,9 @@ func (c Config) Validate() error {
 	}
 	if c.Images.MaxMB < 0 || c.Images.MaxMB > 100 {
 		return errors.New("images.maxMB must be between 0 and 100")
+	}
+	if c.Videos.MaxMB < 0 || c.Videos.MaxMB > 10240 {
+		return errors.New("videos.maxMB must be between 0 and 10240")
 	}
 	if c.Updates.Automatic && !c.Updates.Check {
 		return errors.New("updates.automatic requires updates.check")

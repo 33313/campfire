@@ -77,7 +77,12 @@ func snapshotRecords(ctx context.Context, db *store.DB, dest string, previous []
 		return err
 	}
 	defer out.Close()
-	tx, err := out.BeginTx(ctx, nil)
+	conn, err := out.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -94,12 +99,31 @@ func snapshotRecords(ctx context.Context, db *store.DB, dest string, previous []
 		UPDATE media SET status = 'missing' WHERE status IN ('ready', 'pending')`); err != nil {
 		return err
 	}
-	if err := snapshotMedia(ctx, tx, func(m medium) error {
-		return exportMedium(ctx, tx, m, dest+".media", previous)
-	}); err != nil {
+	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return tx.Commit()
+	files, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer files.Rollback()
+	var failed error
+	err = snapshotMedia(ctx, files, func(m medium) error {
+		if err := exportMedium(ctx, files, m, dest+".media", previous); err != nil {
+			os.Remove(filepath.Join(dest+".media", m.digest))
+			if failed == nil {
+				failed = fmt.Errorf("media %d: %w", m.id, err)
+			}
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		return err
+	}
+	if failed != nil {
+		return fmt.Errorf("%w: %w", errMediaUnavailable, failed)
+	}
+	return nil
 }
 
 func copyRecords(ctx context.Context, tx *sql.Tx) error {
@@ -260,13 +284,43 @@ func recoverMedia(work, source string, partial bool) ([]int64, error) {
 
 var errMediaUnavailable = errors.New("missing or damaged media")
 
+func MissingMedia(ctx context.Context, path string, deep bool) ([]int64, error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return checkMedia(ctx, db, path, deep)
+}
+
+func checkMedia(ctx context.Context, db *sql.DB, path string, deep bool) ([]int64, error) {
+	var manifest int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema WHERE name='snapshot_media'`).Scan(&manifest); err != nil || manifest == 0 {
+		return nil, err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var missing []int64
+	err = snapshotMedia(ctx, tx, func(m medium) error {
+		file := filepath.Join(path+".media", m.digest)
+		if !regularFile(file, m.size) || deep && !validDigest(ctx, file, m.digest) {
+			missing = append(missing, m.id)
+		}
+		return ctx.Err()
+	})
+	return missing, err
+}
+
 func importMedium(tx *sql.Tx, m medium, path string) error {
 	if !regularFile(path, m.size) {
 		return errMediaUnavailable
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errMediaUnavailable, err)
 	}
 	defer f.Close()
 	hash := sha256.New()

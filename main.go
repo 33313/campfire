@@ -260,6 +260,7 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	apiServer := api.New(svc, bus)
 	apiServer.HiddenTabGrace, _ = cfg.HiddenTabGrace()
 	apiServer.MaxImage = cfg.Images.MaxMB << 20
+	apiServer.MaxVideo = cfg.Videos.MaxMB << 20
 	apiServer.Snapshots = api.Snapshots{Snapshots: cfg.Snapshots,
 		Take: func(ctx context.Context) (backup.Snapshot, error) { return takeSnapshot(ctx, cfg, db) }}
 	apiServer.Updates = updates.New(buildVersion())
@@ -316,7 +317,10 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	} else {
 		log.Print("agent interface (MCP) is off; enable it in the configuration file")
 	}
-	mux.Handle("/", client)
+	webRoutes := http.NewServeMux()
+	webRoutes.Handle("GET /{identifier}/media/{filename}", apiServer)
+	webRoutes.Handle("/", client)
+	mux.Handle("/", webRoutes)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -438,15 +442,9 @@ func moveData(cfg config.Config, configPath, dir string) error {
 		return err
 	}
 	defer db.Close()
-	snap, err := backup.Take(context.Background(), db, dir)
-	if err != nil {
-		os.Remove(snap.Path)
-		return err
-	}
 	moved := cfg
 	moved.Database = filepath.Join(dir, "campfire.db")
-	if err := os.Rename(snap.Path, moved.Database); err != nil {
-		os.Remove(snap.Path)
+	if err := backup.CopyDatabase(context.Background(), db, moved.Database); err != nil {
 		return err
 	}
 	if movesSnapshots(cfg) {

@@ -27,6 +27,7 @@ type Snapshot struct {
 	Size     int64     `json:"size"`
 	Verified bool      `json:"verified"`
 	Version  int       `json:"version,omitempty"`
+	Missing  []int64   `json:"missing,omitempty"`
 }
 
 func Take(ctx context.Context, db *store.DB, dir string) (Snapshot, error) {
@@ -37,6 +38,25 @@ const beforeMigration = "before-migration-"
 
 func TakeBeforeMigration(ctx context.Context, db *store.DB, dir string) (Snapshot, error) {
 	return take(ctx, db, dir, beforeMigration)
+}
+
+func CopyDatabase(ctx context.Context, db *store.DB, target string) error {
+	work, err := os.MkdirTemp(filepath.Dir(target), ".move-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	tmp := filepath.Join(work, "campfire.db")
+	if _, err := db.W.ExecContext(ctx, `VACUUM INTO ?`, tmp); err != nil {
+		return err
+	}
+	if err := Verify(tmp); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, target)
 }
 
 func BeforeMigration(dir string, version int) string {
@@ -71,16 +91,25 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 		}
 		err = snapshotRecords(ctx, db, tmp, previous)
 	}
-	if err != nil {
+	exportErr := err
+	if err != nil && !errors.Is(err, errMediaUnavailable) {
 		return Snapshot{}, fmt.Errorf("snapshot: %w", err)
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		return Snapshot{}, err
 	}
 	info, err := os.Stat(tmp)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	snap := Snapshot{Path: path, Taken: info.ModTime(), Size: info.Size()}
-	if err := Verify(tmp); err != nil {
+	if err := Verify(tmp); err != nil && !errors.Is(err, errMediaUnavailable) {
 		return snap, fmt.Errorf("snapshot %s did not verify: %w", path, err)
+	} else if err != nil {
+		snap.Missing, err = MissingMedia(ctx, tmp, false)
+		if err != nil {
+			return Snapshot{}, err
+		}
 	}
 	if err := os.Rename(tmp+".media", path+".media"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Snapshot{}, err
@@ -88,6 +117,9 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 	if err := os.Rename(tmp, path); err != nil {
 		os.RemoveAll(path + ".media")
 		return Snapshot{}, err
+	}
+	if len(snap.Missing) > 0 {
+		return snap, fmt.Errorf("records saved at %s; missing media IDs %v: %w", path, snap.Missing, errors.Join(errMediaUnavailable, exportErr))
 	}
 	snap.Verified = true
 	return snap, nil
@@ -114,25 +146,12 @@ func Inspect(path string) (version int, err error) {
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
 		return 0, err
 	}
-	var manifest int
-	if err := db.QueryRow(`SELECT count(*) FROM sqlite_schema WHERE name = 'snapshot_media'`).Scan(&manifest); err != nil {
-		return 0, err
+	missing, err := checkMedia(context.Background(), db, path, false)
+	if err != nil {
+		return version, err
 	}
-	if manifest != 0 {
-		tx, err := db.Begin()
-		if err != nil {
-			return 0, err
-		}
-		defer tx.Rollback()
-		err = snapshotMedia(context.Background(), tx, func(m medium) error {
-			if !regularFile(filepath.Join(path+".media", m.digest), m.size) {
-				return errMediaUnavailable
-			}
-			return nil
-		})
-		if err != nil {
-			return version, err
-		}
+	if len(missing) != 0 {
+		return version, fmt.Errorf("%w: %v", errMediaUnavailable, missing)
 	}
 	return max(version, 1), nil
 }
@@ -223,7 +242,9 @@ func CopyAll(from, to string) error {
 			if err := copyFile(filepath.Join(s.Path+".media", entry), dst); err != nil {
 				return err
 			}
-			copied[entry] = dst
+			if validDigest(context.Background(), dst, entry) {
+				copied[entry] = dst
+			}
 		}
 		if err := copyFile(s.Path, path); err != nil {
 			return err

@@ -32,6 +32,8 @@ type Server struct {
 	Snapshots         Snapshots
 	Data              Data
 	MaxImage          int64
+	MaxVideo          int64
+	uploadErrors      uploadErrors
 	Updates           *updates.Checker
 	InstallUpdate     func(context.Context) error
 	UpdateUnavailable string

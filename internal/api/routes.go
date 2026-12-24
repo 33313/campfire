@@ -96,6 +96,14 @@ func (s *Server) routes() {
 	s.handle("DELETE /api/comments/{id}", s.deleteComment)
 	s.handle("POST /api/images", s.uploadImage)
 	s.handle("GET /api/images/{id}", s.getImage)
+	s.handle("GET /{identifier}/media/{filename}", s.getMedium)
+	s.handle("GET /api/items/{id}/media", s.gallery)
+	s.handle("GET /api/unassigned-media", s.gallery)
+	s.handle("POST /api/items/{id}/media", s.reserveMedium)
+	s.handle("PUT /api/uploads/{id}", s.uploadMedium)
+	s.handle("POST /api/media/delete", s.deleteMedia)
+	s.handle("GET /api/upload-errors", s.listUploadErrors)
+	s.handle("DELETE /api/upload-errors/{id}", s.dismissUploadError)
 	s.handle("GET /api/lookup/{identifier}", s.lookup)
 	s.handle("GET /api/labels", s.listLabels)
 
@@ -141,6 +149,7 @@ func (s *Server) getInstance(w http.ResponseWriter, r *http.Request, a core.Acto
 		"iconSets":       sets,
 		"hiddenTabGrace": s.HiddenTabGrace.Milliseconds(),
 		"imageMaxSize":   s.MaxImage,
+		"videoMaxSize":   s.MaxVideo,
 		"theme":          theme,
 	}, nil
 }

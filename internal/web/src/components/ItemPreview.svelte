@@ -18,6 +18,7 @@
   import Markdown from "./Markdown.svelte";
   import TitleField from "./TitleField.svelte";
   import DescriptionField from "./DescriptionField.svelte";
+  import MediaButton from "./MediaButton.svelte";
   import { openModal, failure } from "../lib/ui.svelte.js";
   import { assigneeOptions, priorityOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
@@ -35,22 +36,26 @@
 
   let tab = $state("comments");
   let newComment = $state("");
+  let posting = $state(false);
   ensure("bucket");
 
   async function addComment() {
-    if (!newComment.trim()) return;
+    if (!newComment.trim() || posting) return;
     const body = newComment;
-    newComment = "";
+    posting = true;
     try {
       await api.addComment(it.id, body);
+      if (newComment === body) newComment = "";
       await onchange();
     } catch (err) { failure(err); }
+    finally { posting = false; }
   }
 
   async function patch(body) {
     try {
-      await api.updateItem(it.id, { ...body, version: it.version });
+      const saved = await api.updateItem(it.id, { ...body, version: it.version });
       await onchange();
+      return saved;
     } catch (err) { failure(err); }
   }
 
@@ -79,6 +84,7 @@
   <div style="display:flex;align-items:center;gap:8px">
     <PriorityGlyph level={it.priority} />
     <a class="ident" style="color:var(--accent)" href="/{it.identifier}">{it.identifier}</a>
+    <MediaButton item={it} />
     <button class="btn quiet small" style="margin-left:auto" aria-label="Close" onclick={onclose}>
       <Icon body={NAV.close} size={11} />
     </button>
@@ -195,7 +201,7 @@
     <div>
       <textarea class="input" rows="2" placeholder="Write a comment…" aria-label="Comment"
                 style="width:100%" bind:value={newComment} use:pictures></textarea>
-      <button class="btn primary" style="margin-top:6px" onclick={addComment}>Comment</button>
+      <button class="btn primary" disabled={posting} style="margin-top:6px" onclick={addComment}>Comment</button>
     </div>
   {:else}
     <div class="aside-activity">

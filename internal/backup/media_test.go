@@ -49,6 +49,29 @@ func testMedia(t testing.TB, db *store.DB, id, chunks int) string {
 	return digest
 }
 
+func TestDamagedUploadDoesNotPreventRecordBackup(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	seed(t, db, "preserve")
+	testMedia(t, db, 1, 4)
+	testMedia(t, db, 2, 1)
+	if _, err := db.W.Exec(`UPDATE media_chunks SET data=zeroblob(length(data)) WHERE media_id=2`); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := Take(t.Context(), db, t.TempDir())
+	if !errors.Is(err, errMediaUnavailable) || snap.Verified || len(snap.Missing) != 1 || snap.Missing[0] != 2 {
+		t.Fatalf("snapshot: %+v %v", snap, err)
+	}
+	target := filepath.Join(t.TempDir(), "recovered.db")
+	if _, err := RestoreWithMedia(snap.Path, target, true); err != nil {
+		t.Fatal(err)
+	}
+	checkRecovery(t, target, 1)
+}
+
 func TestMediaSnapshots(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
 	if err != nil {

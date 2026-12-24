@@ -83,6 +83,11 @@ func TestMovingTheDataDirectory(t *testing.T) {
 	if _, err := core.New(db).Bootstrap(context.Background(), "root", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
+	png := "\x89PNG\r\n\x1a\n"
+	image, err := core.New(db).UploadImage(t.Context(), core.Actor{UserID: 1, IsAdmin: true}, strings.NewReader(png), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
 	snap, err := backup.Take(context.Background(), db, cfg.Snapshots.Dir)
 	db.Close()
 	if err != nil {
@@ -113,6 +118,10 @@ func TestMovingTheDataDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	needs, err := core.New(db).NeedsBootstrap(context.Background())
+	var data []byte
+	if err := db.R.QueryRow(`SELECT data FROM media_chunks WHERE media_id=?`, image).Scan(&data); err != nil || string(data) != png {
+		t.Fatalf("the moved database lost its upload: %v", err)
+	}
 	db.Close()
 	if err != nil || needs {
 		t.Fatalf("the moved database lost its account: %v", err)

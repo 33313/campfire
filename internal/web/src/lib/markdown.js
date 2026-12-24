@@ -19,6 +19,17 @@ export function markdown(text, anchors = false) {
     if (away(img.getAttribute("src"))) {
       a.textContent = img.alt || img.src;
       img.replaceWith(a);
+    } else if (/^\/[a-z0-9]+-\d+\/media\/[\w.-]+\.(mp4|webm)$/i.test(new URL(img.src, location.href).pathname)) {
+      const video = document.createElement("video");
+      video.setAttribute("src", img.getAttribute("src"));
+      video.controls = true;
+      video.preload = "none";
+      video.setAttribute("aria-label", img.alt || "Video");
+      a.textContent = "Download video";
+      a.download = "";
+      a.target = "_blank";
+      if (img.closest("a")) img.replaceWith(video);
+      else img.replaceWith(video, a);
     } else if (!img.closest("a")) {
       img.loading = "lazy";
       Object.assign(a, { target: "_blank", title: img.alt });
@@ -27,7 +38,9 @@ export function markdown(text, anchors = false) {
     }
   }
   for (const a of page.querySelectorAll("a[href]")) {
-    if (away(a.getAttribute("href"))) Object.assign(a, { target: "_blank", rel: "noopener noreferrer" });
+    if (away(a.getAttribute("href")) || /^\/(?:[a-z0-9]+-\d+\/media|api\/images)\//i.test(a.pathname)) {
+      Object.assign(a, { target: "_blank", rel: "noopener noreferrer" });
+    }
   }
 
   const codes = app.allTeams.map((team) => team.shortCode);

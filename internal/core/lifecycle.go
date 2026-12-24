@@ -218,6 +218,9 @@ func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, rel
 	if err != nil {
 		return store.Item{}, err
 	}
+	if _, err := store.SyncMedia(ctx, t.Tx, created.ID, 0, created.Description); err != nil {
+		return store.Item{}, err
+	}
 	if err := t.log(ctx, store.Event{Kind: store.EvItemCreated, Entity: "item",
 		EntityID: created.ID, ItemID: created.ID, TeamID: created.TeamID,
 		NewValue: created.Title, Field: relationField(relation), OldValue: src.Identifier}); err != nil {

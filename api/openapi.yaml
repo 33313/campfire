@@ -9,6 +9,14 @@ info:
     Agent tokens do not authenticate this API; they authenticate the MCP
     endpoint only, which is what makes the agent exclusions a property of the
     interface rather than a second permission model.
+
+    Item creation and edits and comment creation and edits accept an optional
+    media object. Each entry in media.uploads has a name and a key such as
+    /pending/123-1 used as a Markdown destination in the submitted text.
+    With media present the response is {result, media}: result is the saved
+    item or comment, media.uploads adds id and url for each reserved file,
+    and media.unused lists newly unreferenced files the caller can delete.
+    Without media the original response shape is unchanged.
 servers:
   - url: /
 security:
@@ -18,7 +26,7 @@ paths:
   /api/instance:
     get:
       operationId: getInstance
-      summary: Whether the instance needs its first account, the icon and colour sets, the instance's own icon sets and how they are all offered, the browser tab's title and icon address (empty for Campfire's), how long a hidden tab keeps its stream, and the largest picture it takes
+      summary: Bootstrap status, appearance, stream grace period, imageMaxSize and videoMaxSize in bytes
       x-agent: false
       security: []
       responses:
@@ -810,14 +818,96 @@ paths:
       operationId: deleteComment
       summary: Delete a comment
       x-agent: false
-      parameters: [{ $ref: "#/components/parameters/Id" }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: media, in: query, schema: { type: boolean } }
       responses:
+        "200": { description: Newly unused files when media is requested }
         "204": { description: Deleted }
 
+  /{identifier}/media/{filename}:
+    get:
+      operationId: getItemMedia
+      x-agent: false
+      summary: Read an authenticated item file, optionally using an HTTP byte range
+      parameters:
+        - { name: identifier, in: path, required: true, schema: { type: string } }
+        - { name: filename, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Complete image or video }
+        "206": { description: Requested bytes }
+        "416": { description: Invalid range }
+  /api/items/{id}/media:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      operationId: getGallery
+      x-agent: false
+      summary: List up to 50 media files after an ID with current references and total count
+      parameters:
+        - { name: after, in: query, schema: { type: integer } }
+        - { name: countOnly, in: query, schema: { type: boolean } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      operationId: reserveMedia
+      x-agent: false
+      summary: Reserve a unique name for an item upload and return its ID and URL
+      description: Pass name and an optional key. Reusing the key for this item and uploader returns the original reservation.
+      requestBody: { $ref: "#/components/requestBodies/Json" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/unassigned-media:
+    get:
+      operationId: unassignedMedia
+      x-agent: false
+      summary: Unassigned uploads managed by this user
+      parameters:
+        - { name: after, in: query, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/uploads/{id}:
+    put:
+      operationId: uploadMedia
+      x-agent: false
+      summary: Publish a reserved image or video; retry with the same ID
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          image/*: { schema: { type: string, format: binary } }
+          video/mp4: { schema: { type: string, format: binary } }
+          video/webm: { schema: { type: string, format: binary } }
+      responses:
+        "204": { description: Published }
+  /api/media/delete:
+    post:
+      operationId: deleteMedia
+      x-agent: false
+      summary: Delete unused files by IDs; force permits one confirmed referenced file
+      requestBody: { $ref: "#/components/requestBodies/Json" }
+      responses:
+        "204": { description: Deleted }
+        "409": { description: Still referenced }
+  /api/upload-errors:
+    get:
+      operationId: listUploadErrors
+      x-agent: false
+      summary: Recent server upload failures for instance administrators
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /api/upload-errors/{id}:
+    delete:
+      operationId: dismissUploadError
+      x-agent: false
+      summary: Dismiss a server upload failure
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Dismissed }
   /api/images:
     post:
       operationId: uploadImage
-      summary: Upload a picture to paste into a description or a comment. The body is the picture itself; the reply is its id and the address Markdown names it by
+      deprecated: true
+      summary: Legacy unassigned image upload. Returns the ID and image URL.
       x-agent: false
       requestBody:
         required: true

@@ -1,4 +1,5 @@
 <script>
+  import MediaButton from "../components/MediaButton.svelte";
 
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
@@ -95,6 +96,7 @@
   <ScreenHeader title="Account"
                 sub="{app.user.username} · {app.user.isAdmin ? 'instance administrator' : 'member'}">
     {#snippet right()}
+      <MediaButton />
       <a class="btn small" href="/users/{app.user.username}">Your profile</a>
     {/snippet}
   </ScreenHeader>

@@ -20,22 +20,16 @@ type Image struct {
 	Data        []byte
 }
 
-func CreateImage(ctx context.Context, q Q, uploaderID int64, img Image, now int64) (int64, error) {
+func ReserveImage(ctx context.Context, q Q, uploaderID int64, kind string, now int64) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx, `
-		INSERT INTO media (uploader_id, filename, content_type, size, digest, status, legacy, created_at)
-		VALUES (?, '', ?, ?, ?, 'ready', 1, ?) RETURNING id`,
-		uploaderID, img.ContentType, len(img.Data), fmt.Sprintf("%x", sha256.Sum256(img.Data)), now).Scan(&id)
+		INSERT INTO media (uploader_id, filename, content_type, size, status, legacy, created_at, touched)
+		VALUES (?, '', ?, 0, 'pending', 1, ?, ?) RETURNING id`, uploaderID, kind, now, now).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE media SET filename = ? WHERE id = ?`, imageName(id, img.ContentType), id); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE media SET filename = ? WHERE id = ?`, imageName(id, kind), id); err != nil {
 		return 0, err
-	}
-	for off := 0; off < len(img.Data); off += MediaChunkSize {
-		if err := PutChunk(ctx, q, id, off/MediaChunkSize, img.Data[off:min(off+MediaChunkSize, len(img.Data))]); err != nil {
-			return 0, err
-		}
 	}
 	return id, nil
 }
