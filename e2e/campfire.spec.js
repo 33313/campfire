@@ -521,7 +521,7 @@ test("a new item keeps its text while a failed media upload is retried", async (
   await page.goto(`/${team.shortCode}-1`);
   await expect(page.locator(".prose")).toContainText("See this:");
   await expect(page.locator(".prose img")).toHaveAttribute("src", `/${team.shortCode}-1/media/image.png`);
-  await expect(page.getByRole("button", { name: "Media · 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gallery", exact: true })).toBeVisible();
 });
 
 test("a picture pasted into a description or a comment is uploaded and drawn", async ({ page }) => {
@@ -547,7 +547,7 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
   await page.getByRole("button", { name: "Delete comment" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Keep files" }).click();
-  await page.getByRole("button", { name: "Media · 2" }).click();
+  await page.getByRole("button", { name: "Gallery", exact: true }).click();
   await page.getByRole("button", { name: "Unused 1" }).click();
   await expect(page.locator(".dialog .entry")).toHaveCount(1);
   await page.getByRole("button", { name: "Close", exact: true }).last().click();

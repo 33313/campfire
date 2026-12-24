@@ -27,10 +27,10 @@
 
 <div>
   {#if description.base && !writing && !description.changed}
-    <Markdown class="prose bare-read" {style} text={description.base}
+    <Markdown class="prose bare-read" {style} {item} text={description.base}
               tabindex="0" aria-label="Description" title="Click to edit"
-              onclick={(e) => !e.target.closest("a, video") && (writing = true)}
-              onkeydown={(e) => e.key === "Enter" && (e.preventDefault(), (writing = true))} />
+              onclick={(e) => !e.target.closest("a, button, video") && (writing = true)}
+              onkeydown={(e) => e.target === e.currentTarget && e.key === "Enter" && (e.preventDefault(), (writing = true))} />
   {:else}
     <textarea class="bare prose" rows="1" {style} aria-label="Description"
               placeholder="No description." bind:value={description.value} readonly={saving}

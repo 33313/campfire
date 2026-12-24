@@ -504,7 +504,7 @@
                       <button class="btn quiet small" onclick={() => deleteComment(c)}>Delete comment</button>
                     {/if}
                   </div>
-                  <Markdown class="comment-body" text={c.body} />
+                  <Markdown class="comment-body" {item} text={c.body} />
                 </div>
               </div>
             {:else}

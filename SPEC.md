@@ -190,7 +190,8 @@ individually and continue with the other items.
 Every ticket and bucket has a gallery. Authenticated users can view and download its files.
 Editors can upload directly or through descriptions. Anyone who can comment can attach media
 to a comment. List each upload once with its filename, type, size, uploader, date and current
-references, including references from other items.
+references, including references from other items. Selecting an inline image opens the gallery
+with that image selected.
 
 - Use `/<identifier>/media/<filename>` and Markdown such as `![demo](/SOL-42/media/demo.webm)`.
   Assign safe, distinct names within the item. Never reuse an address, even after deletion.
@@ -200,11 +201,13 @@ references, including references from other items.
   legacy files. Migration MUST NOT discard files or rewrite history.
 - Accept PNG, JPEG, GIF, WebP, MP4 and WebM. Validate content and size on the server.
   `images.maxMB` defaults to 10. `videos.maxMB` defaults to 500. Zero disables the corresponding
-  uploads. Display external media as links without fetching it. Use native playback with controls,
-  no autoplay and a download option for unsupported codecs.
+  uploads. Display external media as links without fetching it. Preload video metadata for inline
+  previews. Use native playback with controls and no autoplay. Offer downloads in the gallery.
 - Paste and drop insert references at the caret. For new items, defer transfer until submission.
   Save the item and its text independently of upload completion. Show pending files, progress
   and failures. Allow retry without duplicating an item, comment or file or overwriting newer edits.
+  An incomplete upload can be replaced at the same URL with another supported image or video of
+  the same kind. Recovery of previously published media verifies the original bytes.
   Distinguish connection failures from server failures. Direct users to an administrator for server
   errors and show administrators actionable diagnostics without exposing sensitive data.
 - Store media in bounded chunks in the live database. Support byte ranges. Upload and download

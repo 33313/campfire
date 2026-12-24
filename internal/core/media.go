@@ -305,6 +305,14 @@ func readPart(body io.Reader, buf []byte) (int, error) {
 }
 
 func (s *Service) UploadMedia(ctx context.Context, a Actor, id int64, body io.Reader, imageLimit, videoLimit int64) error {
+	return s.uploadMedia(ctx, a, id, body, imageLimit, videoLimit, false)
+}
+
+func (s *Service) ReplaceMedia(ctx context.Context, a Actor, id int64, body io.Reader, imageLimit, videoLimit int64) error {
+	return s.uploadMedia(ctx, a, id, body, imageLimit, videoLimit, true)
+}
+
+func (s *Service) uploadMedia(ctx context.Context, a Actor, id int64, body io.Reader, imageLimit, videoLimit int64, replace bool) error {
 	if err := requireUser(a); err != nil {
 		return err
 	}
@@ -326,8 +334,23 @@ func (s *Service) UploadMedia(ctx context.Context, a Actor, id int64, body io.Re
 	kind := http.DetectContentType(buf[:n])
 	extensions := map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".png": "image/png",
 		".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm"}
-	if extensions[path.Ext(m.Name)] != kind {
-		return invalidField("file", "the file contents do not match its format")
+	expected := extensions[path.Ext(m.Name)]
+	if m.ContentType != "" {
+		expected = m.ContentType
+	}
+	if expected != kind {
+		if !replace {
+			return invalidField("file", "the file contents do not match its format")
+		}
+		if m.ContentType != "" {
+			return invalidField("file", "select the original file to recover missing media")
+		}
+		switch {
+		case strings.HasPrefix(expected, "video/") && (kind == "video/mp4" || kind == "video/webm"):
+		case strings.HasPrefix(expected, "image/") && (kind == "image/jpeg" || kind == "image/png" || kind == "image/gif" || kind == "image/webp"):
+		default:
+			return invalidField("file", "choose a supported replacement of the same kind: image or video")
+		}
 	}
 	limit := imageLimit
 	if strings.HasPrefix(kind, "video/") {

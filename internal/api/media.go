@@ -54,7 +54,11 @@ func (s *Server) uploadMedium(w http.ResponseWriter, r *http.Request, a core.Act
 	if err != nil {
 		return nil, err
 	}
-	err = s.svc.UploadMedia(r.Context(), a, id, r.Body, s.MaxImage, s.MaxVideo)
+	upload := s.svc.UploadMedia
+	if queryBool(r, "replace") {
+		upload = s.svc.ReplaceMedia
+	}
+	err = upload(r.Context(), a, id, r.Body, s.MaxImage, s.MaxVideo)
 	if r.Context().Err() != nil {
 		return nil, err
 	}

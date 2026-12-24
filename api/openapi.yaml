@@ -870,7 +870,10 @@ paths:
       operationId: uploadMedia
       x-agent: false
       summary: Publish a reserved image or video; retry with the same ID
-      parameters: [{ $ref: "#/components/parameters/Id" }]
+      description: Replacement allows another supported format of the same media kind for an unpublished item upload. The URL stays the same.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: replace, in: query, schema: { type: boolean } }
       requestBody:
         required: true
         content:

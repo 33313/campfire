@@ -8,7 +8,7 @@
   import { onNotify } from "../lib/stream.svelte.js";
   import { acceptedName, insert, queue, transfers } from "../lib/uploads.svelte.js";
 
-  let { item, editor, close } = $props();
+  let { item, editor, initialURL = "", close } = $props();
   let files = $state([]);
   let picked = $state(null);
   let unused = $state(false);
@@ -19,9 +19,20 @@
   let request = 0;
   const free = (file) => !file.references.length;
   let visible = $derived(unused ? files.filter(free) : files);
-  let file = $derived(visible.find((f) => f.id === picked) || visible[0]);
+  let file = $derived(visible.find((f) => picked === null
+    ? f.url === initialURL || initialURL === `/api/images/${f.id}`
+    : f.id === picked) || visible[0]);
+  let references = $derived([...new Set(file?.references.map((ref) => ref.identifier))]);
+  let recovery = $derived(Boolean(file?.contentType));
+  let replacementTypes = $derived(recovery ? file.contentType : /\.(mp4|webm)$/i.test(file?.name || "")
+    ? "video/mp4,video/webm" : "image/png,image/jpeg,image/gif,image/webp");
   const size = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`;
   const markdown = (f) => `![${f.name}](${f.url})`;
+  function downloadName(f) {
+    const ext = f.contentType.split("/")[1];
+    if (!ext || (ext === "jpeg" && f.name.endsWith(".jpg"))) return f.name;
+    return f.name.replace(/\.[^.]+$/, `.${ext}`);
+  }
 
   async function load() {
     const mine = ++request;
@@ -51,7 +62,7 @@
   }
   function recover(f) {
     const source = replacement.files[0];
-    if (source && acceptedName(source)) queue(source, { id: f.id, url: f.url });
+    if (source && acceptedName(source)) queue(source, { id: f.id, url: f.url, replace: true });
     replacement.value = "";
   }
   async function remove(f) {
@@ -73,7 +84,7 @@
   }
 </script>
 
-<Dialog title={item ? `Media · ${item.identifier}` : "Unassigned media"} width="880px" {close}>
+<Dialog title={item ? `Gallery · ${item.identifier}` : "Unassigned media"} width="880px" {close}>
   {#snippet body()}
     <div class="tools">
       <button class="btn small" aria-pressed={!unused} onclick={() => unused = false}>All {files.length}</button>
@@ -103,7 +114,7 @@
           <div class="preview">
             {#key file.id}
               {#if file.status !== "ready" || !file.url}
-                {file.status === "pending" ? "Waiting for upload" : "Media unavailable"}
+                {file.status === "pending" ? "Upload incomplete" : "Media unavailable"}
               {:else if file.contentType.startsWith("video/")}
                 <video src={file.url} controls preload="metadata"><track kind="captions" /></video>
               {:else}
@@ -113,20 +124,23 @@
           </div>
           <strong>{file.name}</strong>
           <div class="explain">{file.contentType} · {size(file.size)} · {file.uploader} · {when(file.createdAt, true)}</div>
-          <div class="refs">
-            {#each file.references as ref}
-              <a href="/{ref.identifier}" onclick={() => close()}>{ref.identifier} · {ref.commentId ? `Comment #${ref.commentId}` : "Description"}</a>
+          <div class="refs explain">
+            {#if references.length}
+              Referenced in:
+              {#each references as identifier, i}
+                <a href="/{identifier}" onclick={() => close()}>{identifier}</a>{i < references.length - 1 ? ", " : ""}
+              {/each}
             {:else}
-              <span class="explain">No references</span>
-            {/each}
+              No references
+            {/if}
           </div>
           <div class="tools">
             {#if file.status !== "ready" && file.url && app.user.id === file.uploaderId}
-              <input hidden type="file" bind:this={replacement} onchange={() => recover(file)} />
-              <button class="btn small" onclick={() => replacement.click()}>Retry with original file</button>
+              <input hidden type="file" accept={replacementTypes} bind:this={replacement} onchange={() => recover(file)} />
+              <button class="btn small" onclick={() => replacement.click()}>{recovery ? "Recover original file" : "Choose a replacement file"}</button>
             {/if}
             {#if file.url && file.status === "ready"}
-              <a class="btn small" download={file.name} href={file.url} target="_blank" rel="noopener">Download</a>
+              <a class="btn small" download={downloadName(file)} href={file.url} target="_blank" rel="noopener">Download</a>
               <button class="btn small" onclick={() => copy(location.origin + file.url)}>Copy link</button>
               <button class="btn small" onclick={() => copy(markdown(file))}>Copy Markdown</button>
               {#if editor?.isConnected}
@@ -160,5 +174,5 @@
   .viewer { min-width:0; overflow-wrap:anywhere }
   .preview { margin-bottom:12px; height:min(34vh,300px); display:grid; place-items:center; background:var(--sunk) }
   .preview img,.preview video { max-width:100%; max-height:min(34vh,300px) }
-  .refs { display:flex; flex-wrap:wrap; gap:10px; max-height:80px; overflow:auto; margin:12px 0 }
+  .refs { max-height:80px; overflow:auto; margin:10px 0 }
 </style>

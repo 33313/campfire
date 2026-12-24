@@ -173,7 +173,8 @@ the edit.
 - **Paste** or **drop** a file into a description or comment. Saving starts the upload and
   stores a link such as `![demo](/SOL-42/media/demo.webm)`. Keep the tab open. You can hide
   the progress panel or retry a failed upload without submitting the text again.
-- **Media** on a ticket, bucket or preview lists uploads, including files from comments.
+- **Gallery** on a ticket, bucket or preview lists uploads, including files from comments.
+  Choose a replacement file for an incomplete upload. The saved links continue to work.
   Editors can also upload directly. The default limits are 10 MB per PNG, JPEG, GIF or WebP
   and 500 MB per MP4 or WebM. Download the file if the browser cannot play its codec.
 - Removing the last reference offers to delete the file. **Keep files** leaves it under

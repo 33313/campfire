@@ -16,20 +16,31 @@ export function markdown(text, anchors = false) {
 
   for (const img of page.querySelectorAll("img")) {
     const a = Object.assign(document.createElement("a"), { href: img.src });
+    const path = a.pathname;
+    const attachment = /^\/(?:[a-z0-9]+-\d+\/media\/[\w.-]+|api\/images\/\d+)$/i.test(path);
     if (away(img.getAttribute("src"))) {
       a.textContent = img.alt || img.src;
       img.replaceWith(a);
-    } else if (/^\/[a-z0-9]+-\d+\/media\/[\w.-]+\.(mp4|webm)$/i.test(new URL(img.src, location.href).pathname)) {
+    } else if (attachment && /\.(mp4|webm)$/i.test(path)) {
       const video = document.createElement("video");
       video.setAttribute("src", img.getAttribute("src"));
       video.controls = true;
-      video.preload = "none";
+      video.preload = "metadata";
+      video.dataset.mediaPath = path;
       video.setAttribute("aria-label", img.alt || "Video");
-      a.textContent = "Download video";
-      a.download = "";
-      a.target = "_blank";
-      if (img.closest("a")) img.replaceWith(video);
-      else img.replaceWith(video, a);
+      img.replaceWith(video);
+    } else if (attachment) {
+      const link = img.closest("a");
+      const control = link || document.createElement("button");
+      if (!link) {
+        control.type = "button";
+        img.replaceWith(control);
+        control.append(img);
+      }
+      control.classList.add("media-image");
+      control.dataset.galleryFile = path;
+      control.setAttribute("aria-label", `Open ${img.alt || "image"} in gallery`);
+      img.loading = "lazy";
     } else if (!img.closest("a")) {
       img.loading = "lazy";
       Object.assign(a, { target: "_blank", title: img.alt });

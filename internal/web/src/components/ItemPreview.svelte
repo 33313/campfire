@@ -192,7 +192,7 @@
             <b><a href="/users/{c.authorName}">{c.authorName}</a></b>
             <time>{when(c.createdAt)}</time>
           </div>
-          <Markdown class="comment-body" text={c.body} />
+          <Markdown class="comment-body" item={it} text={c.body} />
         </div>
       {:else}
         <div class="explain">No comments yet.</div>

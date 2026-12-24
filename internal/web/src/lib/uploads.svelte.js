@@ -94,6 +94,9 @@ export async function offerDeletion(files) {
 }
 
 export function queue(file, upload, itemId) {
+  if (upload?.replace) {
+    transfers.files = transfers.files.filter((job) => !(job.error && job.upload?.id === upload.id));
+  }
   const key = `${Date.now()}-${++sequence}-${Math.random().toString(36).slice(2)}`;
   transfers.files.push({ file, upload, itemId, key, progress: 0, error: "", done: false });
   transfers.hidden = false;
@@ -109,7 +112,7 @@ export function retry(job) {
 function transfer(job) {
   return new Promise((resolve, reject) => {
     const req = new XMLHttpRequest();
-    req.open("PUT", `/api/uploads/${job.upload.id}`);
+    req.open("PUT", `/api/uploads/${job.upload.id}${job.upload.replace ? "?replace=true" : ""}`);
     req.responseType = "json";
     req.upload.onprogress = (e) => {
       if (e.lengthComputable) job.progress = e.loaded / e.total;
