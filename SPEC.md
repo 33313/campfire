@@ -132,8 +132,6 @@ nothing to be an attribute of.
 | **Team administrator** | Manage one team: membership, work states, team name, picture and description, archival of the team's items. |
 | **Member** | Create and edit tickets in teams they belong to. View and comment on any item. |
 
-Instance administrator WILL apply globally.
-
 A user MAY belong to any number of teams, with a different role in each.
 
 ### 5.3 Teams
@@ -152,30 +150,27 @@ A team's short code MUST NOT change after creation.
 
 ### 6.1 Fields
 
-Every item, ticket or bucket, has:
-
 | Field | Notes |
 |---|---|
-| Identifier | Permanent. See [§6.3](#63-identifiers). |
-| Title | Required. |
-| Description | Markdown. |
+| Identifier | See [§6.3](#63-identifiers). |
+| Title | |
+| Description | Supports Markdown and images. |
 | Reporter | Set automatically to the creating user; immutable. |
-| Assignee | Optional, single, empty by default. Never inferred from the reporter. |
+| Assignee | Optional, single, empty by default. |
 | Priority | `P1`–`P4`, default `P3`. |
-| Icon | Buckets only. A built-in icon or one of the instance's own ([§6.2](#62-buckets)). A ticket WILL NOT have one. |
+| Icon | Tickets WILL NOT have an icon. See ([§6.2](#62-buckets)). |
 | Work state | From the owning team's states. |
-| Planned end | Optional date. |
+| Planned end | Optional. |
 | Actual start | Set automatically on the item's first move out of the default state. |
 | Actual end | Set automatically on entering a terminal state. Cleared on leaving one. |
 | Labels | Zero or more. See [§8.1](#81-labels). |
 | Relations | Zero or more. See [§8.2](#82-relations). |
-| Comments | Markdown, flat, editable. |
-| Rank | Position within a board column. See [§9.3](#93-ordering). |
+| Comments | Supports Markdown and images. |
+| Rank | Position within a column. See [§9.3](#93-ordering). |
 
-**Pictures.** A description or a comment may show pictures pasted or dropped into it. Each is
-uploaded on its own and named in the Markdown by its address, `![name](/api/images/12)`, so the
-text stays the one thing that is edited, logged and copied. Pictures are kept in the database, so a
-backup is still one file, and readable by every authenticated user, like the text that shows them.
+A description or a comment may show images pasted or dropped into it. Each is uploaded through 
+the API and named in the Markdown by its address, `![name](/api/images/12)`, so the text stays 
+as the source of truth. Pictures are kept in the database. 
 
 - A picture MUST be PNG, JPEG, GIF or WebP, decided from its bytes, never from what the client
   says it sent.
