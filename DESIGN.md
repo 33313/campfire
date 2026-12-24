@@ -1,22 +1,12 @@
 # Campfire — Design rules
 
-The rules the interface follows: tokens, type, geometry, motion, the mark, and the few decisions
-that are easy to get wrong. `SPEC.md` fixes behaviour and wins where the two disagree.
-
-This is not a description of the client. How a screen or a component looks today is in the code
-(`internal/web/src`, with the tokens in `style.css`). Change this file only when a change breaks a
-rule here or adds one; a new screen or component that follows the rules needs no entry.
-
-The original drawings are in `~/dev/.design/kanban/` (`*.dc.html`, one screen each). They came
-before the client and are not kept in step: background only.
-
----
+[SPEC.md](SPEC.md) defines behaviour and takes precedence. Edit this document only when a visual
+rule changes. The client implements the tokens in [style.css](internal/web/src/style.css).
 
 ## 1. Tokens
 
-Nothing in the interface uses a colour that is not on this list or mixed from it
-(`color-mix`), so a theme carries every shade. Highlights and shadows are black or white at low
-opacity.
+Use theme tokens or `color-mix` for interface colours. The tables give the default values.
+Highlights and shadows use translucent white or black. Bucket colours are defined in §4.
 
 ### Surfaces and lines
 
@@ -50,16 +40,14 @@ opacity.
 | `accent-hover` | `#f7bf6e` | link hover only. |
 | `accent-tint` | `rgba(240,168,74,0.18)` | selection, active nav, drop targets, the on-state of a toggle. |
 | `accent-tint-weak` | `rgba(240,168,74,0.08)` | a selected table row, a drag placeholder. |
-| `alert` | `#e5604d` | clay. **Errors, rejection, overdue deadlines and P1 only** — one meaning: act now. Never decoration. |
+| `alert` | `#e5604d` | errors, destructive actions, rejection, overdue deadlines and P1 |
 | `alert-tint` | `rgba(229,96,77,0.14)` | the count block in a destructive confirm. |
-| `ok` | `#b2bd52` | olive. Terminal states, progress fill, verified snapshots, the live dot. |
+| `ok` | `#b2bd52` | completed work, progress fill, verified snapshots, the live dot |
 | `pr-merged` | `#a58cc4` | a merged pull request only. |
 
 `on-accent` is `#131110` — text on an amber or clay fill.
 
 ### Type
-
-Three families, each with one job.
 
 | Family | Stack | Used for |
 |---|---|---|
@@ -83,7 +71,7 @@ Three families, each with one job.
 
 ### Geometry
 
-**Every corner is square. `border-radius: 0` everywhere** — one exception, §2.
+Use `border-radius: 0` except for status indicators (§2).
 
 | Metric | Value |
 |---|---|
@@ -103,24 +91,17 @@ Three families, each with one job.
 | Icon | 15px nav, 13px inline with text, 11px on a card, 9–10px as a marker |
 
 Icon strokes: 1.4 for outline glyphs, 1.5–1.8 for markers, 2 for priority and check marks.
-`stroke-linecap="square"`, `stroke-linejoin="miter"` — round caps are off-language.
+`stroke-linecap="square"`, `stroke-linejoin="miter"`.
 
-The numbers are for a ~1440px viewport and are not re-specified per size; OS scaling and browser
-zoom handle larger displays. The interface never zooms itself (no `zoom` or scale on `#app`): a
-client rect and a CSS length inside the app are the same pixels.
+Use browser zoom and OS scaling. Do not apply `zoom` or scaling to `#app`.
 
 ---
 
-## 2. Five rules that are easy to get wrong
+## 2. Indicators
 
-1. **Status pips are circular.** Every dot that reports state — work-state dots, the live dot, stream
-   banners, verified snapshots — is `border-radius: 50%`. A pip reads as a status light, not a tile.
-2. **Radio buttons and checkboxes stay square.** They are controls, not status.
-3. **A ticket has no type.** No `type` field, list, filter, column or card mark. See `SPEC.md` §3.2
-   and Appendix B.
-4. **Priority is four glyphs, two signals, one alarm.** The shape carries the level; colour marks P1
-   and P2 only (§3).
-5. **Labels never appear on a board card.** They live on the item detail view. `SPEC.md` §8.1.
+- Status dots use `border-radius: 50%`. Radio buttons and checkboxes stay square.
+- Tickets have no type field or type marker. Board cards omit labels.
+- Priority is identifiable by shape. Only P1 and P2 use signal colours.
 
 ---
 
@@ -135,19 +116,14 @@ Four levels, `viewBox="0 0 16 16"`, `stroke-width="2"`, 14px on cards and rows.
 | P3 Medium *(default)* | `muted` | bar | `M3.8 8h8.4` |
 | P4 Low | `faint` | chevron down | `M3.8 5.8 8 10l4.2-4.2` |
 
-Every glyph is a stroke, with no fill or background. The default level has no colour: it is on most
-cards. Blue is out of priority; steel is a bucket colour only.
+Use strokes without fill or background.
 
 ---
 
 ## 4. Bucket icons and colours
 
-A bucket carries one icon and optionally one colour; a ticket carries neither (`SPEC.md` §6.2). They
-are recognition only: nothing reads them.
-
-The built-in icons are 42 glyphs in four groups, offered in this order. Each key is stored and named
-by the API, so a key may be added but never renamed or removed. Path data is in
-`internal/web/src/lib/icons.js` (`BUCKET_ICON_GROUPS`).
+A [bucket](SPEC.md#62-buckets) has one icon and an optional colour. Offer built-in icons in
+the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
 
 | Group | Keys |
 |---|---|
@@ -158,15 +134,10 @@ by the API, so a key may be added but never renamed or removed. Path data is in
 
 - Strokes only, square caps, mitred joins, no fills, `viewBox="0 0 16 16"`. An instance's own sets
   keep their viewBox with the stroke scaled to it (1.5 at 16 units, 2.25 at 24).
-- A glyph that already means a place in the navigation — the pail, calendar, clock, shield, people,
-  the search magnifier, the edit pen — is not a bucket icon. The **pail** is the sidebar's Buckets
-  icon and nothing else.
-- A colour tints the bucket chip's border and text and the bucket's icon, never a fill: a filled
-  chip on most cards outshouts the priority glyph beside it.
-
-The sixteen colours are one step of lightness and saturation for the warm page, in hue order. Red is
-left out (late, P1) and so is the accent orange (selected). A custom `#rrggbb` is warned about,
-not refused, when it stands less than 3:1 off `surface`, the floor every palette colour clears.
+- Reserve navigation glyphs for navigation, including the pail for the Buckets entry.
+- Tint the icon, chip border and text. Leave the chip background untinted.
+- Keep red and accent orange out of the built-in palette. Check custom colours against `surface`
+  at 3:1 contrast.
 
 | Key | Hex | Key | Hex |
 |---|---|---|---|
@@ -183,79 +154,65 @@ not refused, when it stands less than 3:1 off `surface`, the floor every palette
 
 ## 5. Components
 
-- **The accent border belongs to the selection.** A focused card or row that is not selected gets
-  `border-strong` and an inset accent edge, never the accent border.
-- **A card has six fields and no seventh:** title, bucket chip, deadline, priority, identifier,
-  assignee. The deadline is `accent` within three days, `alert` once past, `dim` once the ticket is
-  in the final state.
-- **Avatars are square.** A picture is cropped square; without one, initials on `border`.
-  Unassigned is a dashed `border-strong` square, never a person glyph.
-- **Buttons and avatars stand off the page; they do not shine.** A filled button (primary,
-  destructive) has a flat fill, a 1px rim of its own colour mixed 60% with black, a faint top line,
-  a 1px dark outline and a short contact shadow; pressed, it darkens and sinks. A secondary button
-  is filled between `surface` and `border`. An avatar takes a top highlight and a 1px shadow, no
-  ring. No gradients and no glow.
-- **One button per action, in the place it acts.** Header actions are buttons, not an overflow menu.
-  Buttons in a screen header are 28px; a dialog footer keeps 30px.
-- **Destructive is clay, and says what it costs.** A destructive dialog has a 1px `alert` edge and
-  states the consequence in its footer.
-- **One shared panel.** Drop-downs, the card menu, sub-menus and suggestion lists are the same
-  `surface` panel on 1px `border-strong`.
-- Any HTML in a description or comment is shown as text; a picture from off the instance is a link,
-  never fetched.
+- **Selection:** reserve the `accent` border for selected items. Focused, unselected cards and
+  rows use `border-strong` with an inset accent edge.
+- **Focus:** use a 1px `accent` outline for `:focus-visible`. Focused inputs add a 3px
+  `accent-tint-weak` halo.
+- **Cards:** show only title, bucket chip, deadline, priority, identifier and assignee. Deadlines
+  use `accent` within three days, `alert` when overdue and `dim` in the final state.
+- **Avatars:** crop pictures square or show initials on `border`. Use a top highlight and a 1px
+  shadow without a ring. Unassigned uses a dashed `border-strong` square.
+- **Buttons:** primary and destructive buttons use a flat fill, a 1px rim mixed with 60% black,
+  a faint top line, a 1px dark outline and a short contact shadow. Darken and lower on press.
+  Mix `surface` and `border` for secondary buttons. Avoid gradients and glow.
+- **Actions:** place one button per action where it applies. Show header actions directly.
+  Dialog footer buttons are 30px tall.
+- **Destructive dialogs:** use a 1px `alert` edge and state the consequence in the footer.
+- **Menus and suggestions:** use `surface` with a 1px `border-strong` edge.
 
 ---
 
 ## 6. Screens
 
-- **Reading screens keep a measure.** The item detail and the docs are read, not scanned: a capped
-  column, prose at its measure.
-- **One sidebar, one screen header.** A screen adds a filter or scope bar under its header, and at
-  most one aside (the preview, or a settings rail). Two asides on one screen read as neither.
-- **The preview is the item.** A plain click on a card or row previews it in the aside, editable
-  there; its identifier opens the full view.
+- Limit item details and documentation to the reading widths in §1.
+- Use one sidebar, one screen header and at most one aside (preview or settings rail).
+  Place optional filter or scope bars below the header.
+- A plain click on a card or row opens an editable preview. The identifier opens the full item.
+- Document new shortcuts under *Keyboard and mouse* on the Docs page.
 
 ---
 
 ## 7. Bulk, clone and split
 
-Behaviour is in `SPEC.md` §6.5.
+See [SPEC §6.5](SPEC.md#65-cloning-splitting-and-bulk-edits) for operation rules.
 
-- Selection lives on the board and the backlog, and works the same on both. ⌘/Ctrl-click picks a
-  card or row; Shift-click adds every item from the last one picked, in reading order (down a
-  column, then the next); a plain click previews. A selection started from a preview includes the
-  previewed item.
-- The selection bar and the card menu offer the same actions: `Move to…`, `Reject…`, `Assignee`,
-  `Priority`, `Bucket`.
-- **Bulk edit is one field at a time.** No multi-field form.
-- **Clone** and **Split** are buttons under the item's title, with its other actions. The item
-  page's screen header holds only the breadcrumbs.
+- On the board and backlog, ⌘/Ctrl-click selects individual items. Shift-click adds the range
+  from the last selection in reading order, down each column in turn. Include the previewed
+  item when starting a selection from a preview.
+- The selection bar and card menu offer the same single-field actions.
+- Place Clone and Split with the other actions under the item title. Reserve the item header
+  for breadcrumbs.
 
 ---
 
 ## 8. Motion
 
-Things arrive; they do not appear. Motion says where something came from and where it went, and is
-over before anyone could wait for it. Nothing loops but the caret, and the fire (§9).
+Only the caret and the flame (§9) loop.
 
 | Token | Value | Used for |
 |---|---|---|
 | `snap` | 90ms | colour, border and background answering the pointer |
 | `quick` | 140ms | a drop-down, a dialog, a toast leaving, the selection bar, a toggle |
 | `glide` | 220ms | a card travelling, the preview sliding in, a screen fading up, a toast arriving |
-| `ease-out` | `cubic-bezier(0.33, 1, 0.68, 1)` | the one curve: fast out, soft landing |
+| `ease-out` | `cubic-bezier(0.33, 1, 0.68, 1)` | all easing |
 
-- Exits are instant or `quick`, never `glide`: nobody waits for a dismissed thing.
-- A card that changes column travels there, whoever moved it.
+- Exits are instant or `quick`.
+- Animate column changes for both local and remote moves.
 - The largest shadow is under a card or backlog row held in a drag (`0 10px 24px` at 50% black).
   Buttons and avatars cast a contact shadow of 3px at most (§5); nothing else casts one.
-- A card reaching the final state feeds the fire: embers rise off it to the mark in the sidebar. It
-  happens only for open work finished on the board. A rejected card burns away where it was, with
-  no ember sent to the mark.
-- Focus is a 1px `accent` outline (`:focus-visible`); a focused input adds a 3px `accent-tint-weak`
-  halo.
-- **Reduced motion** turns every animation and transition off, scripted ones included. The e2e suite
-  runs that way.
+- When open work finishes on the board, animate embers from the card to the sidebar mark.
+  Rejected cards burn away in place without sending embers.
+- Reduced motion disables all animations and transitions, including scripted ones.
 
 ---
 
@@ -269,15 +226,12 @@ A flame over two crossed logs, in the 16px grid, square and mitred like every gl
 | core | `M8 5.6 10.4 9.6 9.4 12H6.6L5.6 9.6Z` | `accent-hover` | `dim` |
 | logs | `M2.8 12.6 13.2 14.8M2.8 14.8 13.2 12.6`, stroke 1.4 | `faint` | `faint` |
 
-The brand says so once, quietly, and gets out of the way. It appears in the sidebar (lit while the
-live stream is up, burnt down while it is not), while loading, on sign in (the one screen allowed a
-glow), and as the favicon unless an instance administrator uploads another. Nowhere else.
+Use the mark only in the sidebar, during loading, on sign-in and as the default favicon.
+Light the sidebar flame while the stream is connected. Only the sign-in mark may glow.
 
 ---
 
-## 10. Out of scope
+## 10. Themes and layout
 
-- A stock light palette. The bundled palettes are dark.
-- Mobile and narrow layouts. Narrower than the rails allow, the interface scrolls rather than
-  reflows.
-- A new keyboard binding is listed on the Docs page under *Keyboard and mouse*.
+- Bundled palettes are dark.
+- Below the minimum layout width, scroll horizontally. There is no separate mobile layout.
