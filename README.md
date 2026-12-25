@@ -217,12 +217,18 @@ image, mount a different volume instead.
   write-ahead log is copied there within a second of each write, by
   [Litestream](https://litestream.io) running inside the server. You can then restore to any moment
   in the last `interval × keep` (3.5 days by default), even if the machine is lost.
-- **Restoring** replaces the data file. Stop the server, run `campfire restore <snapshot>`, or
-  `campfire restore -at "2026-10-03 14:05"` for a moment from the replica (`-at latest` for the
-  newest), then start it. *Administration → Backup and restore* lists the snapshots and writes the
-  command for you. The list checks the records database and media file sizes. Select **Check files**
-  to compare file contents with the saved checksums and see the restore command. This leaves the
-  running database unchanged. Restore renames the old database. If media is missing or damaged,
+- **Restore a snapshot** in *Administration → Backup and restore*. Select **Verify files** to check
+  the records and media contents without changing live data. **Restore** checks the snapshot,
+  lists missing or damaged files and asks you to type `RESTORE`. Campfire prepares the replacement
+  alongside the live database, so leave enough space for both. It restarts the service and keeps
+  the old database beside the new one as `campfire.db.replaced-<time>`. These copies are outside
+  snapshot rotation. Remove them when no longer needed.
+  Everyone signs in again with their credentials from the snapshot. Browser restore invalidates
+  agent tokens, invitations and password reset links. Create fresh ones as needed.
+- **Restore from the command line** if the server is down or you need a point in time from
+  the replica. Stop the server, run `campfire restore <snapshot>` or
+  `campfire restore -at "2026-10-03 14:05"` (`-at latest` for the newest), then start it.
+  If media is missing or damaged,
   a normal snapshot restore stops before replacing the database. To recover the records and
   remaining files, run `campfire restore -allow-missing-media <snapshot>`. The command reports
   the IDs it could not recover. It still requires a valid records database.

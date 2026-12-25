@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/33313/campfire/internal/backup"
@@ -182,4 +183,51 @@ func withRecoveryAdvice(cfg config.Config, err error) error {
 	}
 	return fmt.Errorf("%w\n\nthe most recent snapshot is %s (%s)\nrestore it with:  campfire restore %s",
 		err, snaps[0].Path, snaps[0].Taken.Format(time.RFC3339), snaps[0].Path)
+}
+
+func prepareRestore(ctx context.Context, cfg config.Config, path string, expected []int64) (func() error, error) {
+	work, err := os.MkdirTemp(filepath.Dir(cfg.Database), ".snapshot-restore-")
+	if err != nil {
+		return nil, err
+	}
+	staged := cfg
+	staged.Database = filepath.Join(work, "campfire.db")
+	if err := stageSnapshot(staged, path, expected); err != nil {
+		os.RemoveAll(work)
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		os.RemoveAll(work)
+		return nil, err
+	}
+	return func() error {
+		defer os.RemoveAll(work)
+		return backup.ReplaceClosedDatabase(staged.Database, cfg.Database)
+	}, nil
+}
+
+func stageSnapshot(cfg config.Config, path string, expected []int64) error {
+	missing, err := backup.RestoreWithMedia(path, cfg.Database, len(expected) > 0)
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(missing, expected) {
+		return errors.New("the missing files changed. Verify the snapshot again")
+	}
+	db, err := open(cfg)
+	if err != nil {
+		return err
+	}
+	var admins int
+	err = db.R.QueryRow("SELECT count(*) FROM users WHERE is_admin = 1").Scan(&admins)
+	if err == nil && admins == 0 {
+		err = errors.New("the snapshot has no administrator account")
+	}
+	if err == nil {
+		_, err = db.W.Exec("DELETE FROM sessions; DELETE FROM one_time_links; UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL", store.Now())
+	}
+	if err == nil {
+		err = db.CheckIntegrity()
+	}
+	return errors.Join(err, db.Close())
 }
