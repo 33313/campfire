@@ -687,6 +687,7 @@
               {#snippet children()}<p class="explain">Snapshots are unavailable.</p>{/snippet}
             </Section>
           {:else}
+            <Snapshots {snapshots} reload={load} bind:restoring />
             {#if !restoring}
               {@const replica = snapshots.replica}
               <Section title="Point-in-time recovery" sub={replica ? "On" : "Off"}>
@@ -714,7 +715,6 @@
                 {/snippet}
               </Section>
             {/if}
-            <Snapshots {snapshots} reload={load} bind:restoring />
           {/if}
 
         {:else if tab === "integrations"}
