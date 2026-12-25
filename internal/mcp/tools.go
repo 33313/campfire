@@ -303,8 +303,8 @@ func (s *Server) toolset() []tool {
 		},
 		{
 			Name: "clone_item", Operation: "cloneItem",
-			Description: "Clone a ticket. The copy takes a fresh identifier, enters the default " +
-				"state, and carries a relates-to relation back to the original.",
+			Description: "Clone a ticket. The copy takes a fresh identifier and enters the default " +
+				"state. Add any relations explicitly.",
 			Schema: obj(map[string]any{"itemId": pInt}, "itemId"),
 			Call: call(func(ctx context.Context, a core.Actor, in struct{ ItemID int64 }) (any, error) {
 				return svc.Clone(ctx, a, in.ItemID)

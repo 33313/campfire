@@ -710,7 +710,8 @@ paths:
   /api/items/{id}/clone:
     post:
       operationId: cloneItem
-      summary: Clone a ticket, leaving a relates-to relation
+      summary: Clone a ticket in the default state
+      description: To link the new ticket to the source, add a relation separately.
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:

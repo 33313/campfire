@@ -181,7 +181,7 @@ if the user adds one. The ticket is created on submission and can be marked acce
 
 **Clone through HTTP or MCP.** `POST /api/items/{id}/clone` and the `clone_item` tool immediately
 create a ticket in the default state. This operation copies the title and description as well as
-priority, assignee, bucket and labels. It creates a `relates to` link to the source.
+priority, assignee, bucket and labels. Add a relation to the source separately if needed.
 
 **Split in the web client.** Show the source and a new draft prefilled with its title, description,
 priority, assignee, bucket and labels. Both sides are editable, including relations. Save source
