@@ -19,7 +19,7 @@ addEventListener("popstate", read);
 addEventListener("click", (e) => {
   const a = e.target.closest?.("a[href^='/']");
   if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey
-      || e.button !== 0 || a.target) return;
+      || e.button !== 0 || a.target || a.hasAttribute("download")) return;
   e.preventDefault();
   navigate(a.getAttribute("href"));
 });

@@ -1,0 +1,3 @@
+kind: Added
+body: "Instance administrators can export a snapshot with its media as a ZIP and import it on another server. Import also accepts older single-file snapshots and checks records and media before offering to restore."
+time: 2026-12-25T17:55:00Z

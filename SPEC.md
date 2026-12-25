@@ -496,6 +496,9 @@ cloud-synchronised folders are unsupported for the live database.
   newer than the running binary.
 - Optional continuous replication to `snapshots.replica` supports point-in-time recovery within
   retention. It runs in process and is disabled by default.
+- Instance administrators can download one snapshot with its media as a standalone ZIP and
+  import it or an older single-file backup on another instance. Stream large files. Check schema
+  compatibility, records and media before offering restore. Import alone leaves live data intact.
 - Instance administrators can verify or restore a listed snapshot from the browser. Confirm
   the recovery point and any missing files before replacing data. Prepare and validate the
   restored database separately, keep the previous database and restart the service. Invalidate
