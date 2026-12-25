@@ -38,6 +38,7 @@ func buildVersion() string {
 	return "dev"
 }
 
+var errRestored = errors.New("reopen after restore")
 var errRestart = errors.New("restart")
 
 func main() {
@@ -163,11 +164,16 @@ func run(args []string) error {
 		if err := requireNoArgs(command, rest); err != nil {
 			return err
 		}
-		change, err := serve(cfg, *configPath)
-		if err != nil || change == nil {
-			return err
+		var last api.RestoreResult
+		for {
+			change, err := serve(cfg, *configPath, &last)
+			if err != nil || change == nil {
+				return err
+			}
+			if err = change(); err != errRestored {
+				return err
+			}
 		}
-		return change()
 	case "help", "-h", "--help":
 		fmt.Print(usage())
 		return nil
@@ -226,7 +232,7 @@ func check(cfg config.Config) error {
 	return nil
 }
 
-func serve(cfg config.Config, configPath string) (change func() error, err error) {
+func serve(cfg config.Config, configPath string, last *api.RestoreResult) (change func() error, err error) {
 	db, err := open(cfg)
 	if err != nil {
 		return nil, err
@@ -266,6 +272,26 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	apiServer.Updates = updates.New(buildVersion())
 	changes := make(chan func() error, 1)
 	var changeMu sync.Mutex
+	apiServer.Snapshots.LastRestore = *last
+	apiServer.Snapshots.Restore = func(ctx context.Context, path string, missing []int64, id string) error {
+		if !changeMu.TryLock() {
+			return errors.New("a restart is already pending")
+		}
+		install, err := prepareRestore(ctx, cfg, path, missing)
+		if err != nil {
+			changeMu.Unlock()
+			return err
+		}
+		changes <- func() error {
+			err := install()
+			*last = api.RestoreResult{ID: id, Success: err == nil}
+			if err != nil {
+				log.Printf("restoring %s failed: %v", path, err)
+			}
+			return errRestored
+		}
+		return nil
+	}
 	exe, updateErr := updates.Executable(buildVersion())
 	svc.AutomaticUpdatesDefault = cfg.Updates.Automatic
 	if cfg.Updates.Automatic {

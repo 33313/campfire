@@ -137,6 +137,9 @@ func TestDeleteSnapshotNeedsAnInstanceAdmin(t *testing.T) {
 	if code, _ := c.do("DELETE", "/api/snapshots/"+filepath.Base(snap), nil); code != http.StatusForbidden {
 		t.Fatalf("a member's delete returned %d, want 403", code)
 	}
+	if code, _ := c.do("POST", "/api/snapshots/"+filepath.Base(snap)+"/restore", map[string]string{"confirm": "RESTORE"}); code != http.StatusForbidden {
+		t.Fatalf("member restore: %d", code)
+	}
 	if _, err := os.Stat(snap); err != nil {
 		t.Fatalf("a member removed a snapshot: %v", err)
 	}
@@ -200,5 +203,34 @@ func TestSnapshotCheckDetectsSameSizeDamage(t *testing.T) {
 	missing, _ := out["missing"].([]any)
 	if len(missing) != 1 || id(missing[0]) != image || !strings.Contains(out["command"].(string), "-allow-missing-media") {
 		t.Fatalf("check missed damaged media: %v", out)
+	}
+}
+
+func TestApplySnapshotRequiresConfirmationAndListedName(t *testing.T) {
+	c, api := signedInAdmin(t)
+	api.Snapshots.Dir = t.TempDir()
+	snap, err := backup.Take(t.Context(), api.svc.DB, api.Snapshots.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var called int
+	api.Snapshots.Restore = func(_ context.Context, path string, missing []int64, job string) error {
+		called++
+		if path != snap.Path || len(missing) != 1 || missing[0] != 3 || job == "" {
+			t.Errorf("restore arguments %s %v %q", path, missing, job)
+		}
+		return nil
+	}
+	url := "/api/snapshots/" + filepath.Base(snap.Path) + "/restore"
+	if code, _ := c.do("POST", url, map[string]string{}); code != http.StatusBadRequest {
+		t.Fatalf("unconfirmed restore: %d", code)
+	}
+	body := map[string]any{"confirm": "RESTORE", "missing": []int64{3}}
+	if code, _ := c.do("POST", "/api/snapshots/other.db/restore", body); code != http.StatusNotFound {
+		t.Fatalf("unlisted restore: %d", code)
+	}
+	c.must("POST", url, body)
+	if called != 1 {
+		t.Fatalf("restore called %d times", called)
 	}
 }

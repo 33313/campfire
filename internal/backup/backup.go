@@ -175,7 +175,7 @@ func List(dir string) ([]Snapshot, error) {
 			continue
 		}
 		info, err := e.Info()
-		if err != nil {
+		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		out = append(out, Snapshot{
@@ -341,4 +341,25 @@ func RestoreWithMedia(snapshotPath, target string, partial bool) ([]int64, error
 		return nil, rollback(err)
 	}
 	return missing, nil
+}
+
+func ReplaceClosedDatabase(staged, target string) error {
+	for _, path := range []string{staged, target} {
+		for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+			if _, err := os.Lstat(path + suffix); !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("cannot replace database while %s%s may still be in use", path, suffix)
+			}
+		}
+	}
+	aside := target + ".replaced-" + time.Now().UTC().Format(nameLayout+".000000000")
+	if err := os.Link(target, aside); err != nil {
+		if err := copyFile(target, aside); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(staged, target); err != nil {
+		os.Remove(aside)
+		return err
+	}
+	return nil
 }

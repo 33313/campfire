@@ -186,6 +186,8 @@ export const api = {
   listSnapshots: () => get("/api/snapshots"),
   createSnapshot: () => post("/api/snapshots"),
   deleteSnapshot: (name) => del(`/api/snapshots/${encodeURIComponent(name)}`),
-  restoreSnapshot: (path) => post("/api/restore", { path }),
+  applySnapshot: (name, missing) => post(`/api/snapshots/${encodeURIComponent(name)}/restore`, { confirm: "RESTORE", missing }),
+  restoreStatus: (id) => get(`/api/instance?restore=${encodeURIComponent(id)}`),
+  verifySnapshot: (path) => post("/api/restore", { path }),
   restoreAt: (at) => post("/api/restore", { at }),
 };

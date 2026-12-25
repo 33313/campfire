@@ -13,6 +13,7 @@
   import BucketIcon from "../components/BucketIcon.svelte";
   import Avatar from "../components/Avatar.svelte";
   import TeamMark from "../components/TeamMark.svelte";
+  import Snapshots from "../components/Snapshots.svelte";
   import Section from "../components/Section.svelte";
   import SettingsRail from "../components/SettingsRail.svelte";
   import ScreenHeader from "../components/ScreenHeader.svelte";
@@ -44,10 +45,12 @@
   let data = $state(null);
   let error = $state(null);
   let loaded = $state(false);
+  let restoring = $state("");
 
   async function load() {
+    if (restoring) return;
     try {
-      [users, teams, snapshots, tokens, updates, forges, data, uploadErrors] = await Promise.all([
+      const results = await Promise.all([
         api.listUsers(), api.listTeams(true),
         api.listSnapshots().catch(() => null),
         api.listAgentTokens(0).catch(() => []),
@@ -56,13 +59,15 @@
         api.getData().catch(() => null),
         api.uploadErrors().catch(() => []),
       ]);
+      if (restoring) return;
+      [users, teams, snapshots, tokens, updates, forges, data, uploadErrors] = results;
       loaded = true;
       for (const f of forges || []) {
         if (!f.syncedAt && !autoSynced.has(f.id)) { autoSynced.add(f.id); sync(f); }
       }
       error = null;
     } catch (err) {
-      error = err;
+      if (!restoring) error = err;
     }
   }
 
@@ -331,36 +336,10 @@
     return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
   };
 
-  async function deleteSnapshot(s) {
-    const name = s.path.split(/[\\/]/).pop();
-    const ok = await openModal(ConfirmDialog, {
-      title: `Delete the snapshot of ${at(s.taken)}`,
-      lines: [`Removes ${name} from ${snapshots.directory}. It cannot be restored afterwards.`],
-      consequence: "Cannot be undone", action: "Delete",
-    });
-    if (ok) guard(() => api.deleteSnapshot(name));
-  }
-
-  let checkingSnapshot = $state("");
-  let fileChecks = $state({});
-  async function takeSnapshot() {
-    try { await api.createSnapshot(); } catch (err) { failure(err); }
-    await load();
-  }
-
-  async function restore(s) {
-    if (s) checkingSnapshot = s.path;
-    const out = await (s ? api.restoreSnapshot(s.path) : api.restoreAt(new Date(moment).toISOString()))
-      .catch(failure);
-    if (s) checkingSnapshot = "";
-    if (!out) return;
-    if (s) fileChecks[s.path] = out.missing || [];
-    const result = out.missing
-      ? `Records passed. Missing or damaged media IDs: ${out.missing.join(", ")}. `
-      : "Records and all saved files passed. ";
-    await openModal(ShowOnceDialog, {
-      title: s ? (out.missing ? "Partial restore available" : "Snapshot check passed") : "Restore from a shell",
-      explain: (s ? result : "") + out.note, value: out.command,
+  async function restoreMoment() {
+    const out = await api.restoreAt(new Date(moment).toISOString()).catch(failure);
+    if (out) await openModal(ShowOnceDialog, {
+      title: "Restore from a shell", explain: out.note, value: out.command,
     });
   }
 </script>
@@ -387,7 +366,7 @@
   {/if}
 
   <div class="body">
-    <SettingsRail sections={SECTIONS} active={tab} onpick={(t) => (tab = t)} manage>
+    <SettingsRail sections={SECTIONS} active={tab} onpick={(t) => { if (!restoring) tab = t; }} manage>
       {#snippet children()}
         {#if tab === "instance"}
           <div class="split">
@@ -708,88 +687,27 @@
               {#snippet children()}<p class="explain">Snapshots are unavailable.</p>{/snippet}
             </Section>
           {:else}
-            <Section title="Snapshots" sub={snapshots.enabled ? "on" : "off"}>
-              {#snippet children()}
-                <p class="explain">
-                  Every {snapshots.interval} · keep {snapshots.keep} · {snapshots.directory}.
-                  This version writes schema {snapshots.version}. Sizes exclude shared media.
-                  The quick check covers records and file sizes. Choose <strong>Check files</strong> to verify file contents
-                  and see restore instructions. This leaves the live database unchanged.
-                </p>
-                <button class="btn small" style="margin:10px 0"
-                        onclick={takeSnapshot}>Take one now</button>
-                <table class="table">
-                  <thead>
-                    <tr>
-                      <th>Taken</th><th style="width:110px">Size</th>
-                      <th style="width:155px">Status</th><th style="width:200px">Schema</th>
-                      <th style="width:190px"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each snapshots.snapshots || [] as s (s.path)}
-                      {@const tooNew = s.version > snapshots.version}
-                      {@const checked = fileChecks[s.path]}
-                      {@const missing = s.missing || checked}
-                      {@const partial = !!missing?.length}
-                      <tr>
-                        <td class="num">{at(s.taken)}</td>
-                        <td class="num">{(s.size / 1e6).toFixed(1)} MB</td>
-                        <td>
-                          <span style="display:flex;align-items:center;gap:6px">
-                            <span class="pip {s.verified && !partial ? 'final' : 'rejected'}"></span>
-                            <span class="explain" title={partial ? `Media IDs: ${missing.join(", ")}` : ""}>
-                              {#if partial}Partial restore
-                              {:else if !s.verified}Unreadable
-                              {:else if checked}File check passed
-                              {:else}Quick check passed{/if}
-                            </span>
-                          </span>
-                        </td>
-                        <td class="explain" style:color={tooNew ? "var(--alert)" : null}>
-                          {#if !s.version}—
-                          {:else if tooNew}{s.version} · too new to restore
-                          {:else if s.version < snapshots.version}{s.version} · migrated on restore
-                          {:else}{s.version}{/if}
-                        </td>
-                        <td>
-                          <span style="display:flex;gap:4px;justify-content:flex-end">
-                            <button class="btn quiet small" disabled={tooNew || !!checkingSnapshot || (!s.verified && !s.missing)}
-                                    onclick={() => restore(s)}>{checkingSnapshot === s.path ? "Checking…" : "Check files"}</button>
-                            <button class="btn quiet small" disabled={checkingSnapshot === s.path} onclick={() => deleteSnapshot(s)}>Delete</button>
-                          </span>
-                        </td>
-                      </tr>
-                    {:else}
-                      <tr><td colspan="5"><div class="empty-note">No snapshots yet.</div></td></tr>
-                    {/each}
-                  </tbody>
-                </table>
-              {/snippet}
-            </Section>
-            <Section title="Point in time" sub={snapshots.replica ? "on" : "off"}>
-              {#snippet children()}
-                {#if !snapshots.replica}
-                  <p class="explain">
-                    Set <code>snapshots.replica</code> to a directory on another disk to restore
-                    to any point in time.
-                  </p>
-                {:else if !snapshots.replica.from}
-                  <p class="explain">Copying to {snapshots.replica.directory}; nothing to restore to yet.</p>
-                {:else}
-                  <p class="explain">
-                    Replicating to {snapshots.replica.directory}. Restorable from
-                    {at(snapshots.replica.from)} to {at(snapshots.replica.to)}.
-                  </p>
-                  <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
-                    <input class="input" type="datetime-local" aria-label="Moment to restore to"
-                           min={local(snapshots.replica.from)} max={local(snapshots.replica.to)}
-                           bind:value={moment} />
-                    <button class="btn small" disabled={!moment} onclick={() => restore(null)}>Restore to this moment</button>
-                  </div>
-                {/if}
-              {/snippet}
-            </Section>
+            <Snapshots {snapshots} reload={load} bind:restoring />
+            {#if snapshots.replica && !restoring}
+              <Section title="Point in time">
+                {#snippet children()}
+                  {#if !snapshots.replica.from}
+                    <p class="explain">Copying to {snapshots.replica.directory}; nothing to restore to yet.</p>
+                  {:else}
+                    <p class="explain">
+                      Replicating to {snapshots.replica.directory}. Restorable from
+                      {at(snapshots.replica.from)} to {at(snapshots.replica.to)}.
+                    </p>
+                    <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+                      <input class="input" type="datetime-local" aria-label="Moment to restore to"
+                             min={local(snapshots.replica.from)} max={local(snapshots.replica.to)}
+                             bind:value={moment} />
+                      <button class="btn small" disabled={!moment} onclick={restoreMoment}>Get restore command</button>
+                    </div>
+                  {/if}
+                {/snippet}
+              </Section>
+            {/if}
           {/if}
 
         {:else if tab === "integrations"}
