@@ -7,5 +7,5 @@
     <path d="M2.8 12.6 13.2 14.8M2.8 14.8 13.2 12.6" fill="none" stroke="#5f574d" stroke-width="1.4" stroke-linecap="square"/>
   </g>
   <text x="540" y="94" fill="#ece5d8" font-family="IBM Plex Mono, ui-monospace, Menlo, Consolas, monospace" font-size="34" font-weight="500" letter-spacing="8">CAMPFIRE</text>
-  <text x="600" y="132" fill="#8f8578" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, Consolas, monospace" font-size="14" letter-spacing="2">SELF-HOSTED KANBAN · ONE BINARY · ONE DATA FILE</text>
+  <text x="600" y="132" fill="#8f8578" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, Menlo, Consolas, monospace" font-size="14" letter-spacing="2">SELF-HOSTED KANBAN · ONE BINARY · SQLITE</text>
 </svg>
