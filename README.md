@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/banner.svg" alt="Campfire" width="100%"></p>
 
-A kanban work tracker for individuals and small teams who host it themselves. One binary and one
-SQLite data file, so a laptop and a shared server run it the same way.
+A kanban work tracker for individuals and small teams who host it themselves. One binary runs
+on a laptop or a shared server. SQLite holds the live records and uploads. Snapshots with media
+keep the files in a directory beside the snapshot database.
 
 ![Team board](docs/screenshots/board.png)
 
@@ -77,7 +78,8 @@ The image is for `linux/amd64` and `linux/arm64`:
 docker run -p 8080:8080 -v campfire-data:/data ghcr.io/33313/campfire
 ```
 
-It listens on `0.0.0.0:8080` and keeps the database and snapshots in `/data/campfire`. To change
+It listens on `0.0.0.0:8080` and keeps the live database and snapshots, including their
+media directories, in `/data/campfire`. To change
 other settings, mount your own configuration file over the built-in one. It must set `addr`, since
 the default is loopback, which nothing outside the container can reach:
 
@@ -131,9 +133,9 @@ campfire                      # run the server (default)
 campfire init                 # write a configuration file with every setting in it
 campfire check                # verify the database's integrity and exit
 campfire snapshot             # take a snapshot now, print its path and exit
-campfire restore <snapshot>   # replace the data file with a snapshot
+campfire restore <snapshot>   # restore records and media from a snapshot
 campfire restore -allow-missing-media <snapshot>   # restore records and all available media
-campfire restore -at <time>   # rebuild the data file as it was at a moment, from the replica
+campfire restore -at <time>   # rebuild the database as it was at a moment, from the replica
 campfire version              # print the version and exit
 ```
 
@@ -179,7 +181,7 @@ The file is read at startup; restart after editing it.
 - `liveUpdates.hiddenTabGrace` is how long a hidden browser tab keeps its live-update connection.
   The tab catches up when it is shown again.
 - `images.maxMB` and `videos.maxMB` limit each image and video upload, respectively. Set either
-  to `0` to disable those uploads. Files are stored in the database. If you limit request sizes
+  to `0` to disable those uploads. Live uploads are stored in SQLite. Snapshots store them separately. If you limit request sizes
   at a proxy, allow for the largest upload. Administration shows the last 30 server upload errors
   since startup, including storage failures.
 - `updates.check` asks GitHub every three hours whether a newer release exists, and the
@@ -241,13 +243,13 @@ Replace the binary, or pull the image, and restart. [`CHANGELOG.md`](CHANGELOG.m
 release changes. Image tags are the version (`0.18.1`), its minor (`0.18`) and `latest`; from v1,
 also its major (`1`).
 
-A newer binary migrates an older data file when it opens it. It first takes a snapshot,
+A newer binary migrates an older database when it opens it. It first takes a snapshot,
 `before-migration-<time>.db` in the snapshot directory, which is never pruned. There is no
 downgrade: an older binary refuses a migrated file and names that snapshot, which
 `campfire restore` with the older binary brings back, losing what changed since.
 
 Versions follow [Semantic Versioning](https://semver.org). From v1, a release that isn't a major
-one keeps the data file, configuration file, command line, MCP tools and permalinks compatible; see
+one keeps databases, snapshots, the configuration file, command line, MCP tools and permalinks compatible; see
 [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
 ## Agents (MCP)
