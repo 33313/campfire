@@ -419,6 +419,18 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 			res.Header.Get("Content-Type"), res.Header.Get("X-Content-Type-Options"))
 	}
 
+	req, _ := http.NewRequest("GET", c.base+out["url"].(string), nil)
+	req.Header.Set("Range", "bytes=3-9")
+	part, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = io.ReadAll(part.Body)
+	part.Body.Close()
+	if err != nil || part.StatusCode != http.StatusPartialContent || !bytes.Equal(got, png[3:10]) ||
+		!strings.Contains(part.Header.Get("Cache-Control"), "no-store") {
+		t.Fatalf("image range: %d %v %v", part.StatusCode, got, err)
+	}
 	if code, out := upload([]byte("<html><script>alert(1)</script>"), "image/png"); code != http.StatusBadRequest {
 		t.Fatalf("a page sent as a picture returned %d %v", code, out)
 	}

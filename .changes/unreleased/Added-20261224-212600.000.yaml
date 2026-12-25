@@ -1,0 +1,3 @@
+kind: Added
+body: "Tickets and buckets have image and video galleries. Uploads run after saving and can be retried. Snapshots store records in a .db file and uploads in a matching .db.media directory. Keep both together when copying backups."
+time: 2026-12-24T21:26:00Z

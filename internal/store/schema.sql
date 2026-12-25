@@ -217,14 +217,49 @@ CREATE TABLE icons (
     PRIMARY KEY (set_id, name)
 ) STRICT;
 
-CREATE TABLE images (
-    id           INTEGER PRIMARY KEY,
+CREATE TABLE media (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id      INTEGER REFERENCES items (id) ON DELETE SET NULL,
     uploader_id  INTEGER NOT NULL REFERENCES users (id),
-    content_type TEXT    NOT NULL
-                 CHECK (content_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')),
-    data         BLOB    NOT NULL,
-    created_at   INTEGER NOT NULL
+    filename     TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size         INTEGER NOT NULL CHECK (size >= 0),
+    digest       TEXT,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'ready', 'deleted', 'missing')),
+    legacy       INTEGER NOT NULL DEFAULT 0,
+    created_at   INTEGER NOT NULL,
+    attempt      INTEGER NOT NULL DEFAULT 0,
+    touched      INTEGER NOT NULL DEFAULT 0,
+    owner        TEXT COLLATE NOCASE,
+    request_key  TEXT,
+    UNIQUE (item_id, filename),
+    CHECK (status != 'ready' OR (digest IS NOT NULL AND length(digest) = 64))
 ) STRICT;
+
+CREATE UNIQUE INDEX media_address ON media (owner, filename);
+CREATE UNIQUE INDEX media_request ON media (item_id, uploader_id, request_key);
+
+CREATE TABLE media_chunks (
+    media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    part     INTEGER NOT NULL CHECK (part >= 0),
+    data     BLOB NOT NULL CHECK (length(data) BETWEEN 1 AND 262144),
+    PRIMARY KEY (media_id, part)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE legacy_media_items (
+    item_id  INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, media_id)
+) STRICT;
+
+CREATE TABLE media_refs (
+    item_id    INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    comment_id INTEGER NOT NULL,
+    media_id   INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, comment_id, media_id)
+) STRICT;
+CREATE INDEX media_refs_file ON media_refs (media_id);
+CREATE INDEX media_pending ON media (touched) WHERE status = 'pending';
 
 CREATE TABLE forges (
     id             INTEGER PRIMARY KEY,

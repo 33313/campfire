@@ -10,6 +10,7 @@ import (
 )
 
 type NewItem struct {
+	Media       *MediaEdit    `json:"media,omitempty"`
 	Kind        string        `json:"kind"`
 	TeamID      int64         `json:"teamId"`
 	Title       string        `json:"title"`
@@ -31,6 +32,8 @@ type NewRelation struct {
 }
 
 type ItemPatch struct {
+	Media *MediaEdit `json:"media,omitempty"`
+
 	Title       *string `json:"title,omitempty"`
 	Description *string `json:"description,omitempty"`
 	AssigneeID  *int64  `json:"assigneeId,omitempty"`
@@ -163,6 +166,18 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 		if err != nil {
 			return err
 		}
+		description, err := in.Media.prepare(ctx, t, created, it.Description)
+		if err != nil {
+			return err
+		}
+		if description != it.Description {
+			if _, err := t.ExecContext(ctx, `UPDATE items SET description=? WHERE id=?`, description, created.ID); err != nil {
+				return err
+			}
+		}
+		if err := in.Media.sync(ctx, t, created.ID, 0, description); err != nil {
+			return err
+		}
 		if err := t.log(ctx, store.Event{Kind: store.EvItemCreated, Entity: "item",
 			EntityID: created.ID, ItemID: created.ID, TeamID: created.TeamID,
 			NewValue: created.Title}); err != nil {
@@ -291,7 +306,13 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 			it.Title = title
 		}
 		if p.Description != nil {
-			it.Description = *p.Description
+			it.Description, err = p.Media.prepare(ctx, t, it, *p.Description)
+			if err != nil {
+				return err
+			}
+			if err := p.Media.sync(ctx, t, it.ID, 0, it.Description); err != nil {
+				return err
+			}
 		}
 		if p.AssigneeID != nil {
 			if *p.AssigneeID != 0 {

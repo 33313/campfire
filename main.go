@@ -61,6 +61,7 @@ usage:
   campfire init                 write a configuration file with every setting in it
   campfire snapshot             take a snapshot now and exit
   campfire restore <snapshot>   replace the data file with a snapshot
+  campfire restore -allow-missing-media <snapshot>   recover with missing or damaged media
   campfire restore -at <time>   rebuild the data file as it was at a moment, from
                                 snapshots.replica ("latest" for the newest)
   campfire check                verify the database's integrity and exit
@@ -85,6 +86,7 @@ func run(args []string) error {
 	configPath := fs.String("config", "", "configuration file")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	at := fs.String("at", "", "restore: the moment to restore to")
+	partial := fs.Bool("allow-missing-media", false, "restore a snapshot with missing or damaged media")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -109,6 +111,9 @@ func run(args []string) error {
 
 	if *at != "" && command != "restore" {
 		return fmt.Errorf("-at is for restore, not %s", command)
+	}
+	if *partial && (command != "restore" || *at != "") {
+		return errors.New("-allow-missing-media requires a snapshot restore")
 	}
 
 	dir, err := filepath.Abs(*dataDir)
@@ -143,7 +148,7 @@ func run(args []string) error {
 		if len(rest) != 1 {
 			return errors.New("restore needs the path of a snapshot, or -at and a moment")
 		}
-		return restore(cfg, rest[0])
+		return restore(cfg, rest[0], *partial)
 	case "snapshot":
 		if err := requireNoArgs(command, rest); err != nil {
 			return err
@@ -255,6 +260,7 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	apiServer := api.New(svc, bus)
 	apiServer.HiddenTabGrace, _ = cfg.HiddenTabGrace()
 	apiServer.MaxImage = cfg.Images.MaxMB << 20
+	apiServer.MaxVideo = cfg.Videos.MaxMB << 20
 	apiServer.Snapshots = api.Snapshots{Snapshots: cfg.Snapshots,
 		Take: func(ctx context.Context) (backup.Snapshot, error) { return takeSnapshot(ctx, cfg, db) }}
 	apiServer.Updates = updates.New(buildVersion())
@@ -311,7 +317,10 @@ func serve(cfg config.Config, configPath string) (change func() error, err error
 	} else {
 		log.Print("agent interface (MCP) is off; enable it in the configuration file")
 	}
-	mux.Handle("/", client)
+	webRoutes := http.NewServeMux()
+	webRoutes.Handle("GET /{identifier}/media/{filename}", apiServer)
+	webRoutes.Handle("/", client)
+	mux.Handle("/", webRoutes)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -433,15 +442,9 @@ func moveData(cfg config.Config, configPath, dir string) error {
 		return err
 	}
 	defer db.Close()
-	snap, err := backup.Take(context.Background(), db, dir)
-	if err != nil {
-		os.Remove(snap.Path)
-		return err
-	}
 	moved := cfg
 	moved.Database = filepath.Join(dir, "campfire.db")
-	if err := os.Rename(snap.Path, moved.Database); err != nil {
-		os.Remove(snap.Path)
+	if err := backup.CopyDatabase(context.Background(), db, moved.Database); err != nil {
 		return err
 	}
 	if movesSnapshots(cfg) {

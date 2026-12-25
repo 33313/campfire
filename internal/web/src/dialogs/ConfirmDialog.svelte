@@ -1,7 +1,7 @@
 <script>
   import Dialog from "../components/Dialog.svelte";
 
-  let { title, lines = [], counts = null, confirmWord = null,
+  let { title, lines = [], counts = null, confirmWord = null, filenames = [], cancel = "Cancel",
         consequence = "Permanent", action = "Delete", close } = $props();
 
   let typed = $state("");
@@ -16,6 +16,13 @@
 <Dialog {title} destructive {close}>
   {#snippet body()}
     {#each lines as line}<p class="explain">{line}</p>{/each}
+    {#if filenames.length}
+      <div style="max-height:200px;overflow:auto">
+        {#each filenames as name}
+          <div title={name} style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{name}</div>
+        {/each}
+      </div>
+    {/if}
     {#if counts}
       <div class="count-block">
         {#each counts as c}<b>{c.value}</b><span>{c.label}</span>{/each}
@@ -31,7 +38,7 @@
   {#snippet footer()}
     <span class="consequence">{consequence}</span>
     <div class="actions">
-      <button class="btn" onclick={() => close(undefined)}>Cancel</button>
+      <button class="btn" onclick={() => close(undefined)}>{cancel}</button>
       <button class="btn destructive" onclick={confirm}>{action}</button>
     </div>
   {/snippet}

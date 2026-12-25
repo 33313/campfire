@@ -33,6 +33,7 @@ Campfire is a free, self-hosted work tracker. Each team shares a kanban board.
 | Item | A ticket or a bucket. |
 | Label | An instance-wide, free-text tag. |
 | Local instance | An instance accessed on the machine running it. |
+| Media | Images and videos uploaded to an item, including through its comments. |
 | Rank | An item's position within a work state. |
 | Relation | A directed link between two items. |
 | Remote instance | An instance accessed over a network. |
@@ -49,7 +50,7 @@ Campfire is a free, self-hosted work tracker. Each team shares a kanban board.
 ### 3.1 In scope
 
 - [x] Accounts, authentication, teams and permissions
-- [x] Tickets, buckets, labels, relations, comments and pull request links
+- [x] Tickets, buckets, labels, relations, comments, media and pull request links
 - [x] Per-team work states, transitions and manual ordering
 - [x] Cloning, splitting, bulk moves and bulk edits
 - [x] CSQL filters and saved views
@@ -117,7 +118,7 @@ A picture and description are optional.
 |---|---|
 | Identifier | Permanent [permalink](#63-identifiers). |
 | Title | Required. |
-| Description and comments | Markdown with images. HTML is displayed as text. |
+| Description and comments | Markdown with [media](#66-media). HTML is displayed as text. |
 | Reporter | Creating user; immutable. |
 | Assignee | At most one user; initially empty unless specified. |
 | Priority | `P1`–`P4`, default `P3`. |
@@ -128,14 +129,6 @@ A picture and description are optional.
 | Actual start and end | Set by [state transitions](#73-transitions). |
 | Labels and relations | Zero or more of each. |
 | Rank | [Manual order](#93-ordering) within the state. |
-
-Pasting or dropping an image uploads it and inserts a Markdown reference, e.g.
-`![name](/api/images/12)`. Images are stored in the database and readable by authenticated users.
-
-- The server MUST identify PNG, JPEG, GIF or WebP from the bytes and reject other formats.
-- `images.maxMB` limits each upload to 10 MB by default. Zero disables uploads.
-- Only the description or comment change writes an event. Uploading alone writes none.
-- The client MUST display external images as links without fetching them.
 
 ### 6.2 Buckets
 
@@ -191,6 +184,42 @@ A bulk edit applies one value to one field: state, assignee, priority or bucket.
 bucket can be cleared. A rejection reason applies to the whole selection. Each edit MUST use the
 single-item operation, check permissions independently and log each change. Report refusals
 individually and continue with the other items.
+
+### 6.6 Media
+
+Every ticket and bucket has a gallery. Authenticated users can view and download its files.
+Editors can upload directly or through descriptions. Anyone who can comment can attach media
+to a comment. List each upload once with its filename, type, size, uploader, date and current
+references, including references from other items. Selecting an inline image opens the gallery
+with that image selected.
+
+- Use `/<identifier>/media/<filename>` and Markdown such as `![demo](/SOL-42/media/demo.webm)`.
+  Assign safe, distinct names within the item. Never reuse an address, even after deletion.
+  Copying a reference, cloning or splitting leaves ownership with the original item.
+- Preserve existing `/api/images/<id>` links and uploader attribution. Include legacy images
+  in each referencing gallery. Uploaders and instance administrators can manage unreferenced
+  legacy files. Migration MUST NOT discard files or rewrite history.
+- Accept PNG, JPEG, GIF, WebP, MP4 and WebM. Validate content and size on the server.
+  `images.maxMB` defaults to 10. `videos.maxMB` defaults to 500. Zero disables the corresponding
+  uploads. Display external media as links without fetching it. Preload video metadata for inline
+  previews. Use native playback with controls and no autoplay. Offer downloads in the gallery.
+- Paste and drop insert references at the caret. For new items, defer transfer until submission.
+  Save the item and its text independently of upload completion. Show pending files, progress
+  and failures. Allow retry without duplicating an item, comment or file or overwriting newer edits.
+  An incomplete upload can be replaced at the same URL with another supported image or video of
+  the same kind. Recovery of previously published media verifies the original bytes.
+  Distinguish connection failures from server failures. Direct users to an administrator for server
+  errors and show administrators actionable diagnostics without exposing sensitive data.
+- Store media in bounded chunks in the live database. Support byte ranges. Upload and download
+  memory MUST be bounded independently of file size. Publish complete files atomically, reclaim
+  abandoned transfers and keep ordinary edits available during transfers.
+- Removing a reference keeps the file. After a successful edit or comment deletion that removes
+  the last references, offer one confirmation listing all newly unused files the user can delete.
+  Recheck references and permissions before bulk deletion. The gallery also lists unused files.
+- Only the uploader or an instance administrator can delete a file. Warn about remaining
+  references before explicit deletion. Preserve referencing text and indicate missing media.
+  Deleted files MUST no longer be served. Retained backups keep their historical contents.
+- Log publication and deletion on the item and notify live clients. Do not log transfer progress.
 
 ## 7. Work states and lifecycle
 
@@ -344,8 +373,8 @@ log. Record the actor, time, affected entity and, where applicable, item, owning
 field, old value and new value.
 
 Log item creation and edits, transitions, comments, labels, relations, bucket membership, saved
-views and administrative changes. See [images](#61-fields) and [pull requests](#83-pull-requests)
-for exceptions.
+views, media publication and deletion, and administrative changes. [Pull request changes](#83-pull-requests)
+are excluded.
 
 Events MUST NOT be edited or deleted. Filter on columns only. Paginate by monotonic sequence
 number, which also serves as the [live update cursor](#122-resume). Commit order MUST preserve
@@ -355,7 +384,7 @@ sequence order: once a cursor is visible, no earlier event can become visible la
 
 The versioned [OpenAPI document](api/openapi.yaml) defines the internal HTTP API. The client
 and server may change together. [Release compatibility](CONTRIBUTING.md#releases) covers
-permalinks, image URLs, forge webhook addresses, `/mcp` and `/api/stream`.
+permalinks, media URLs, forge webhook addresses, `/mcp` and `/api/stream`.
 
 [§12](#12-live-updates) defines the live stream separately.
 
@@ -431,6 +460,12 @@ cloud-synchronised folders are unsupported for the live database.
 - Take consistent online snapshots by default without blocking normal writes or requiring an
   external tool. Verify each snapshot and retain the configured count in the configured directory.
   The interval is configurable.
+- Back up item text, accounts, teams and other application records independently of media bytes.
+  Retained snapshots share unchanged media. Copying, pruning or deleting a snapshot MUST preserve
+  every file needed by other recovery points. Incomplete uploads are never restored as complete.
+- Verify media integrity before restoring. Report missing or damaged files separately. Allow
+  explicit recovery of application records and available media even when some files are lost.
+  Never replace the live database with an unverified restore. Preserve support for older snapshots.
 - Before migration, take a separate snapshot exempt from scheduled pruning. Refuse databases
   newer than the running binary.
 - Optional continuous replication to `snapshots.replica` supports point-in-time recovery within
@@ -445,7 +480,7 @@ cloud-synchronised folders are unsupported for the live database.
 
 Each tool MUST map to one documented OpenAPI operation and use the same handler, validation and
 permissions as HTTP. Tools MUST NOT access storage directly. Return the operation's response
-without inline team and user pictures. Preserve image references in descriptions and comments.
+without inline team and user pictures. Preserve media references in descriptions and comments.
 
 ### 14.2 Transport and authentication
 

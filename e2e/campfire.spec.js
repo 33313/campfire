@@ -492,12 +492,8 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   await expect(aside.getByRole("textbox", { name: "Description" })).toHaveValue(text);
 });
 
-test("a picture pasted into a description or a comment is uploaded and drawn", async ({ page }) => {
-  const team = await newTeam(page);
-  const item = await team.ticket("Pictured");
-  await page.goto(`/${item.identifier}`);
-
-  const paste = (box, size = 0) => box.evaluate((el, [png, size]) => {
+function pastePicture(box, size = 0) {
+  return box.evaluate((el, [png, size]) => {
     const bytes = size ? new Uint8Array(size) : Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
     const data = new DataTransfer();
     data.items.add(new File([bytes], "image.png", { type: "image/png" }));
@@ -506,23 +502,57 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
     Object.defineProperty(event, "clipboardData", { value: data });
     el.dispatchEvent(event);
   }, [PNG.toString("base64"), size]);
+}
+
+test("a new item keeps its text while a failed media upload is retried", async ({ page }) => {
+  const team = await newTeam(page);
+  await page.goto(team.board);
+  await page.getByRole("banner").getByRole("button", { name: "Create" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Title").fill("Retry the diagram");
+  await form.getByLabel("Description").fill("See this: ");
+  await pastePicture(form.getByLabel("Description"));
+  await page.route("**/api/uploads/*", (route) => route.abort(), { times: 1 });
+  await form.getByRole("button", { name: "Create" }).click();
+  const panel = page.getByRole("region", { name: "Uploads" });
+  await expect(panel).toContainText("Connection lost");
+  await panel.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await page.goto(`/${team.shortCode}-1`);
+  await expect(page.locator(".prose")).toContainText("See this:");
+  await expect(page.locator(".prose img")).toHaveAttribute("src", `/${team.shortCode}-1/media/image.png`);
+  await expect(page.getByRole("button", { name: "Gallery", exact: true })).toBeVisible();
+});
+
+test("a picture pasted into a description or a comment is uploaded and drawn", async ({ page }) => {
+  const team = await newTeam(page);
+  const item = await team.ticket("Pictured");
+  await page.goto(`/${item.identifier}`);
 
   const description = page.getByRole("textbox", { name: "Description" });
   await description.fill("Before. ");
-  await paste(description);
-  await expect(description).toHaveValue(/^Before\. !\[image\.png\]\(\/api\/images\/\d+\)$/);
+  await pastePicture(description);
+  await expect(description).toHaveValue(/^Before\. !\[image\.png\]\(\/pending\/[\d-]+\)$/);
   await page.getByRole("button", { name: "Save description" }).click();
   const drawn = page.locator(".prose img");
   await expect(drawn).toBeVisible();
   await expect.poll(() => drawn.evaluate((img) => img.complete && img.naturalWidth)).toBe(2);
 
   const comment = page.getByPlaceholder("Write a comment…");
-  await paste(comment);
-  await expect(comment).toHaveValue(/^!\[image\.png\]\(\/api\/images\/\d+\)$/);
+  await pastePicture(comment);
+  await expect(comment).toHaveValue(/^!\[image\.png\]\(\/pending\/[\d-]+\)$/);
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.locator(".comment-body img")).toBeVisible();
+  await expect(page.locator(".comment-body img")).toHaveAttribute("src", `/${item.identifier}/media/image-2.png`);
+  await page.getByRole("button", { name: "Delete comment" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Keep files" }).click();
+  await page.getByRole("button", { name: "Gallery", exact: true }).click();
+  await page.getByRole("button", { name: "Unused 1" }).click();
+  await expect(page.locator(".dialog .entry")).toHaveCount(1);
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
 
-  await paste(comment, 11 * 2 ** 20);
+  await pastePicture(comment, 11 * 2 ** 20);
   await expect(page.locator(".toast").last()).toHaveText(/over the 10MB limit/);
 });
 

@@ -1,4 +1,5 @@
 <script>
+  import { offerDeletion } from "../lib/uploads.svelte.js";
   import { untrack } from "svelte";
 
   import Dialog from "../components/Dialog.svelte";
@@ -83,10 +84,13 @@
     }
   }
 
+  const unused = new Map();
   async function updateSource() {
     const body = changes(old, source);
     if (Object.keys(body).length) {
-      source = await api.updateItem(source.id, { ...body, version: source.version });
+      source = await api.updateItem(source.id, { ...body, version: source.version },
+        (files) => files.forEach((f) => unused.set(f.id, f)));
+      if (body.description !== undefined) old.description = source.description;
     }
     const had = source.labels || [];
     const added = old.labels.filter((n) => !had.includes(n));
@@ -102,7 +106,12 @@
     if (added.length || removed.length) source = await api.getItem(source.id);
   }
 
-  const shut = (value) => busy || close(value);
+  function shut(value) {
+    if (busy) return;
+    close(value);
+    offerDeletion([...unused.values()].filter((f) =>
+      !source.description?.includes(f.url) && !value?.description?.includes(f.url)));
+  }
 
   async function split() {
     addLabel(old);
@@ -132,7 +141,7 @@
       });
     });
     busy = false;
-    if (done) close(created);
+    if (done) shut(created);
   }
 </script>
 

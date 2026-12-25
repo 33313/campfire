@@ -10,6 +10,10 @@ import (
 const maxComment = 20000
 
 func (s *Service) AddComment(ctx context.Context, a Actor, itemID int64, body string) (*store.Comment, error) {
+	return s.AddCommentMedia(ctx, a, itemID, body, nil)
+}
+
+func (s *Service) AddCommentMedia(ctx context.Context, a Actor, itemID int64, body string, media *MediaEdit) (*store.Comment, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
@@ -26,10 +30,20 @@ func (s *Service) AddComment(ctx context.Context, a Actor, itemID int64, body st
 		if err != nil {
 			return err
 		}
+		text, err := media.prepare(ctx, t, it, body)
+		if err != nil {
+			return err
+		}
+		if len(text) > maxComment {
+			return invalidField("body", "that comment is too long")
+		}
 		id, err := store.CreateComment(ctx, t.Tx, store.Comment{
-			ItemID: itemID, AuthorID: a.UserID, Body: body,
+			ItemID: itemID, AuthorID: a.UserID, Body: text,
 			CreatedAt: t.now, UpdatedAt: t.now})
 		if err != nil {
+			return err
+		}
+		if err := media.sync(ctx, t, itemID, id, text); err != nil {
 			return err
 		}
 		c, err := store.CommentByID(ctx, t.Tx, id)
@@ -44,6 +58,10 @@ func (s *Service) AddComment(ctx context.Context, a Actor, itemID int64, body st
 }
 
 func (s *Service) UpdateComment(ctx context.Context, a Actor, commentID int64, body string) (*store.Comment, error) {
+	return s.UpdateCommentMedia(ctx, a, commentID, body, nil)
+}
+
+func (s *Service) UpdateCommentMedia(ctx context.Context, a Actor, commentID int64, body string, media *MediaEdit) (*store.Comment, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
@@ -60,11 +78,21 @@ func (s *Service) UpdateComment(ctx context.Context, a Actor, commentID int64, b
 		if c.AuthorID != a.UserID {
 			return errForbidden
 		}
-		if err := store.UpdateComment(ctx, t.Tx, commentID, body, t.now); err != nil {
-			return err
-		}
 		it, err := store.ItemByID(ctx, t.Tx, c.ItemID)
 		if err != nil {
+			return err
+		}
+		text, err := media.prepare(ctx, t, it, body)
+		if err != nil {
+			return err
+		}
+		if len(text) > maxComment {
+			return invalidField("body", "that comment is too long")
+		}
+		if err := store.UpdateComment(ctx, t.Tx, commentID, text, t.now); err != nil {
+			return err
+		}
+		if err := media.sync(ctx, t, c.ItemID, commentID, text); err != nil {
 			return err
 		}
 		updated, err := store.CommentByID(ctx, t.Tx, commentID)
@@ -79,6 +107,10 @@ func (s *Service) UpdateComment(ctx context.Context, a Actor, commentID int64, b
 }
 
 func (s *Service) DeleteComment(ctx context.Context, a Actor, commentID int64) error {
+	return s.DeleteCommentMedia(ctx, a, commentID, nil)
+}
+
+func (s *Service) DeleteCommentMedia(ctx context.Context, a Actor, commentID int64, media *MediaEdit) error {
 	if err := requireUser(a); err != nil {
 		return err
 	}
@@ -92,6 +124,9 @@ func (s *Service) DeleteComment(ctx context.Context, a Actor, commentID int64) e
 		}
 		it, err := store.ItemByID(ctx, t.Tx, c.ItemID)
 		if err != nil {
+			return err
+		}
+		if err := media.sync(ctx, t, c.ItemID, commentID, ""); err != nil {
 			return err
 		}
 		if err := store.DeleteComment(ctx, t.Tx, commentID); err != nil {

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -29,6 +28,9 @@ func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Ac
 	for i := range snaps {
 		v, err := backup.Inspect(snaps[i].Path)
 		snaps[i].Verified, snaps[i].Version = err == nil, v
+		if err != nil && v != 0 {
+			snaps[i].Missing, _ = backup.MissingMedia(r.Context(), snaps[i].Path, false)
+		}
 	}
 	c := s.Snapshots.Snapshots
 	out := map[string]any{"snapshots": snaps, "directory": c.Dir, "enabled": c.Enabled,
@@ -68,7 +70,7 @@ func (s *Server) deleteSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 	}
 	for _, snap := range snaps {
 		if filepath.Base(snap.Path) == r.PathValue("name") {
-			if err := os.Remove(snap.Path); err != nil {
+			if err := backup.Remove(snap.Path); err != nil {
 				return nil, backupErr(err)
 			}
 			return nil, nil
@@ -92,8 +94,20 @@ func (s *Server) restoreSnapshot(w http.ResponseWriter, r *http.Request, a core.
 		return s.restoreAt(r, in.At)
 	}
 	path := filepath.Join(s.Snapshots.Dir, filepath.Base(in.Path))
-	if err := backup.Verify(path); err != nil {
+	version, verifyErr := backup.Inspect(path)
+	if version == 0 && verifyErr != nil {
+		return nil, &core.Error{Code: core.CodeInvalid, Field: "path", Message: "that snapshot did not verify: " + verifyErr.Error()}
+	}
+	missing, err := backup.MissingMedia(r.Context(), path, true)
+	if err != nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "path", Message: "that snapshot did not verify: " + err.Error()}
+	}
+	if len(missing) != 0 {
+		return map[string]any{
+			"command": "campfire restore -allow-missing-media " + path,
+			"note":    "Some files are missing or damaged. This command recovers all records and the remaining files. Stop the server before running it.",
+			"missing": missing,
+		}, nil
 	}
 	return map[string]string{
 		"command": "campfire restore " + path,

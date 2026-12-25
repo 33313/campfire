@@ -10,6 +10,7 @@
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
   import { pictures } from "../lib/pictures.js";
+  import MediaButton from "../components/MediaButton.svelte";
   import { cloneItem } from "../lib/create.js";
   import { NAV, PRIORITY } from "../lib/icons.js";
 
@@ -90,6 +91,7 @@
       try {
         item = await api.updateItem(item.id, { ...body, version: item.version });
         await load();
+        return item;
       } catch (err) { failure(err); }
     }));
   }
@@ -191,16 +193,28 @@
   async function editComment(c) {
     const res = await openModal(FormDialog, {
       title: "Edit your comment",
+      submit: ({ body }) => api.updateComment(c.id, body),
       fields: [{ name: "body", label: "Comment", type: "textarea", value: c.body, pictures: true }],
     });
-    if (res) guard(() => api.updateComment(c.id, res.body));
+    if (res) await load();
   }
 
+  let posting = $state(false);
   async function addComment() {
-    if (!newComment.trim()) return;
+    if (!newComment.trim() || posting) return;
     const body = newComment;
-    newComment = "";
-    guard(() => api.addComment(item.id, body));
+    posting = true;
+    await guard(async () => {
+      await api.addComment(item.id, body);
+      if (newComment === body) newComment = "";
+    });
+    posting = false;
+  }
+
+  async function deleteComment(c) {
+    if (await openModal(ConfirmDialog, { title: "Delete comment?", consequence: "Deletion is permanent." })) {
+      await guard(() => api.deleteComment(c.id));
+    }
   }
 
 </script>
@@ -246,6 +260,7 @@
               <Icon body={NAV.split} size={13} /><span>Split</span>
             </button>
           {/if}
+          <MediaButton {item} />
           <button class="btn small" onclick={() => moveTo((s) => s.role === "rejected")}>Reject</button>
           {#if isBucket && app.user.isAdmin}
             <button class="btn small destructive" onclick={removeBucket}>Delete</button>
@@ -485,8 +500,11 @@
                       <button class="btn quiet small" style="margin-left:auto"
                               onclick={() => editComment(c)}>Edit</button>
                     {/if}
+                    {#if c.authorId === app.user.id || app.user.isAdmin}
+                      <button class="btn quiet small" onclick={() => deleteComment(c)}>Delete comment</button>
+                    {/if}
                   </div>
-                  <Markdown class="comment-body" text={c.body} />
+                  <Markdown class="comment-body" {item} text={c.body} />
                 </div>
               </div>
             {:else}
@@ -497,7 +515,7 @@
               <div style="flex:1">
                 <textarea class="input" rows="3" placeholder="Write a comment…"
                           bind:value={newComment} use:pictures></textarea>
-                <button class="btn primary" style="margin-top:8px" onclick={addComment}>Comment</button>
+                <button class="btn primary" disabled={posting} style="margin-top:8px" onclick={addComment}>Comment</button>
               </div>
             </div>
           {:else}
