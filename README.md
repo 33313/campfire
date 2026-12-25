@@ -219,6 +219,15 @@ image, mount a different volume instead.
   write-ahead log is copied there within a second of each write, by
   [Litestream](https://litestream.io) running inside the server. You can then restore to any moment
   in the last `interval × keep` (3.5 days by default), even if the machine is lost.
+- **Move an instance** under *Administration → Backup and restore*. Create a snapshot on the
+  source and select **Export ZIP**. Keep the ZIP private. It contains accounts, credentials,
+  integration secrets and media. On the new installation, create a temporary administrator,
+  sign in and choose **Import snapshot…**. Select the ZIP as downloaded or an older single-file
+  `.db` backup. Only import backups from a trusted source. Campfire checks the records and
+  media and offers to restore. Cancel to keep the imported snapshot without changing live data.
+  Confirm to replace the destination data, then sign in with an account from the source.
+  Server configuration, other snapshots and replica history stay on their respective servers.
+  Allow the full upload size at your proxy and leave room for the ZIP and its extracted contents.
 - **Restore a snapshot** in *Administration → Backup and restore*. Select **Verify files** to check
   the records and media contents without changing live data. **Restore** checks the snapshot,
   lists missing or damaged files and asks you to type `RESTORE`. Campfire prepares the replacement

@@ -116,11 +116,7 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 		path = filepath.Join(dir, stamp+partialSuffix)
 		snap.Path = path
 	}
-	if err := os.Rename(tmp+".media", path+".media"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return Snapshot{}, err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.RemoveAll(path + ".media")
+	if err := publish(tmp, path); err != nil {
 		return Snapshot{}, err
 	}
 	if len(snap.Missing) > 0 {
@@ -359,6 +355,17 @@ func ReplaceClosedDatabase(staged, target string) error {
 	}
 	if err := os.Rename(staged, target); err != nil {
 		os.Remove(aside)
+		return err
+	}
+	return nil
+}
+
+func publish(tmp, path string) error {
+	if err := os.Rename(tmp+".media", path+".media"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.RemoveAll(path + ".media")
 		return err
 	}
 	return nil
