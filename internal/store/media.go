@@ -86,7 +86,7 @@ func MediaID(ctx context.Context, q Q, identifier, name string) (int64, error) {
 	return id, err
 }
 
-var mediaPath = regexp.MustCompile(`/api/images/([0-9]+)\b|/([a-zA-Z][a-zA-Z0-9]*-[0-9]+)/media/([a-zA-Z0-9._-]+)`)
+var mediaPath = regexp.MustCompile(`/api/images/([0-9]+)\b|/([a-zA-Z0-9]+-[0-9]+)/media/([a-zA-Z0-9._-]+)`)
 
 func SyncMedia(ctx context.Context, q Q, item, comment int64, body string) ([]int64, error) {
 	paths := mediaPath.FindAllStringSubmatch(body, -1)

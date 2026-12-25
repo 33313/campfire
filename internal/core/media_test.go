@@ -11,6 +11,25 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
+func TestMediaReferencesWithDigitLeadingTeam(t *testing.T) {
+	f := newFixture(t)
+	editor := f.user("marta")
+	team := f.team("Design", "3D", editor)
+	edit := &MediaEdit{Uploads: []Upload{{Key: "/pending/1", Name: "demo.png"}}}
+	item, err := f.CreateItem(f.ctx, editor, NewItem{TeamID: team.ID, Kind: "ticket", Title: "Demo", Description: "![demo](/pending/1)", Media: edit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery, err := f.Gallery(f.ctx, editor, item.ID, 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gallery.Files) != 1 || len(gallery.Files[0].References) != 1 || gallery.Files[0].References[0].Identifier != "3D-1" {
+		t.Fatalf("references for %s: %+v", item.Description, gallery.Files)
+	}
+	requireCode(t, f.DeleteMedia(f.ctx, editor, []int64{edit.Uploads[0].ID}, false), CodeConflict)
+}
+
 func TestMediaReferencesAndPermissions(t *testing.T) {
 	f := newFixture(t)
 	editor := f.user("marta")
