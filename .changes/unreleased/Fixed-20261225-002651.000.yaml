@@ -1,0 +1,3 @@
+kind: Fixed
+body: "Track media references for team codes starting with digits. Keep only the newest partial backup alongside complete snapshots and distinguish quick checks from file verification."
+time: 2026-12-25T00:26:51Z

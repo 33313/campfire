@@ -84,11 +84,11 @@ func startIntegrityChecks(cfg config.Config, db *store.DB) func() {
 
 func takeSnapshot(ctx context.Context, cfg config.Config, db *store.DB) (backup.Snapshot, error) {
 	snap, err := backup.Take(ctx, db, cfg.Snapshots.Dir)
-	if err != nil {
+	if err != nil && len(snap.Missing) == 0 {
 		return snap, err
 	}
-	if err := backup.Prune(cfg.Snapshots.Dir, cfg.Snapshots.Keep); err != nil {
-		return snap, err
+	if pruneErr := backup.Prune(cfg.Snapshots.Dir, cfg.Snapshots.Keep); err != nil || pruneErr != nil {
+		return snap, errors.Join(err, pruneErr)
 	}
 	log.Printf("snapshot %s (%d bytes, verified)", snap.Path, snap.Size)
 	return snap, nil

@@ -481,7 +481,9 @@ cloud-synchronised folders are unsupported for the live database.
 
 - Take consistent online snapshots by default without blocking normal writes or requiring an
   external tool. Verify each snapshot and retain the configured count in the configured directory.
-  The interval is configurable.
+  The interval is configurable. Keep the newest partial export in addition to the configured
+  count until the next complete snapshot. Distinguish a quick check of records and file sizes
+  from an on-demand check of media contents.
 - Store item text, accounts, teams and other application records in one `.db` file. A snapshot
   with media has a matching `.db.media` directory. Copy both together. Use hard links for unchanged
   files where supported and copy the bytes otherwise. Each snapshot can be restored using its own

@@ -341,13 +341,26 @@
     if (ok) guard(() => api.deleteSnapshot(name));
   }
 
+  let checkingSnapshot = $state("");
+  let fileChecks = $state({});
+  async function takeSnapshot() {
+    try { await api.createSnapshot(); } catch (err) { failure(err); }
+    await load();
+  }
+
   async function restore(s) {
+    if (s) checkingSnapshot = s.path;
     const out = await (s ? api.restoreSnapshot(s.path) : api.restoreAt(new Date(moment).toISOString()))
       .catch(failure);
+    if (s) checkingSnapshot = "";
     if (!out) return;
+    if (s) fileChecks[s.path] = out.missing || [];
+    const result = out.missing
+      ? `Records passed. Missing or damaged media IDs: ${out.missing.join(", ")}. `
+      : "Records and all saved files passed. ";
     await openModal(ShowOnceDialog, {
-      title: out.missing ? "Partial restore from a shell" : "Restore from a shell",
-      explain: out.note + (out.missing ? ` Missing media IDs: ${out.missing.join(", ")}.` : ""), value: out.command,
+      title: s ? (out.missing ? "Partial restore available" : "Snapshot check passed") : "Restore from a shell",
+      explain: (s ? result : "") + out.note, value: out.command,
     });
   }
 </script>
@@ -700,28 +713,36 @@
                 <p class="explain">
                   Every {snapshots.interval} · keep {snapshots.keep} · {snapshots.directory}.
                   This version writes schema {snapshots.version}. Sizes exclude shared media.
+                  The quick check covers records and file sizes. Choose <strong>Check files</strong> to verify file contents
+                  and see restore instructions. This leaves the live database unchanged.
                 </p>
                 <button class="btn small" style="margin:10px 0"
-                        onclick={() => guard(() => api.createSnapshot())}>Take one now</button>
+                        onclick={takeSnapshot}>Take one now</button>
                 <table class="table">
                   <thead>
                     <tr>
                       <th>Taken</th><th style="width:110px">Size</th>
-                      <th style="width:110px">Integrity</th><th style="width:200px">Schema</th>
-                      <th style="width:170px"></th>
+                      <th style="width:155px">Status</th><th style="width:200px">Schema</th>
+                      <th style="width:190px"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {#each snapshots.snapshots || [] as s (s.path)}
                       {@const tooNew = s.version > snapshots.version}
+                      {@const checked = fileChecks[s.path]}
+                      {@const missing = s.missing || checked}
+                      {@const partial = !!missing?.length}
                       <tr>
                         <td class="num">{at(s.taken)}</td>
                         <td class="num">{(s.size / 1e6).toFixed(1)} MB</td>
                         <td>
                           <span style="display:flex;align-items:center;gap:6px">
-                            <span class="pip {s.verified ? 'final' : 'rejected'}"></span>
-                            <span class="explain" title={s.missing ? `Media IDs: ${s.missing.join(", ")}` : ""}>
-                              {s.missing ? `${s.missing.length} files missing` : s.verified ? "verified" : "unreadable"}
+                            <span class="pip {s.verified && !partial ? 'final' : 'rejected'}"></span>
+                            <span class="explain" title={partial ? `Media IDs: ${missing.join(", ")}` : ""}>
+                              {#if partial}Partial restore
+                              {:else if !s.verified}Unreadable
+                              {:else if checked}File check passed
+                              {:else}Quick check passed{/if}
                             </span>
                           </span>
                         </td>
@@ -733,8 +754,9 @@
                         </td>
                         <td>
                           <span style="display:flex;gap:4px;justify-content:flex-end">
-                            <button class="btn quiet small" disabled={tooNew} onclick={() => restore(s)}>{s.missing ? "Partial restore" : "Restore"}</button>
-                            <button class="btn quiet small" onclick={() => deleteSnapshot(s)}>Delete</button>
+                            <button class="btn quiet small" disabled={tooNew || !!checkingSnapshot || (!s.verified && !s.missing)}
+                                    onclick={() => restore(s)}>{checkingSnapshot === s.path ? "Checking…" : "Check files"}</button>
+                            <button class="btn quiet small" disabled={checkingSnapshot === s.path} onclick={() => deleteSnapshot(s)}>Delete</button>
                           </span>
                         </td>
                       </tr>

@@ -211,7 +211,8 @@ image, mount a different volume instead.
   the filesystem supports them. Otherwise each snapshot needs its own copy. Never edit files
   inside a snapshot: changing a linked file affects every snapshot that shares it.
   If a media export fails, Campfire keeps the records and available files, reports the missing
-  IDs and skips pruning on that run. Check available disk space and take a new snapshot.
+  IDs and keeps the newest partial snapshot alongside the complete ones. The next complete
+  snapshot clears the partial one. Check available disk space and take a new snapshot.
 - **Replica.** Set `snapshots.replica` to a directory, ideally a mount of another machine, and the
   write-ahead log is copied there within a second of each write, by
   [Litestream](https://litestream.io) running inside the server. You can then restore to any moment
@@ -219,7 +220,9 @@ image, mount a different volume instead.
 - **Restoring** replaces the data file. Stop the server, run `campfire restore <snapshot>`, or
   `campfire restore -at "2026-10-03 14:05"` for a moment from the replica (`-at latest` for the
   newest), then start it. *Administration → Backup and restore* lists the snapshots and writes the
-  command for you. The replaced file is renamed, not deleted. If media is missing or damaged,
+  command for you. The list checks the records database and media file sizes. Select **Check files**
+  to compare file contents with the saved checksums and see the restore command. This leaves the
+  running database unchanged. Restore renames the old database. If media is missing or damaged,
   a normal snapshot restore stops before replacing the database. To recover the records and
   remaining files, run `campfire restore -allow-missing-media <snapshot>`. The command reports
   the IDs it could not recover. It still requires a valid records database.

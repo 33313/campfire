@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/33313/campfire/internal/backup"
+	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -168,5 +169,36 @@ func TestRestoreAtNeedsAReplica(t *testing.T) {
 	code, out := c.do("POST", "/api/restore", map[string]string{"at": "2026-10-03T12:00:00Z"})
 	if code != http.StatusBadRequest || !strings.Contains(fmt.Sprint(out), "replica") {
 		t.Fatalf("restore to a moment with no replica: %d %v", code, out)
+	}
+}
+
+func TestSnapshotCheckDetectsSameSizeDamage(t *testing.T) {
+	c, api := signedInAdmin(t)
+	api.Snapshots.Dir = t.TempDir()
+	data := "\x89PNG\r\n\x1a\n"
+	image, err := api.svc.UploadImage(t.Context(), core.Actor{UserID: 1}, strings.NewReader(data), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := backup.Take(t.Context(), api.svc.DB, api.Snapshots.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := map[string]string{"path": snap.Path}
+	if out := c.must("POST", "/api/restore", request); out["missing"] != nil {
+		t.Fatal(out)
+	}
+	dir := snap.Path + ".media"
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("snapshot files: %v %v", files, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, files[0].Name()), make([]byte, len(data)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out := c.must("POST", "/api/restore", request)
+	missing, _ := out["missing"].([]any)
+	if len(missing) != 1 || id(missing[0]) != image || !strings.Contains(out["command"].(string), "-allow-missing-media") {
+		t.Fatalf("check missed damaged media: %v", out)
 	}
 }
