@@ -11,7 +11,7 @@
   let restored = $state(false);
   let uncertain = $state(false);
   const name = (s) => s.path.split(/[\\/]/).pop();
-  const taken = (s) => new Date(s.taken).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  const taken = (s) => new Date(s.taken).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" });
   const interval = (value) => value.replace(/^(\d+)([hm])$/, (_, n, unit) =>
     plural(Number(n), unit === "h" ? "hour" : "minute"));
 
@@ -28,6 +28,7 @@
   async function remove(s) {
     if (!await openModal(ConfirmDialog, {
       title: `Delete the snapshot from ${taken(s)}?`,
+      filenames: [name(s)],
       lines: ["Your current data and other snapshots stay intact."],
       consequence: "Cannot be undone", action: "Delete",
     })) return;
@@ -50,7 +51,7 @@
       ];
       if (missing.length) lines.unshift(`${plural(missing.length, "file")} cannot be recovered. The affected media IDs are ${missing.join(", ")}.`);
       if (!await openModal(ConfirmDialog, {
-        title: `Restore Campfire to ${taken(s)}?`, lines, confirmWord: "RESTORE",
+        title: `Restore Campfire to ${taken(s)}?`, lines, filenames: [name(s)], confirmWord: "RESTORE",
         consequence: "Restarts Campfire", action: missing.length ? "Restore without missing files" : "Restore snapshot",
       })) return;
       await apply(s, missing);
@@ -107,8 +108,9 @@
             Automatic backups are off
           {/if}
           {#if snapshots.keep > 0}
-            <div class="muted">Campfire keeps the latest {plural(snapshots.keep, "complete snapshot")}.</div>
+            · Keep {plural(snapshots.keep, "complete snapshot")}
           {/if}
+          <div class="muted">Folder <code>{snapshots.directory}</code></div>
         </div>
         <button class="btn primary" disabled={!!busy} onclick={create}>
           {busy === "create" ? "Saving…" : "Create snapshot"}
@@ -120,15 +122,24 @@
         {@const missing = s.missing || checked}
         {@const blocked = tooNew || (!s.verified && !s.missing)}
         <div class="entry">
-          <div>
-            <strong>{taken(s)}</strong>
-            <div aria-live="polite" class="muted" class:problem={blocked || missing?.length}>
-              {#if tooNew}Requires a newer version of Campfire
-              {:else if blocked}Can’t read this snapshot
-              {:else if busy === s.path}Verifying records and files…
-              {:else if missing?.length}{plural(missing.length, "file")} missing or damaged
-              {:else if checked}Records and files verified
-              {:else}Records checked{/if}
+          <div class="snapshot">
+            <div class="heading">
+              <strong>{taken(s)}</strong>
+              <span aria-live="polite" class="status" class:problem={blocked || missing?.length}>
+                {#if tooNew}Requires a newer version of Campfire
+                {:else if blocked}Can’t read this snapshot
+                {:else if busy === s.path}Verifying records and files…
+                {:else if missing?.length}{plural(missing.length, "file")} missing or damaged
+                {:else if checked}Records and files verified
+                {:else}Records checked{/if}
+              </span>
+            </div>
+            <code class="filename">{name(s)}</code>
+            <div class="muted">
+              {(s.size / 1e6).toFixed(1)} MB of records
+              {#if s.version} · Schema {s.version}
+                {#if s.version < snapshots.version} · Upgrades to {snapshots.version} on restore{/if}
+              {/if}
             </div>
           </div>
           <div class="actions">
@@ -140,33 +151,19 @@
       {:else}
         <p>No snapshots yet. Create one to save a copy of your records and files.</p>
       {/each}
-      <details>
-        <summary>Storage details</summary>
-        <dl class="facts">
-          <dt class="field-label">Folder</dt><dd>{snapshots.directory}</dd>
-          <dt class="field-label">Current schema</dt><dd>{snapshots.version}</dd>
-        </dl>
-        {#if snapshots.snapshots?.length}
-          <table class="table">
-            <thead><tr><th>Snapshot</th><th>Records only</th><th>Schema</th></tr></thead>
-            <tbody>
-              {#each snapshots.snapshots as s (s.path)}
-                <tr><td>{name(s)}</td><td>{(s.size / 1e6).toFixed(1)} MB</td><td>{s.version || "—"}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-        {/if}
-      </details>
     {/if}
   {/snippet}
 </Section>
 
 <style>
   .toolbar, .entry { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 0; font-size:14px }
-  .entry, details { border-top:1px solid var(--border) }
-  .muted { color:var(--muted); font-size:13px; margin-top:4px }
+  .entry { border-top:1px solid var(--border) }
+  .muted, .status { color:var(--muted); font-size:13px; margin-top:4px }
   .problem { color:var(--alert) }
-  summary { cursor:pointer; padding:14px 0; font-size:13px }
-  details { overflow:auto }
-  .table tbody tr { cursor:default }
+  .snapshot { flex:1 1 370px; min-width:0 }
+  .heading, .actions { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px }
+  .actions { gap:4px }
+  .status { margin:0 }
+  code { font:12px var(--mono); overflow-wrap:anywhere; user-select:all }
+  .filename { display:block; margin-top:5px }
 </style>

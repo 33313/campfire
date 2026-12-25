@@ -228,7 +228,7 @@
     { label: "Snapshots", on: !!snapshots?.enabled, tab: "backup",
       note: !snapshots?.enabled ? "off" : `every ${snapshots.interval}` + (snapshots.snapshots?.length
         ? ` · last ${ago(Math.max(...snapshots.snapshots.map((s) => micros(s.taken))))}` : "") },
-    { label: "Point in time", on: !!snapshots?.replica, tab: "backup",
+    { label: "Point-in-time recovery", on: !!snapshots?.replica, tab: "backup",
       note: snapshots?.replica ? "on" : "off" },
     { label: "Agent tokens", on: tokens.length > 0, tab: "integrations",
       note: `${tokens.length} active` },
@@ -687,27 +687,34 @@
               {#snippet children()}<p class="explain">Snapshots are unavailable.</p>{/snippet}
             </Section>
           {:else}
-            <Snapshots {snapshots} reload={load} bind:restoring />
-            {#if snapshots.replica && !restoring}
-              <Section title="Point in time">
+            {#if !restoring}
+              {@const replica = snapshots.replica}
+              <Section title="Point-in-time recovery" sub={replica ? "On" : "Off"}>
                 {#snippet children()}
-                  {#if !snapshots.replica.from}
-                    <p class="explain">Copying to {snapshots.replica.directory}; nothing to restore to yet.</p>
+                  {#if !replica}
+                    <details>
+                      <summary style="cursor:pointer">How to recover changes between snapshots</summary>
+                      <p>Set <code>snapshots.replica</code> in Campfire’s configuration to a folder on a separate disk
+                        and restart Campfire. Recovery starts when the replica begins recording changes.</p>
+                    </details>
+                  {:else if !replica.from}
+                    <p>Preparing the replica in <code>{replica.directory}</code>. Recovery times will appear here once it’s ready.</p>
                   {:else}
-                    <p class="explain">
-                      Replicating to {snapshots.replica.directory}. Restorable from
-                      {at(snapshots.replica.from)} to {at(snapshots.replica.to)}.
-                    </p>
-                    <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+                    <p>Choose a time between {at(replica.from)} and {at(replica.to)} to recover from the replica.</p>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
                       <input class="input" type="datetime-local" aria-label="Moment to restore to"
-                             min={local(snapshots.replica.from)} max={local(snapshots.replica.to)}
-                             bind:value={moment} />
-                      <button class="btn small" disabled={!moment} onclick={restoreMoment}>Get restore command</button>
+                             min={local(replica.from)} max={local(replica.to)} bind:value={moment} />
+                      <button class="btn" disabled={!moment} onclick={restoreMoment}>Get restore command</button>
                     </div>
+                    <details style="margin-top:10px">
+                      <summary style="cursor:pointer">Replica folder</summary>
+                      <code>{replica.directory}</code>
+                    </details>
                   {/if}
                 {/snippet}
               </Section>
             {/if}
+            <Snapshots {snapshots} reload={load} bind:restoring />
           {/if}
 
         {:else if tab === "integrations"}
