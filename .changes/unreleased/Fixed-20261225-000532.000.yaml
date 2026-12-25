@@ -1,0 +1,3 @@
+kind: Fixed
+body: "Cloning a ticket through HTTP or MCP leaves its relations empty, matching the web client."
+time: 2026-12-25T00:05:32Z

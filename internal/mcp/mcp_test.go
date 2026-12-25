@@ -268,6 +268,11 @@ func TestAnAgentCanRunAnOrdinaryDay(t *testing.T) {
 		t.Fatal("the permalink did not resolve")
 	}
 
+	clone := h.call("clone_item", map[string]any{"itemId": itemID})
+	if relations, _ := clone["relations"].([]any); len(relations) != 0 {
+		t.Fatalf("clone created automatic relations: %v", relations)
+	}
+
 	split := h.call("split_item", map[string]any{
 		"itemId": itemID, "titles": []string{"cap it", "fall back to too-far-behind"},
 	})

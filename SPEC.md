@@ -22,8 +22,8 @@ Campfire is a free, self-hosted work tracker. Each team shares a kanban board.
 |---|---|
 | Agent | A program acting on a user's behalf. |
 | Agent token | A revocable credential that identifies an agent and its user. |
-| Backlog | A team's view of items in its default state. |
-| Board | A team's view of tickets grouped by work state. |
+| Backlog | A team's default-state view. The web client shows tickets by default. |
+| Board | A team's work grouped by accepted, intermediate and final states. The web client shows tickets. |
 | Bucket | A milestone that can group tickets from multiple teams. |
 | CSQL | Campfire Simple Query Language, used for [filtering](#92-filtering). |
 | Event | An audit log entry recording a change and its actor. |
@@ -87,7 +87,7 @@ by `kind`. A saved view has its own identity, name and owning team.
 The first account becomes an instance administrator. Afterwards, only instance administrators
 can create accounts or issue invitations and password resets. No operation requires email delivery.
 
-Accounts require a unique username and password. Email, avatar and TOTP two-factor authentication
+Accounts require a password and a unique username. Email, avatar and TOTP two-factor authentication
 are optional. The server limits repeated sign-in attempts.
 
 ### 5.2 Roles
@@ -134,19 +134,21 @@ A picture and description are optional.
 
 A bucket accepts tickets from any team and cannot belong to another bucket. Its assignee is
 called the owner. Its contents are grouped by team. Progress counts tickets in terminal states
-against the total. The bucket and its tickets change state independently.
+against the total and separately counts tickets outside the default and terminal states. The
+bucket and its tickets change state independently.
 
 Each bucket has an editable icon with a default and an optional colour. Neither affects filtering
 or behaviour. Built-in keys MAY be added but MUST NOT be renamed or removed.
 
 Instance administrators choose which icon groups and palette colours to offer and whether to
-allow custom `#rrggbb` colours. Hidden keys remain valid. Contrast below 3:1 against the card
-surface triggers a warning without preventing selection.
+allow custom `#rrggbb` colours. Hidden keys remain valid. A custom colour below 3:1 contrast
+against the card surface triggers a warning and can still be selected.
 
 Administrators can add, hide and remove SVG icon sets. Custom keys use `prefix.name`, with an
 administrator-selected prefix and a name from the filename. Built-in keys contain no dot.
-The server MUST reconstruct icons from allowed stroked shapes and geometry attributes, rejecting
-fills and unsupported elements. Removing a set preserves stored keys; missing icons use the default.
+The server MUST reconstruct icons from allowed stroked shapes and geometry attributes. It skips
+metadata and non-drawing elements and rejects explicit fills and unsupported drawing elements.
+Removing a set preserves stored keys. Missing icons use the default.
 
 ### 6.3 Identifiers
 
@@ -163,34 +165,44 @@ Anyone who can edit a ticket can assign it to any bucket or remove it. An admini
 bucket's team can also remove another team's ticket from that bucket. This exception permits
 removal only. Record the change on the ticket.
 
-Use rejection with reason `cancelled` to retire a bucket in the client. Hard deletion is restricted
-to instance administrators. The impact of deleting a bucket MUST be expressed as counts of
-affected tickets and teams.
+The client uses the ordinary state picker to reject a bucket, with `cancelled` preselected.
+Hard deletion is restricted to instance administrators. The client confirms deletion with counts
+of affected tickets and teams.
 
 ### 6.5 Cloning, splitting and bulk edits
 
 Cloning and splitting require ticket-edit permission. Each new ticket gets its own identifier,
-reporter and creation event. Neither operation copies comments, history, existing relations or
-actual dates.
+reporter and creation event. Comments, history, planned and actual dates, and existing relations
+are excluded from the copy.
 
-| Operation | Web client | Agent |
-|---|---|---|
-| Clone | Prefill priority, assignee, bucket and labels. Leave title and description empty. Create on submission without an automatic relation. | Create immediately in the default state. Also copy title and description and link to the source with `relates to`. |
-| Split | Show the source and a draft based on it. Both are editable, including relations. On confirmation, save source edits and create a ticket that `follows up` the source, with any additional draft relations. | Create one ticket per supplied title using clone fields. Each `follows up` the source and `relates to` its siblings. Optionally reject the source as `cancelled` in the same operation. |
+**Clone in the web client.** Open a create form prefilled with priority, assignee, bucket and
+labels. Title, description and relations start empty. A relation to the source is created only
+if the user adds one. The ticket is created on submission and can be marked accepted in the form.
 
-A split preserves the source. Its state stays unchanged unless explicitly rejected.
+**Clone through HTTP or MCP.** `POST /api/items/{id}/clone` and the `clone_item` tool immediately
+create a ticket in the default state. This operation copies the title and description as well as
+priority, assignee, bucket and labels. Add a relation to the source separately if needed.
 
-A bulk edit applies one value to one field: state, assignee, priority or bucket. Assignee and
-bucket can be cleared. A rejection reason applies to the whole selection. Each edit MUST use the
-single-item operation, check permissions independently and log each change. Report refusals
-individually and continue with the other items.
+**Split in the web client.** Show the source and a new draft prefilled with its title, description,
+priority, assignee, bucket and labels. Both sides are editable, including relations. Save source
+edits before creating the new ticket in the default state. The new ticket `follows up` the source
+and includes any additional draft relations. Source edits can remain saved if creation fails.
+
+**Split through HTTP or MCP.** Create one ticket in the default state per supplied title. Each
+copies the source description, priority, assignee, bucket and labels, `follows up` the source
+and `relates to` its siblings. The same transaction can reject the source as `cancelled`.
+
+A bulk edit applies one state, assignee, priority or bucket to at most 500 items. Assignee and
+bucket can be cleared. A rejection reason and note apply to the whole selection. Each edit uses
+the single-item operation, checks permissions independently and logs changes as that operation
+normally does. Report refusals individually and continue with the other items.
 
 ### 6.6 Media
 
 Every ticket and bucket has a gallery. Authenticated users can view and download its files.
 Editors can upload directly or through descriptions. Anyone who can comment can attach media
-to a comment. List each upload once with its filename, type, size, uploader, date and current
-references, including references from other items. Selecting an inline image opens the gallery
+to a comment. List each upload once with its filename, type, size, uploader and date. Show one
+link per referencing item, including other items. Selecting an inline image opens the gallery
 with that image selected.
 
 - Use `/<identifier>/media/<filename>` and Markdown such as `![demo](/SOL-42/media/demo.webm)`.
@@ -237,21 +249,22 @@ states may have no role.
 
 ### 7.2 Board and backlog
 
-The board shows tickets in every state except `default` and `rejected`. It hides tickets in
-`final` for more than three days unless the user requests all completed tickets. The backlog
-shows `default` items and hides buckets unless requested. Apply the `kind = ticket` restriction
-alongside the user's filter where buckets are excluded.
+The board shows states other than `default` and `rejected` and hides items whose actual end in
+`final` is more than three days old unless all completed items are requested. The backlog shows
+the `default` state. The web client adds `kind = ticket` to the board query and to the backlog
+query unless buckets are enabled there. HTTP and MCP callers can pass their own kind filter.
 
-Rejected items remain accessible through filters and permalinks.
+Rejected items remain accessible through the general item query and permalinks.
 
 ### 7.3 Transitions
 
 - New items enter `default` unless marked accepted at creation.
 - An editor can move an item to any of its team's states at any time.
-- Rejection requires `cancelled` or `duplicate` and permits a note. A duplicate should link to
-  the item it duplicates.
+- Rejection requires `cancelled` or `duplicate` and permits a note. Add a `duplicates` relation
+  separately to record which item it duplicates.
 - Set actual start once, on first leaving `default` or on creation in `accepted`.
-- Set actual end on entering a terminal state. Clear it on return to a nonterminal state.
+- Set actual end on a move to a terminal state or a change to an existing rejection. Clear it
+  on return to a nonterminal state.
 
 ## 8. Labels and relations
 
@@ -280,8 +293,9 @@ Instance administrators can connect GitHub, Forgejo, Gitea and GitLab using an a
 either scheduled polling or a webhook with an instance-generated secret. Reject deliveries from
 unconfigured forges. Disconnecting a forge preserves existing links.
 
-For accessible repositories, match item identifiers at either end of a pull request title, bare
-or bracketed. Retitling updates automatic links. Show open, draft, merged or closed status.
+For accessible repositories, match item identifiers at either end of a pull request title. An
+identifier can be bare, square-bracketed or parenthesized. Retitling updates automatic links.
+Show open, draft, merged or closed status.
 
 Item editors can add and remove manual HTTP(S) links. These survive title changes. Check status
 only on supported public forges or configured connections. If unavailable, keep the link with
@@ -338,9 +352,10 @@ The client parses locally for suggestions and errors. The server parses and reso
 application, reporting the span of an unknown name. Both parsers MUST pass the same corpus with
 identical results, error messages and spans.
 
-Typing sends no filter requests. Each applied change sends one. Cancel superseded requests and
-ignore stale responses. A rejected query leaves the last accepted query active and MUST NOT be
-resent with subsequent requests.
+Typing a raw CSQL draft does not apply the filter. The board and backlog's title and description
+search fetches suggestions as the user types and applies a text filter on submission without a
+selected suggestion. Cancel superseded filter requests and ignore stale responses. A rejected
+query leaves the last accepted query active.
 
 Cache suggestions for users, labels, buckets, states and teams. Invalidate affected lists on
 changes and all lists on stream reset or rejection of a suggested name. Refresh on next use.
@@ -348,9 +363,9 @@ Cached values MUST NOT determine query results.
 
 ### 9.3 Ordering
 
-Dragging orders items within a board column or backlog. Assign the moved item a lexical rank
-between its neighbours. Use `0-9A-Za-z`, binary collation and a unique `(state_id, rank)` pair.
-Retry rank conflicts.
+Dragging orders items within a board column or backlog. Dropping into a different board column
+also changes the item's state. Assign the moved item a lexical rank between its neighbours.
+Use `0-9A-Za-z`, binary collation and a unique `(state_id, rank)` pair. Retry rank conflicts.
 
 ### 9.4 Saved views
 
@@ -362,8 +377,9 @@ Views can be pinned to the board, backlog, both or neither. The server combines 
 queries and the current filter with `and`, resolving `me` for the reader.
 
 Store canonical references to labels, users, buckets and teams by ID, with a row per reference.
-Preserve references after deletion of their targets. Show missing references as `#id` and let
-the affected condition match nothing. Retain labels referenced by saved views during cleanup.
+Preserve references after deletion of their targets. Show missing references as `#id`. An
+equality against a deleted target matches nothing, and negation still applies. Retain labels
+referenced by saved views during cleanup.
 Deleting a view removes it permanently. Log creation, rename, query changes, pinning and deletion.
 
 ## 10. Audit log
@@ -396,26 +412,32 @@ Use same-origin server-sent events at `/api/stream` with the HTTP API's authenti
 
 ### 12.2 Resume
 
-Subscribe before fetching state, then apply buffered notifications. On reconnect, resume from
-the last event sequence number. If complete replay is unavailable, send an explicit reset.
-The client MUST discard stale state and refetch screens and lists without requiring a reload.
+The client opens the stream at sign-in and fetches page data through HTTP. The server subscribes
+to live notifications before replaying history. On reconnect, resume from the last event
+sequence number. Send an explicit reset if the cursor is more than 2,000 sequence numbers behind
+or if the live subscriber's queue overflows. On reset, mark suggestion lists stale and schedule
+refreshes for subscribers.
 
 ### 12.3 Payloads
 
 Send the event kind, sequence number and applicable item identifier and team ID. Omit entity
-contents. Check current permissions for every notification, including replay. Permission changes
-MUST take effect on the next event.
+contents. Filter both live and replayed notifications. Authenticated users can receive events
+with a team ID. Events without a team ID are administrator-only. Recheck account existence and
+administrator status at most once per second per connection.
 
-Unlogged pull request changes have no sequence number. Refetch on reconnect to recover them.
+Pull request changes are live notifications with no sequence number. They are omitted from replay
+and appear on the next fetch of the affected items if a client missed the notification.
 
 ### 12.4 Client refresh
 
 - Screens MUST work without the stream. Fetch state through the HTTP API.
-- Ignore unknown event kinds. Debounce refreshes and add jitter to reconnect attempts.
-- Refresh only affected screens, including references to other teams' items.
+- Debounce refreshes and add jitter to reconnect attempts.
+- Screens select which notifications trigger a refresh, including changes to referenced items
+  from other teams.
 - While hidden, defer refreshes and combine them on return. Close the stream after the configured
   grace period (one minute by default) and resume from the cursor when visible.
-- Use compression and conditional requests with content-based ETags. Reuse the body on `304`.
+- Use content-based ETags for JSON GET responses and reuse the body on `304`. Compress eligible
+  JSON responses when the client accepts gzip.
 - A revisited screen MAY display in-memory data while refreshing immediately. Clear cached data
   when the account changes.
 
@@ -460,9 +482,10 @@ cloud-synchronised folders are unsupported for the live database.
 - Take consistent online snapshots by default without blocking normal writes or requiring an
   external tool. Verify each snapshot and retain the configured count in the configured directory.
   The interval is configurable.
-- Back up item text, accounts, teams and other application records independently of media bytes.
-  Retained snapshots share unchanged media. Copying, pruning or deleting a snapshot MUST preserve
-  every file needed by other recovery points. Incomplete uploads are never restored as complete.
+- Store item text, accounts, teams and other application records in one `.db` file. A snapshot
+  with media has a matching `.db.media` directory. Copy both together. Use hard links for unchanged
+  files where supported and copy the bytes otherwise. Each snapshot can be restored using its own
+  files after other snapshots are pruned. Incomplete uploads are never restored as complete.
 - Verify media integrity before restoring. Report missing or damaged files separately. Allow
   explicit recovery of application records and available media even when some files are lost.
   Never replace the live database with an unverified restore. Preserve support for older snapshots.
@@ -478,14 +501,16 @@ cloud-synchronised folders are unsupported for the live database.
 
 ### 14.1 Relationship to the HTTP API
 
-Each tool MUST map to one documented OpenAPI operation and use the same handler, validation and
-permissions as HTTP. Tools MUST NOT access storage directly. Return the operation's response
-without inline team and user pictures. Preserve media references in descriptions and comments.
+Each tool MUST map to a documented OpenAPI operation marked `x-agent: true`. The MCP and HTTP
+handlers call the same core service operations for validation and permissions. Tools MUST NOT
+access storage directly. Return the operation's response without inline avatars. Preserve media
+references in descriptions and comments.
 
 ### 14.2 Transport and authentication
 
-Serve streamable HTTP at `/mcp` on the same origin and process as the client. Use bearer tokens
-only. Keep transport stateless or persist session identifiers in the database.
+Serve stateless JSON-RPC requests over HTTP POST at `/mcp` on the same origin and process as the
+client. Authenticate each request with a bearer agent token. The app's HTTP API uses session
+cookies.
 
 Users issue and revoke their own named tokens. Instance administrators can revoke any token.
 Store the token hash, name, creation time and last use. Resolve the user's current permissions
@@ -495,7 +520,7 @@ on each call. Revocation MUST take effect on the next call.
 
 Agents can:
 
-- Read teams, members, users, work states, boards, backlogs, buckets, items, impact and logs.
+- Read teams, members, users, work states, labels, boards, backlogs, buckets, items, impact and logs.
 - Create, edit, move and rank items; clone and split tickets; apply bulk edits.
 - Manage bucket membership, labels, relations and saved views.
 - Read, write and edit comments.
@@ -506,8 +531,9 @@ or comments, backup or restore.
 
 ### 14.4 Attribution
 
-Record the user as actor. Store the agent token ID in a separate filterable event column, null
-for client actions. History shows the token name alongside the user.
+Record the user as actor. Store the agent token ID in a separate event column that is empty
+for session actions. The log can filter to agent actions. History shows the token name alongside
+the user.
 
 ### 14.5 Live updates
 
