@@ -3,6 +3,9 @@
 Campfire is a self-hosted kanban work tracker for individuals and small teams.
 Prioritize your backlog, see who’s working on what, and track progress toward milestones.
 
+You can [export your Campfire data](#backup-and-restore) as a single ZIP file and import it
+on another server, all from your browser.
+
 ![Team board](docs/screenshots/board.png)
 
 <details>
