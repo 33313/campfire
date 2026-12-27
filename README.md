@@ -1,8 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="Campfire" width="100%"></p>
 
-A kanban work tracker for individuals and small teams who host it themselves. One binary runs
-on a laptop or a shared server. SQLite holds the live records and uploads. Snapshots with media
-keep the files in a directory beside the snapshot database.
+Campfire is a self-hosted kanban work tracker for individuals and small teams.
+Prioritize your backlog, see who’s working on what, and track progress toward milestones.
 
 ![Team board](docs/screenshots/board.png)
 
