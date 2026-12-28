@@ -130,7 +130,7 @@ func (s *Service) Clone(ctx context.Context, a Actor, itemID int64) (*Item, erro
 		if err := s.requireItemEdit(ctx, t.Tx, a, src); err != nil {
 			return err
 		}
-		created, err := s.derive(ctx, t, src, src.Title, store.RelRelatesTo)
+		created, err := s.derive(ctx, t, src, src.Title, "cloned_from")
 		if err != nil {
 			return err
 		}
@@ -168,8 +168,11 @@ func (s *Service) Split(ctx context.Context, a Actor, itemID int64, titles []str
 			if err != nil {
 				return err
 			}
-			created, err := s.derive(ctx, t, src, title, store.RelFollowsUp)
+			created, err := s.derive(ctx, t, src, title, "split_from")
 			if err != nil {
+				return err
+			}
+			if err := s.addRelation(ctx, t, created, src, store.RelFollowsUp); err != nil {
 				return err
 			}
 			for _, sibling := range made {
@@ -204,7 +207,7 @@ func (s *Service) Split(ctx context.Context, a Actor, itemID int64, titles []str
 	return out, err
 }
 
-func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, relation string) (store.Item, error) {
+func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sourceField string) (store.Item, error) {
 	def, err := store.WorkStateByRole(ctx, t.Tx, src.TeamID, store.RoleDefault)
 	if err != nil {
 		return store.Item{}, err
@@ -223,7 +226,7 @@ func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, rel
 	}
 	if err := t.log(ctx, store.Event{Kind: store.EvItemCreated, Entity: "item",
 		EntityID: created.ID, ItemID: created.ID, TeamID: created.TeamID,
-		NewValue: created.Title, Field: relationField(relation), OldValue: src.Identifier}); err != nil {
+		NewValue: created.Title, Field: sourceField, OldValue: src.Identifier}); err != nil {
 		return store.Item{}, err
 	}
 	labels, err := store.ItemLabels(ctx, t.Tx, src.ID)
@@ -235,15 +238,5 @@ func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, rel
 			return store.Item{}, err
 		}
 	}
-	if err := s.addRelation(ctx, t, created, src, relation); err != nil {
-		return store.Item{}, err
-	}
 	return created, nil
-}
-
-func relationField(relation string) string {
-	if relation == store.RelFollowsUp {
-		return "split_from"
-	}
-	return "cloned_from"
 }

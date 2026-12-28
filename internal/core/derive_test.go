@@ -54,11 +54,8 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 	if len(comments) != 0 {
 		t.Fatal("the clone copied the source's comments")
 	}
-	if len(clone.Relations) != 1 {
+	if len(clone.Relations) != 0 {
 		t.Fatalf("clone relations %+v", clone.Relations)
-	}
-	if clone.Relations[0].Kind != store.RelRelatesTo || clone.Relations[0].ItemID != src.ID {
-		t.Fatalf("clone relation is %+v", clone.Relations[0])
 	}
 }
 
