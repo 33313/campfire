@@ -1,7 +1,6 @@
 package api
 
 import (
-	"io"
 	"net/http"
 	"strconv"
 
@@ -18,7 +17,8 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request, a core.Actor
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return s.svc.CreateItem(r.Context(), a, in)
+	it, err := s.svc.CreateItem(r.Context(), a, in)
+	return mediaResult(it, in.Media), err
 }
 
 func (s *Server) suggestItems(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -46,7 +46,8 @@ func (s *Server) updateItem(w http.ResponseWriter, r *http.Request, a core.Actor
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return s.svc.UpdateItem(r.Context(), a, id, in)
+	it, err := s.svc.UpdateItem(r.Context(), a, id, in)
+	return mediaResult(it, in.Media), err
 }
 
 func (s *Server) deleteItem(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -203,11 +204,15 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request, a core.Actor
 	if err != nil {
 		return nil, err
 	}
-	var in struct{ Body string }
+	var in struct {
+		Body  string
+		Media *core.MediaEdit
+	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return s.svc.AddComment(r.Context(), a, id, in.Body)
+	c, err := s.svc.AddCommentMedia(r.Context(), a, id, in.Body, in.Media)
+	return mediaResult(c, in.Media), err
 }
 
 func (s *Server) updateComment(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -215,11 +220,15 @@ func (s *Server) updateComment(w http.ResponseWriter, r *http.Request, a core.Ac
 	if err != nil {
 		return nil, err
 	}
-	var in struct{ Body string }
+	var in struct {
+		Body  string
+		Media *core.MediaEdit
+	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return s.svc.UpdateComment(r.Context(), a, id, in.Body)
+	c, err := s.svc.UpdateCommentMedia(r.Context(), a, id, in.Body, in.Media)
+	return mediaResult(c, in.Media), err
 }
 
 func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -227,17 +236,17 @@ func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, a core.Ac
 	if err != nil {
 		return nil, err
 	}
+	if queryBool(r, "media") {
+		edit := &core.MediaEdit{}
+		return edit, s.svc.DeleteCommentMedia(r.Context(), a, id, edit)
+	}
 	return nil, s.svc.DeleteComment(r.Context(), a, id)
 }
 
 func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	data, err := io.ReadAll(io.LimitReader(r.Body, s.MaxImage+1))
+	id, err := s.svc.UploadImage(r.Context(), a, r.Body, s.MaxImage)
 	if err != nil {
-		return nil, &core.Error{Code: core.CodeInvalid, Message: "the upload was incomplete; try again"}
-	}
-	id, err := s.svc.UploadImage(r.Context(), a, data, s.MaxImage)
-	if err != nil {
-		return nil, err
+		return nil, s.uploadError(err, a, id)
 	}
 	return map[string]any{"id": id, "url": "/api/images/" + strconv.FormatInt(id, 10)}, nil
 }
@@ -251,5 +260,5 @@ func (s *Server) getImage(w http.ResponseWriter, r *http.Request, a core.Actor) 
 	if err != nil {
 		return nil, err
 	}
-	return file{img.ContentType, img.Data}, nil
+	return img, nil
 }

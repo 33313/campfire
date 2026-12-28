@@ -132,6 +132,7 @@ campfire init                 # write a configuration file with every setting in
 campfire check                # verify the database's integrity and exit
 campfire snapshot             # take a snapshot now, print its path and exit
 campfire restore <snapshot>   # replace the data file with a snapshot
+campfire restore -allow-missing-media <snapshot>   # restore records and all available media
 campfire restore -at <time>   # rebuild the data file as it was at a moment, from the replica
 campfire version              # print the version and exit
 ```
@@ -164,6 +165,7 @@ every setting in it, to `campfire.json` in the data directory:
   "mcp": { "enabled": false },
   "liveUpdates": { "hiddenTabGrace": "1m" },
   "images": { "maxMB": 10 },
+  "videos": { "maxMB": 500 },
   "updates": { "check": true }
 }
 ```
@@ -176,8 +178,10 @@ The file is read at startup; restart after editing it.
 - `mcp.enabled` turns on the agent interface. See [Agents (MCP)](#agents-mcp).
 - `liveUpdates.hiddenTabGrace` is how long a hidden browser tab keeps its live-update connection.
   The tab catches up when it is shown again.
-- `images.maxMB` limits a picture pasted into a description or comment. Pictures are stored in the
-  database; `0` turns them off.
+- `images.maxMB` and `videos.maxMB` limit each image and video upload, respectively. Set either
+  to `0` to disable those uploads. Files are stored in the database. If you limit request sizes
+  at a proxy, allow for the largest upload. Administration shows the last 30 server upload errors
+  since startup, including storage failures.
 - `updates.check` asks GitHub every three hours whether a newer release exists, and the
   administration screen says so. `false` turns it off. **Check now** in *Administration → Instance*
   asks once, whatever the setting.
@@ -201,8 +205,13 @@ image, mount a different volume instead.
 ## Backup and restore
 
 - **Snapshots** are taken every `snapshots.interval` into `snapshots.dir`, and the newest
-  `snapshots.keep` are kept. Each is a complete database file, verified when written. Taking one
-  doesn't stop the server.
+  `snapshots.keep` are kept. A snapshot contains a `.db` file for records and, when there are
+  uploads, a matching `.db.media` directory. **Keep both together** when copying a snapshot.
+  Older single-file snapshots still work. Unchanged files share space through hard links where
+  the filesystem supports them. Otherwise each snapshot needs its own copy. Never edit files
+  inside a snapshot: changing a linked file affects every snapshot that shares it.
+  If a media export fails, Campfire keeps the records and available files, reports the missing
+  IDs and skips pruning on that run. Check available disk space and take a new snapshot.
 - **Replica.** Set `snapshots.replica` to a directory, ideally a mount of another machine, and the
   write-ahead log is copied there within a second of each write, by
   [Litestream](https://litestream.io) running inside the server. You can then restore to any moment
@@ -210,7 +219,10 @@ image, mount a different volume instead.
 - **Restoring** replaces the data file. Stop the server, run `campfire restore <snapshot>`, or
   `campfire restore -at "2026-10-03 14:05"` for a moment from the replica (`-at latest` for the
   newest), then start it. *Administration → Backup and restore* lists the snapshots and writes the
-  command for you. The replaced file is renamed, not deleted.
+  command for you. The replaced file is renamed, not deleted. If media is missing or damaged,
+  a normal snapshot restore stops before replacing the database. To recover the records and
+  remaining files, run `campfire restore -allow-missing-media <snapshot>`. The command reports
+  the IDs it could not recover. It still requires a valid records database.
 - **Integrity** is checked at startup and every hour. If the database is corrupt at startup, the
   server doesn't start and names the snapshot to restore.
 

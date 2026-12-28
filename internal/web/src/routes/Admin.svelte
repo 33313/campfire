@@ -37,6 +37,7 @@
   let users = $state([]);
   let teams = $state([]);
   let snapshots = $state(null);
+  let uploadErrors = $state([]);
   let tokens = $state([]);
   let updates = $state(null);
   let forges = $state(null);
@@ -46,13 +47,14 @@
 
   async function load() {
     try {
-      [users, teams, snapshots, tokens, updates, forges, data] = await Promise.all([
+      [users, teams, snapshots, tokens, updates, forges, data, uploadErrors] = await Promise.all([
         api.listUsers(), api.listTeams(true),
         api.listSnapshots().catch(() => null),
         api.listAgentTokens(0).catch(() => []),
         api.getUpdates().catch(() => null),
         api.listForges().catch(() => null),
         api.getData().catch(() => null),
+        api.uploadErrors().catch(() => []),
       ]);
       loaded = true;
       for (const f of forges || []) {
@@ -344,7 +346,8 @@
       .catch(failure);
     if (!out) return;
     await openModal(ShowOnceDialog, {
-      title: "Restore from a shell", explain: out.note, value: out.command,
+      title: out.missing ? "Partial restore from a shell" : "Restore from a shell",
+      explain: out.note + (out.missing ? ` Missing media IDs: ${out.missing.join(", ")}.` : ""), value: out.command,
     });
   }
 </script>
@@ -353,6 +356,16 @@
   <ErrorPanel {error} retry={load} />
 {:else if loaded}
   <ScreenHeader title="Administration" sub={location.host} badge="Instance administrator" />
+  {#if uploadErrors?.length}
+    <div style="max-height:160px;overflow:auto">
+      {#each uploadErrors as issue}
+        <div class="banner">
+          <span class="grow">Upload error U-{issue.id} · {issue.user} · {when(issue.at, true)} · {issue.message}</span>
+          <button class="btn small" onclick={() => guard(() => api.dismissUploadError(issue.id))}>Dismiss</button>
+        </div>
+      {/each}
+    </div>
+  {/if}
   {#if updates?.newer}
     <div class="banner">
       <span class="grow">Campfire {updates.latest.version} is out. This instance runs {updates.current}.</span>
@@ -686,7 +699,7 @@
               {#snippet children()}
                 <p class="explain">
                   Every {snapshots.interval} · keep {snapshots.keep} · {snapshots.directory}.
-                  This version writes schema {snapshots.version}.
+                  This version writes schema {snapshots.version}. Sizes exclude shared media.
                 </p>
                 <button class="btn small" style="margin:10px 0"
                         onclick={() => guard(() => api.createSnapshot())}>Take one now</button>
@@ -707,7 +720,9 @@
                         <td>
                           <span style="display:flex;align-items:center;gap:6px">
                             <span class="pip {s.verified ? 'final' : 'rejected'}"></span>
-                            <span class="explain">{s.verified ? "verified" : "unreadable"}</span>
+                            <span class="explain" title={s.missing ? `Media IDs: ${s.missing.join(", ")}` : ""}>
+                              {s.missing ? `${s.missing.length} files missing` : s.verified ? "verified" : "unreadable"}
+                            </span>
                           </span>
                         </td>
                         <td class="explain" style:color={tooNew ? "var(--alert)" : null}>
@@ -718,7 +733,7 @@
                         </td>
                         <td>
                           <span style="display:flex;gap:4px;justify-content:flex-end">
-                            <button class="btn quiet small" disabled={tooNew} onclick={() => restore(s)}>Restore</button>
+                            <button class="btn quiet small" disabled={tooNew} onclick={() => restore(s)}>{s.missing ? "Partial restore" : "Restore"}</button>
                             <button class="btn quiet small" onclick={() => deleteSnapshot(s)}>Delete</button>
                           </span>
                         </td>

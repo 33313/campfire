@@ -56,7 +56,9 @@
     }
   }
 
+  let saving = $state(false);
   async function create() {
+    if (saving) return;
     addLabel();
     invalid = null;
     if (relationDraft.trim()) {
@@ -75,10 +77,13 @@
     };
     if (chosen === "bucket") { body.icon = icon; body.color = color; }
     else if (bucketId) body.bucketId = bucketId;
+    saving = true;
     try {
       close(await api.createItem(body));
     } catch (err) {
-      invalid = { field: err.field || "", message: err.message };
+      invalid = { field: err.field === "media" ? "" : err.field || "", message: err.message };
+    } finally {
+      saving = false;
     }
   }
 </script>
@@ -106,7 +111,7 @@
     </label>
     <label class="field">
       <span class="field-label">Description</span>
-      <textarea class="input" rows="4" placeholder="Markdown. Paste or drop pictures."
+      <textarea class="input" rows="4" placeholder="Markdown. Paste or drop pictures or videos."
                 bind:value={description} use:pictures></textarea>
     </label>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
@@ -182,7 +187,7 @@
     </label>
     <div class="actions">
       <button class="btn" onclick={() => close(undefined)}>Cancel</button>
-      <button class="btn primary" onclick={create}>Create</button>
+      <button class="btn primary" disabled={saving} onclick={create}>Create</button>
     </div>
   {/snippet}
 </Dialog>

@@ -27,6 +27,7 @@ type Snapshot struct {
 	Size     int64     `json:"size"`
 	Verified bool      `json:"verified"`
 	Version  int       `json:"version,omitempty"`
+	Missing  []int64   `json:"missing,omitempty"`
 }
 
 func Take(ctx context.Context, db *store.DB, dir string) (Snapshot, error) {
@@ -37,6 +38,25 @@ const beforeMigration = "before-migration-"
 
 func TakeBeforeMigration(ctx context.Context, db *store.DB, dir string) (Snapshot, error) {
 	return take(ctx, db, dir, beforeMigration)
+}
+
+func CopyDatabase(ctx context.Context, db *store.DB, target string) error {
+	work, err := os.MkdirTemp(filepath.Dir(target), ".move-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	tmp := filepath.Join(work, "campfire.db")
+	if _, err := db.W.ExecContext(ctx, `VACUUM INTO ?`, tmp); err != nil {
+		return err
+	}
+	if err := Verify(tmp); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, target)
 }
 
 func BeforeMigration(dir string, version int) string {
@@ -54,25 +74,52 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Snapshot{}, err
 	}
-	stamp := prefix + time.Now().UTC().Format(nameLayout)
-	path := filepath.Join(dir, stamp+nameSuffix)
-	for n := 1; n < 100; n++ {
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			break
-		}
-		path = filepath.Join(dir, fmt.Sprintf("%s-%02d%s", stamp, n, nameSuffix))
+	work, err := os.MkdirTemp(dir, ".snapshot-")
+	if err != nil {
+		return Snapshot{}, err
 	}
-
-	if _, err := db.W.ExecContext(ctx, `VACUUM INTO ?`, path); err != nil {
+	defer os.RemoveAll(work)
+	tmp := filepath.Join(work, "records.db")
+	stamp := prefix + time.Now().UTC().Format(nameLayout+".000000000") + "-" + strings.TrimPrefix(filepath.Base(work), ".snapshot-")
+	path := filepath.Join(dir, stamp+nameSuffix)
+	if prefix == beforeMigration {
+		_, err = db.W.ExecContext(ctx, `VACUUM INTO ?`, tmp)
+	} else {
+		previous, listErr := List(dir)
+		if listErr != nil {
+			return Snapshot{}, listErr
+		}
+		err = snapshotRecords(ctx, db, tmp, previous)
+	}
+	exportErr := err
+	if err != nil && !errors.Is(err, errMediaUnavailable) {
 		return Snapshot{}, fmt.Errorf("snapshot: %w", err)
 	}
-	info, err := os.Stat(path)
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		return Snapshot{}, err
+	}
+	info, err := os.Stat(tmp)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	snap := Snapshot{Path: path, Taken: info.ModTime(), Size: info.Size()}
-	if err := Verify(path); err != nil {
+	if err := Verify(tmp); err != nil && !errors.Is(err, errMediaUnavailable) {
 		return snap, fmt.Errorf("snapshot %s did not verify: %w", path, err)
+	} else if err != nil {
+		snap.Missing, err = MissingMedia(ctx, tmp, false)
+		if err != nil {
+			return Snapshot{}, err
+		}
+	}
+	if err := os.Rename(tmp+".media", path+".media"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Snapshot{}, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.RemoveAll(path + ".media")
+		return Snapshot{}, err
+	}
+	if len(snap.Missing) > 0 {
+		return snap, fmt.Errorf("records saved at %s; missing media IDs %v: %w", path, snap.Missing, errors.Join(errMediaUnavailable, exportErr))
 	}
 	snap.Verified = true
 	return snap, nil
@@ -98,6 +145,13 @@ func Inspect(path string) (version int, err error) {
 	}
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
 		return 0, err
+	}
+	missing, err := checkMedia(context.Background(), db, path, false)
+	if err != nil {
+		return version, err
+	}
+	if len(missing) != 0 {
+		return version, fmt.Errorf("%w: %v", errMediaUnavailable, missing)
 	}
 	return max(version, 1), nil
 }
@@ -136,11 +190,30 @@ func Prune(dir string, keep int) error {
 	}
 	var errs []error
 	for _, s := range snaps[min(keep, len(snaps)):] {
-		if err := os.Remove(s.Path); err != nil {
+		if err := Remove(s.Path); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func Remove(path string) error {
+	files, err := mediaFiles(path)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil {
+		return err
+	}
+	for _, file := range files {
+		if err := os.Remove(filepath.Join(path+".media", file)); err != nil {
+			return err
+		}
+	}
+	if len(files) > 0 {
+		return os.Remove(path + ".media")
+	}
+	return nil
 }
 
 func CopyAll(from, to string) error {
@@ -151,8 +224,28 @@ func CopyAll(from, to string) error {
 	if err := os.MkdirAll(to, 0o700); err != nil {
 		return err
 	}
+	copied := make(map[string]string)
 	for _, s := range snaps {
 		path := filepath.Join(to, filepath.Base(s.Path))
+		entries, err := mediaFiles(s.Path)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if err := os.MkdirAll(path+".media", 0o700); err != nil {
+				return err
+			}
+			dst := filepath.Join(path+".media", entry)
+			if prior := copied[entry]; prior != "" && os.Link(prior, dst) == nil {
+				continue
+			}
+			if err := copyFile(filepath.Join(s.Path+".media", entry), dst); err != nil {
+				return err
+			}
+			if validDigest(context.Background(), dst, entry) {
+				copied[entry] = dst
+			}
+		}
 		if err := copyFile(s.Path, path); err != nil {
 			return err
 		}
@@ -192,20 +285,47 @@ func copyFile(from, to string) error {
 }
 
 func Restore(snapshotPath, target string) error {
-	if err := Verify(snapshotPath); err != nil {
-		return fmt.Errorf("%s is not a usable snapshot: %w", snapshotPath, err)
+	_, err := RestoreWithMedia(snapshotPath, target, false)
+	return err
+}
+
+func RestoreWithMedia(snapshotPath, target string, partial bool) ([]int64, error) {
+	if err := Verify(snapshotPath); err != nil && !(partial && errors.Is(err, errMediaUnavailable)) {
+		return nil, fmt.Errorf("%s is not a usable snapshot: %w", snapshotPath, err)
 	}
-	if _, err := os.Stat(target); err == nil {
-		aside := target + ".replaced-" + time.Now().UTC().Format(nameLayout)
-		if err := os.Rename(target, aside); err != nil {
-			return err
+	work, err := os.MkdirTemp(filepath.Dir(target), ".restore-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(work)
+	tmp := filepath.Join(work, "restored.db")
+	if err := copyFile(snapshotPath, tmp); err != nil {
+		return nil, err
+	}
+	missing, err := recoverMedia(tmp, snapshotPath, partial)
+	if err != nil {
+		return nil, err
+	}
+	if err := Verify(tmp); err != nil {
+		return nil, err
+	}
+	aside := target + ".replaced-" + time.Now().UTC().Format(nameLayout+".000000000")
+	var moved []string
+	rollback := func(cause error) error {
+		for _, suffix := range moved {
+			cause = errors.Join(cause, os.Rename(aside+suffix, target+suffix))
 		}
-		for _, suffix := range []string{"-wal", "-shm"} {
-			os.Remove(target + suffix)
+		return cause
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Rename(target+suffix, aside+suffix); err == nil {
+			moved = append(moved, suffix)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, rollback(err)
 		}
 	}
-	if err := copyFile(snapshotPath, target); err != nil {
-		return err
+	if err := os.Rename(tmp, target); err != nil {
+		return nil, rollback(err)
 	}
-	return Verify(target)
+	return missing, nil
 }

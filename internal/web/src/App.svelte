@@ -14,6 +14,7 @@
   import Mark from "./components/Mark.svelte";
   import Modals from "./components/Modals.svelte";
   import Toasts from "./components/Toasts.svelte";
+  import Uploads from "./components/Uploads.svelte";
   import ErrorPanel from "./components/ErrorPanel.svelte";
   import SignIn from "./routes/SignIn.svelte";
   import Board from "./routes/Board.svelte";
@@ -40,6 +41,7 @@
       const instance = await api.getInstance();
       configure(instance.hiddenTabGrace);
       app.imageMaxSize = instance.imageMaxSize;
+      app.videoMaxSize = instance.videoMaxSize;
       app.appearance = instance.appearance;
       themeState.instance = instance.theme;
       setIconSets(instance.iconSets);
@@ -141,6 +143,7 @@
   {/if}
 {:else}
   <Sidebar />
+  <Uploads />
   <div class="main">
     {#if stream.status === "reconnecting"}
       <div class="banner">

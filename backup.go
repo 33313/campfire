@@ -141,7 +141,7 @@ func parseMoment(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%q is not a moment; write 2026-10-03 14:05, or with a zone, 2026-10-03T14:05:00+02:00", s)
 }
 
-func restore(cfg config.Config, snapshot string) error {
+func restore(cfg config.Config, snapshot string, partial bool) error {
 	if _, err := os.Stat(snapshot); err != nil {
 		alt := filepath.Join(cfg.Snapshots.Dir, snapshot)
 		if _, err2 := os.Stat(alt); err2 == nil {
@@ -153,8 +153,12 @@ func restore(cfg config.Config, snapshot string) error {
 	if v, err := store.FileVersion(snapshot); err == nil && v > store.Version() {
 		return store.TooNew(snapshot, v)
 	}
-	if err := backup.Restore(snapshot, cfg.Database); err != nil {
+	missing, err := backup.RestoreWithMedia(snapshot, cfg.Database, partial)
+	if err != nil {
 		return err
+	}
+	if len(missing) > 0 {
+		fmt.Fprintf(os.Stderr, "missing or damaged media IDs: %v\n", missing)
 	}
 	if err := migrateRestored(cfg); err != nil {
 		return err

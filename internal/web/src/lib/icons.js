@@ -20,6 +20,7 @@ export const NAV = {
   signout: '<path d="M7 2.5H2.5v11H7"/><path d="M6.5 8h6.5M10 5l3 3-3 3"/>',
   export: '<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5"/><path d="M2.5 13h11"/>',
   pen: '<path d="M10.6 2.9 13.1 5.4 5.5 13H3v-2.5Z"/>',
+  picture: '<rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="10.5" cy="6" r="1"/><path d="m2 11 4-4 4 4 2-2 2 2"/>',
   save: '<path d="M2.6 2.6h8.4l2.4 2.4v8.4H2.6Z"/><path d="M5.4 2.6v3.8h5.2V2.6"/><path d="M4.8 13.4V9h6.4v4.4"/>',
 };
 

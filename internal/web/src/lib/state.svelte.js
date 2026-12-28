@@ -12,6 +12,7 @@ export const app = $state({
   users: [],
   backlogCount: 0,
   imageMaxSize: 0,
+  videoMaxSize: 0,
   appearance: { colourMode: "palette", hiddenGroups: [], hiddenColours: [], title: "", icon: "" },
   iconSets: [],
   customIcons: {},

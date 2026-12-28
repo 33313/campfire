@@ -16,9 +16,31 @@ export function markdown(text, anchors = false) {
 
   for (const img of page.querySelectorAll("img")) {
     const a = Object.assign(document.createElement("a"), { href: img.src });
+    const path = a.pathname;
+    const attachment = /^\/(?:[a-z0-9]+-\d+\/media\/[\w.-]+|api\/images\/\d+)$/i.test(path);
     if (away(img.getAttribute("src"))) {
       a.textContent = img.alt || img.src;
       img.replaceWith(a);
+    } else if (attachment && /\.(mp4|webm)$/i.test(path)) {
+      const video = document.createElement("video");
+      video.setAttribute("src", img.getAttribute("src"));
+      video.controls = true;
+      video.preload = "metadata";
+      video.dataset.mediaPath = path;
+      video.setAttribute("aria-label", img.alt || "Video");
+      img.replaceWith(video);
+    } else if (attachment) {
+      const link = img.closest("a");
+      const control = link || document.createElement("button");
+      if (!link) {
+        control.type = "button";
+        img.replaceWith(control);
+        control.append(img);
+      }
+      control.classList.add("media-image");
+      control.dataset.galleryFile = path;
+      control.setAttribute("aria-label", `Open ${img.alt || "image"} in gallery`);
+      img.loading = "lazy";
     } else if (!img.closest("a")) {
       img.loading = "lazy";
       Object.assign(a, { target: "_blank", title: img.alt });
@@ -27,7 +49,9 @@ export function markdown(text, anchors = false) {
     }
   }
   for (const a of page.querySelectorAll("a[href]")) {
-    if (away(a.getAttribute("href"))) Object.assign(a, { target: "_blank", rel: "noopener noreferrer" });
+    if (away(a.getAttribute("href")) || /^\/(?:[a-z0-9]+-\d+\/media|api\/images)\//i.test(a.pathname)) {
+      Object.assign(a, { target: "_blank", rel: "noopener noreferrer" });
+    }
   }
 
   const codes = app.allTeams.map((team) => team.shortCode);

@@ -112,7 +112,11 @@ func (d *DB) CheckIntegrity() error { return d.checkIntegrity() }
 
 func (d *DB) checkIntegrity() error {
 	var result string
-	if err := d.W.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+	reader := d.R
+	if reader == nil {
+		reader = d.W
+	}
+	if err := reader.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
 		return fmt.Errorf("integrity check: %w", err)
 	}
 	if result != "ok" {
@@ -122,9 +126,12 @@ func (d *DB) checkIntegrity() error {
 }
 
 func (d *DB) create() error {
-	var tables int
-	if err := d.W.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table'`).Scan(&tables); err != nil {
+	var tables, manifest int
+	if err := d.W.QueryRow(`SELECT count(*), count(*) FILTER (WHERE name='snapshot_media') FROM sqlite_master WHERE type = 'table'`).Scan(&tables, &manifest); err != nil {
 		return err
+	}
+	if manifest != 0 {
+		return errors.New("this file is a records snapshot; run campfire restore before starting the server")
 	}
 	if tables > 0 {
 		return nil
@@ -172,6 +179,49 @@ ALTER TABLE appearance ADD COLUMN icon_at INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN last_login_at INTEGER NOT NULL DEFAULT 0;
 UPDATE users SET last_login_at = coalesce(
     (SELECT max(created_at) FROM sessions WHERE sessions.user_id = users.id), 0);
+`, `
+CREATE TABLE media (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id      INTEGER REFERENCES items (id) ON DELETE SET NULL,
+    uploader_id  INTEGER NOT NULL REFERENCES users (id),
+    filename     TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size         INTEGER NOT NULL CHECK (size >= 0),
+    digest       TEXT,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'ready', 'deleted', 'missing')),
+    legacy       INTEGER NOT NULL DEFAULT 0,
+    created_at   INTEGER NOT NULL,
+    UNIQUE (item_id, filename),
+    CHECK (status != 'ready' OR (digest IS NOT NULL AND length(digest) = 64))
+) STRICT;
+CREATE TABLE media_chunks (
+    media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    part     INTEGER NOT NULL CHECK (part >= 0),
+    data     BLOB NOT NULL CHECK (length(data) BETWEEN 1 AND 262144),
+    PRIMARY KEY (media_id, part)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE legacy_media_items (
+    item_id  INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, media_id)
+) STRICT;
+`, `
+ALTER TABLE media ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE media ADD COLUMN touched INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE media ADD COLUMN owner TEXT COLLATE NOCASE;
+ALTER TABLE media ADD COLUMN request_key TEXT;
+UPDATE media SET owner=(SELECT t.short_code || '-' || i.number FROM items i JOIN teams t
+    ON t.id=i.origin_team_id WHERE i.id=media.item_id) WHERE item_id IS NOT NULL;
+CREATE UNIQUE INDEX media_address ON media (owner, filename);
+CREATE UNIQUE INDEX media_request ON media (item_id, uploader_id, request_key);
+CREATE TABLE media_refs (
+    item_id    INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    comment_id INTEGER NOT NULL,
+    media_id   INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, comment_id, media_id)
+) STRICT;
+CREATE INDEX media_refs_file ON media_refs (media_id);
+CREATE INDEX media_pending ON media (touched) WHERE status = 'pending';
 `}
 
 func Version() int { return 1 + len(migrations) }
@@ -238,6 +288,16 @@ func (d *DB) migrate(snapshot func(*DB, int) error) error {
 		}
 		if _, err := tx.Exec(step); err != nil {
 			return fmt.Errorf("migrating %s from version %d: %w", d.Path, v, err)
+		}
+		if v == 6 {
+			if err := migrateImages(tx); err != nil {
+				return fmt.Errorf("migrating images: %w", err)
+			}
+		}
+		if v == 7 {
+			if err := indexMedia(tx); err != nil {
+				return fmt.Errorf("indexing media: %w", err)
+			}
 		}
 	}
 	rows, err := tx.Query(`PRAGMA foreign_key_check`)
