@@ -3,6 +3,7 @@
   import Avatar from "./Avatar.svelte";
   import TeamMark from "./TeamMark.svelte";
   import Mark from "./Mark.svelte";
+  import Wordmark from "./Wordmark.svelte";
   import { NAV } from "../lib/icons.js";
   import { app, toggleView, refreshBacklogCount, reloadViews } from "../lib/state.svelte.js";
   import { stream, onNotify } from "../lib/stream.svelte.js";
@@ -70,9 +71,9 @@
   <div class="sidebar-head">
     <div class="brand" title={stream.status === "live" ? "Live" : stream.status}>
       {#key stream.beat}
-        <Mark size={19} lit={stream.status === "live"} crackle={stream.beat > 0} />
+        <Mark size={24} lit={stream.status === "live"} crackle={stream.beat > 0} />
       {/key}
-      <span class="wordmark">Campfire</span>
+      <Wordmark height={16} />
     </div>
     <div class="team-menu" bind:this={menu}>
       <button class="team-switch" class:on={open} aria-expanded={open} aria-haspopup="menu"

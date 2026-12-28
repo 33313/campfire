@@ -24,6 +24,7 @@
   --ok: #b2bd52;
   --pr-merged: #a58cc4;
   --on-accent: #131110;
+  --brand: #ff8a2b;
 
   --snap: 90ms;
   --quick: 140ms;
@@ -138,8 +139,7 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
   display: flex; flex-direction: column; gap: 12px;
   padding: 14px 14px 13px; border-bottom: 1px solid var(--border);
 }
-.wordmark { font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: 0.18em;
-  text-transform: uppercase; color: var(--text); }
+.wordmark { flex: 0 0 auto; overflow: visible; fill: var(--bright); }
 .team-switch {
   display: flex; align-items: center; gap: 9px; padding: 7px 9px;
   background: var(--sunk); border: 1px solid var(--border); cursor: pointer;
@@ -844,29 +844,19 @@ input[type="range"] { accent-color: var(--accent); }
 
 .mark { flex: 0 0 auto; overflow: visible; }
 .mark .flame { fill: var(--ghost); }
-.mark .core { fill: var(--dim); }
-.mark .logs { fill: none; stroke: var(--faint); stroke-width: 1.4; stroke-linecap: square; }
-.mark.lit .flame { fill: var(--accent); }
-.mark.lit .core { fill: var(--accent-hover); }
-.mark .flame, .mark .core {
+.mark.lit .flame { fill: var(--brand); }
+.mark .flame {
   transform-box: fill-box; transform-origin: 50% 100%;
   transition: fill var(--glide) ease-out;
 }
 .mark.burning .flame { animation: lean 2.6s ease-in-out infinite; }
-.mark.burning .core { animation: flicker 1.3s ease-in-out infinite; }
-.mark.crackle .core { animation: flare 480ms var(--ease-out); }
+.mark.crackle .flame { animation: flare 480ms var(--ease-out); }
 @keyframes lean {
   0%, 100% { transform: none; }
   30% { transform: scale(0.97, 1.04) skewX(-2deg); }
   65% { transform: scale(1.02, 0.95) skewX(1.5deg); }
 }
-@keyframes flicker {
-  0%, 100% { scale: 1 1; }
-  20% { scale: 0.9 1.12; }
-  45% { scale: 1.05 0.86; }
-  70% { scale: 0.95 1.06; }
-}
-@keyframes flare { 40% { scale: 1.15 1.3; } }
+@keyframes flare { 40% { scale: 1.06 1.14; } }
 
 .embers { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 70; pointer-events: none; }
 .card.kindled { position: relative; overflow: hidden; animation: warm 1s var(--ease-out); }
@@ -888,14 +878,12 @@ input[type="range"] { accent-color: var(--accent); }
 @keyframes bump { 30% { scale: 1.25; color: var(--ok); border-color: var(--ok); } }
 .mark.roar { animation: glow 900ms var(--ease-out); }
 .mark.roar .flame { animation: roar 900ms var(--ease-out); }
-.mark.roar .core { animation: roar-core 900ms var(--ease-out); }
-@keyframes glow { 20% { filter: drop-shadow(0 0 5px var(--accent)); } }
+@keyframes glow { 20% { filter: drop-shadow(0 0 5px var(--brand)); } }
 @keyframes roar { 20% { transform: scale(1.3, 1.55); } 55% { transform: scale(0.96, 1.08); } }
-@keyframes roar-core { 20% { scale: 1.3 1.9; } 50% { scale: 0.9 1.2; } }
 
-.brand { display: flex; align-items: center; gap: 9px; }
+.brand { display: flex; align-items: center; gap: 7px; }
+.brand.stacked { flex-direction: column; gap: 12px; }
 .sidebar-head .brand { justify-content: center; }
-.sidebar-head .wordmark { margin-right: -0.18em; }
 .loader { animation: fade 400ms ease-out 300ms backwards; }
 
 .signin.welcome {

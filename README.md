@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.svg" alt="Campfire" width="100%"></p>
+<p align="center"><img src="docs/banner.svg" alt="Campfire. A place to plan and organize your work." width="100%"></p>
 
 Campfire is a self-hosted kanban work tracker for individuals and small teams.
 Prioritize your backlog, see who’s working on what, and track progress toward milestones.
@@ -6,10 +6,24 @@ Prioritize your backlog, see who’s working on what, and track progress toward 
 You can [export your Campfire data](#backup-and-restore) as a single ZIP file and import it
 on another server, all from your browser.
 
-![Team board](docs/screenshots/board.png)
+![See everyone’s work on one board. A team board with tickets in four columns.](docs/cards/board.png)
+
+<p align="center">
+<img src="docs/cards/ticket.png" width="49%" alt="Keep the details in one place. A ticket with a checklist, a picture and comments.">
+<img src="docs/cards/buckets.png" width="49%" alt="Track progress toward a goal. Buckets with progress bars.">
+<img src="docs/cards/backlog.png" width="49%" alt="Decide what comes next. A backlog in priority order.">
+<img src="docs/cards/views.png" width="49%" alt="Find the work you need. A board filtered by assignee and priority.">
+<img src="docs/cards/agents.png" width="49%" alt="Work with an AI assistant. A request to an assistant and the tickets it created, in the log.">
+<img src="docs/cards/pull-requests.png" width="49%" alt="Link pull requests to tickets. A ticket with a merged, an open and a draft pull request.">
+<img src="docs/cards/themes.png" width="49%" alt="Pick a theme. The same column in the Campfire, Dracula and Tokyo Night themes.">
+<img src="docs/cards/backups.png" width="49%" alt="Keep your own copy. A list of snapshots, each with an export button.">
+</p>
 
 <details>
-<summary><b>More screenshots</b></summary>
+<summary><b>Full screenshots</b></summary>
+
+**Board**
+![Team board](docs/screenshots/board.png)
 
 **Creating a ticket**
 ![The create dialog](docs/screenshots/create-ticket.png)
@@ -346,6 +360,8 @@ into `dist/`.
   any comment in Go, JS, Svelte, CSS, HTML, SQL, shell, YAML and Dockerfile files. Directives and
   tool config are allowed (`//go:embed`, `svelte-ignore`, `eslint-disable`, a shebang), and so is a
   comment on the line after an `ast-grep-ignore` comment.
+- `npm run showcase` retakes the images in `docs/cards` and `docs/screenshots` from the built binary,
+  using the mock data in `docs/showcase/data.js`.
 
 `npm ci` points git at `.githooks`: a commit runs gofmt, the comment lint, vet and the unit tests,
 except for a change to words alone. `--no-verify` skips them once.
@@ -387,4 +403,5 @@ run for others complies by pointing [`internal/web/src/routes/SignIn.svelte`](in
 and the *Source code* section of [`internal/web/src/docs.md`](internal/web/src/docs.md) at its own.
 
 The bundled IBM Plex and Source Serif 4 fonts are under the SIL Open Font License 1.1; see
-[`internal/web/static/fonts/OFL.txt`](internal/web/static/fonts/OFL.txt).
+[`internal/web/static/fonts/OFL.txt`](internal/web/static/fonts/OFL.txt). So is Manrope, used for the
+wordmark and the README images; see [`docs/showcase/OFL.txt`](docs/showcase/OFL.txt).

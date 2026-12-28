@@ -1,6 +1,7 @@
 <script>
   import { api } from "../lib/api.js";
   import Mark from "../components/Mark.svelte";
+  import Wordmark from "../components/Wordmark.svelte";
 
   let { mode = "signin", token = "", onsignedin } = $props();
 
@@ -35,9 +36,9 @@
 </script>
 
 <div class="signin welcome">
-  <div class="brand" style="flex-direction:column;gap:12px">
-    <Mark size={36} burning />
-    <span class="wordmark">Campfire</span>
+  <div class="brand stacked">
+    <Mark size={56} burning />
+    <Wordmark height={24} />
   </div>
   <form class="signin-card" onsubmit={submit}>
     <h1>{TITLES[mode]}</h1>
