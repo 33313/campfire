@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"mime"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/33313/campfire/internal/backup"
@@ -174,4 +176,43 @@ func (s *Server) restoreAt(r *http.Request, at time.Time) (any, error) {
 
 func backupErr(err error) error {
 	return &core.Error{Code: "internal", Message: err.Error()}
+}
+
+func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if err := core.RequireInstanceAdmin(a); err != nil {
+		return nil, err
+	}
+	snap, err := backup.Import(r.Context(), s.Snapshots.Dir, r.Body)
+	if err != nil {
+		return nil, &core.Error{Code: core.CodeInvalid, Message: "Import stopped. " + err.Error()}
+	}
+	return snap, nil
+}
+
+func (s *Server) exportSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if err := core.RequireInstanceAdmin(a); err != nil {
+		return nil, err
+	}
+	snaps, err := backup.List(s.Snapshots.Dir)
+	if err != nil {
+		return nil, backupErr(err)
+	}
+	for _, snap := range snaps {
+		if filepath.Base(snap.Path) != r.PathValue("name") {
+			continue
+		}
+		if err := backup.Verify(snap.Path); err != nil {
+			return nil, &core.Error{Code: core.CodeInvalid, Message: err.Error()}
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/zip")
+			filename := strings.TrimSuffix(filepath.Base(snap.Path), ".db") + ".zip"
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+			w.Header().Set("Cache-Control", "private, no-store")
+			if err := backup.Export(r.Context(), snap, w); err != nil {
+				panic(http.ErrAbortHandler)
+			}
+		}), nil
+	}
+	return nil, &core.Error{Code: core.CodeNotFound, Message: "that snapshot is no longer available"}
 }

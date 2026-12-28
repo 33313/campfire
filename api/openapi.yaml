@@ -1065,6 +1065,43 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Ok" }
 
+  /api/snapshots/import:
+    post:
+      operationId: importSnapshot
+      summary: Verify and save a Campfire ZIP or single-file snapshot without replacing live data
+      x-agent: false
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/snapshots/{name}/export:
+    get:
+      operationId: exportSnapshot
+      summary: Download a snapshot with its media as a ZIP
+      x-agent: false
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Snapshot archive
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/snapshots/{name}:
     delete:
       operationId: deleteSnapshot

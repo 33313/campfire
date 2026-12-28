@@ -633,3 +633,19 @@ test("signing out from the sidebar returns to the sign-in card", async ({ page }
   await page.locator(".sidebar").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
+
+test("an administrator can download and import a snapshot before confirming restore", async ({ page }) => {
+  await newTeam(page);
+  await page.goto("/admin?tab=backup");
+  await page.getByRole("button", { name: "Create snapshot" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByText("Export ZIP").first().click();
+  const archive = await download;
+  expect(archive.suggestedFilename()).toMatch(/\.zip$/);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import snapshot…" }).click();
+  await (await chooser).setFiles(await archive.path());
+  await expect(page.getByPlaceholder("RESTORE")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText(/-import-.*\.db$/)).toBeVisible();
+});

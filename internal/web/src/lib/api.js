@@ -184,6 +184,8 @@ export const api = {
 
   getLog: (params) => get(`/api/log?${new URLSearchParams(params)}`),
   listSnapshots: () => get("/api/snapshots"),
+  importSnapshot: (file) => post("/api/snapshots/import", file),
+  exportSnapshot: (name) => `/api/snapshots/${encodeURIComponent(name)}/export`,
   createSnapshot: () => post("/api/snapshots"),
   deleteSnapshot: (name) => del(`/api/snapshots/${encodeURIComponent(name)}`),
   applySnapshot: (name, missing) => post(`/api/snapshots/${encodeURIComponent(name)}/restore`, { confirm: "RESTORE", missing }),

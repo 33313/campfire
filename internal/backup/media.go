@@ -294,17 +294,8 @@ func MissingMedia(ctx context.Context, path string, deep bool) ([]int64, error) 
 }
 
 func checkMedia(ctx context.Context, db *sql.DB, path string, deep bool) ([]int64, error) {
-	var manifest int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema WHERE name='snapshot_media'`).Scan(&manifest); err != nil || manifest == 0 {
-		return nil, err
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
 	var missing []int64
-	err = snapshotMedia(ctx, tx, func(m medium) error {
+	err := visitMedia(ctx, db, func(m medium) error {
 		file := filepath.Join(path+".media", m.digest)
 		if !regularFile(file, m.size) || deep && !validDigest(ctx, file, m.digest) {
 			missing = append(missing, m.id)
@@ -312,6 +303,19 @@ func checkMedia(ctx context.Context, db *sql.DB, path string, deep bool) ([]int6
 		return ctx.Err()
 	})
 	return missing, err
+}
+
+func visitMedia(ctx context.Context, db *sql.DB, visit func(medium) error) error {
+	var manifest int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema WHERE name='snapshot_media'`).Scan(&manifest); err != nil || manifest == 0 {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	return snapshotMedia(ctx, tx, visit)
 }
 
 func importMedium(tx *sql.Tx, m medium, path string) error {

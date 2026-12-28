@@ -80,6 +80,10 @@ func (s *Server) handle(pattern string, h handler) {
 			fail(w, err)
 			return
 		}
+		if stream, ok := body.(http.HandlerFunc); ok {
+			stream(w, r)
+			return
+		}
 		if media, ok := body.(store.MediaStream); ok {
 			w.Header().Set("Content-Type", media.ContentType)
 			w.Header().Set("Cache-Control", "private, no-store")

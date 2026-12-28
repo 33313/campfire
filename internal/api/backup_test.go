@@ -123,7 +123,7 @@ func TestDeleteSnapshotOnlyRemovesAListedSnapshot(t *testing.T) {
 	}
 }
 
-func TestDeleteSnapshotNeedsAnInstanceAdmin(t *testing.T) {
+func TestSnapshotActionsNeedAnInstanceAdmin(t *testing.T) {
 	c, api := signedInAdmin(t)
 	api.Snapshots.Dir = t.TempDir()
 	snap := filepath.Join(api.Snapshots.Dir, "campfire-20260101-000000.db")
@@ -134,6 +134,12 @@ func TestDeleteSnapshotNeedsAnInstanceAdmin(t *testing.T) {
 	c.must("POST", "/api/auth/signout", nil)
 	c.must("POST", "/api/auth/signin", map[string]string{"username": "marta", "password": "correct horse battery"})
 
+	if code, _ := c.do("POST", "/api/snapshots/import", nil); code != http.StatusForbidden {
+		t.Fatalf("member import: %d", code)
+	}
+	if code, _ := c.do("GET", "/api/snapshots/"+filepath.Base(snap)+"/export", nil); code != http.StatusForbidden {
+		t.Fatalf("member export: %d", code)
+	}
 	if code, _ := c.do("DELETE", "/api/snapshots/"+filepath.Base(snap), nil); code != http.StatusForbidden {
 		t.Fatalf("a member's delete returned %d, want 403", code)
 	}

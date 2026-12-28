@@ -15,6 +15,22 @@
   const interval = (value) => value.replace(/^(\d+)([hm])$/, (_, n, unit) =>
     plural(Number(n), unit === "h" ? "hour" : "minute"));
 
+  let picker = $state();
+
+  async function importSnapshot(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = "";
+    busy = "import";
+    try {
+      const snap = await api.importSnapshot(file);
+      await reload();
+      toast("Snapshot imported");
+      await check(snap, true, snap.missing || []);
+    } catch (err) { failure(err); }
+    finally { busy = ""; }
+  }
+
   async function create() {
     busy = "create";
     try {
@@ -38,11 +54,10 @@
     busy = "";
   }
 
-  async function check(s, restore = false) {
+  async function check(s, restore = false, verified) {
     busy = s.path;
     try {
-      const out = await api.verifySnapshot(s.path);
-      const missing = out.missing || [];
+      const missing = verified ?? (await api.verifySnapshot(s.path)).missing ?? [];
       checks[s.path] = missing;
       if (!restore) return;
       const lines = [
@@ -112,9 +127,16 @@
           {/if}
           <div class="muted">Folder <code>{snapshots.directory}</code></div>
         </div>
-        <button class="btn primary" disabled={!!busy} onclick={create}>
-          {busy === "create" ? "Saving…" : "Create snapshot"}
-        </button>
+        <div class="actions">
+          <input hidden type="file" accept=".zip,.db" bind:this={picker} onchange={importSnapshot} />
+          <button class="btn" disabled={!!busy} onclick={() => picker.click()}>
+            {busy === "import" ? "Importing and verifying…" : "Import snapshot…"}
+          </button>
+          <button class="btn primary" disabled={!!busy} onclick={create}>
+            {busy === "create" ? "Saving…" : "Create snapshot"}
+          </button>
+        </div>
+        <div class="muted">Import a Campfire ZIP or an older .db backup from a trusted source. You’ll confirm before replacing data.</div>
       </div>
       {#each snapshots.snapshots || [] as s (s.path)}
         {@const tooNew = s.version > snapshots.version}
@@ -143,6 +165,9 @@
             </div>
           </div>
           <div class="actions">
+            {#if !blocked && !missing?.length}
+              <a class="btn quiet" href={api.exportSnapshot(name(s))} download>Export ZIP</a>
+            {/if}
             <button class="btn quiet" disabled={blocked || !!busy} onclick={() => check(s)}>Verify files</button>
             <button class="btn" disabled={blocked || !!busy} onclick={() => check(s, true)}>Restore…</button>
             <button class="btn quiet" disabled={!!busy} onclick={() => remove(s)}>Delete</button>
