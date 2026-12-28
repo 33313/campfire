@@ -292,3 +292,51 @@ func TestRestoreAtReadsAMoment(t *testing.T) {
 		t.Errorf("restore -at with no replica: %v", err)
 	}
 }
+
+func TestPartialSnapshotsKeepLastCompleteBackup(t *testing.T) {
+	cfg := config.Default(t.TempDir())
+	cfg.Snapshots.Keep = 1
+	db, err := store.Open(cfg.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc := core.New(db)
+	user, err := svc.Bootstrap(t.Context(), "root", "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	complete, err := takeSnapshot(t.Context(), cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := "\x89PNG\r\n\x1a\n"
+	id, err := svc.UploadImage(t.Context(), core.Actor{UserID: user.ID}, strings.NewReader(data), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.W.Exec("UPDATE media_chunks SET data=zeroblob(length(data)) WHERE media_id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		partial, err := takeSnapshot(t.Context(), cfg, db)
+		if err == nil || len(partial.Missing) != 1 || partial.Missing[0] != id {
+			t.Fatalf("expected partial snapshot: %+v %v", partial, err)
+		}
+		snaps, err := backup.List(cfg.Snapshots.Dir)
+		if err != nil || len(snaps) != 2 || snaps[0].Path != partial.Path || snaps[1].Path != complete.Path {
+			t.Fatalf("retention during failure: %+v %v", snaps, err)
+		}
+	}
+	if _, err := db.W.Exec("UPDATE media_chunks SET data=? WHERE media_id=?", []byte(data), id); err != nil {
+		t.Fatal(err)
+	}
+	next, err := takeSnapshot(t.Context(), cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snaps, err := backup.List(cfg.Snapshots.Dir)
+	if err != nil || len(snaps) != 1 || snaps[0].Path != next.Path {
+		t.Fatalf("retention after repair: %+v %v", snaps, err)
+	}
+}

@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	namePrefix = "campfire-"
-	nameLayout = "20060102-150405"
-	nameSuffix = ".db"
+	namePrefix    = "campfire-"
+	nameLayout    = "20060102-150405"
+	nameSuffix    = ".db"
+	partialSuffix = "-partial" + nameSuffix
 )
 
 type Snapshot struct {
@@ -111,6 +112,10 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 			return Snapshot{}, err
 		}
 	}
+	if len(snap.Missing) > 0 {
+		path = filepath.Join(dir, stamp+partialSuffix)
+		snap.Path = path
+	}
 	if err := os.Rename(tmp+".media", path+".media"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Snapshot{}, err
 	}
@@ -189,7 +194,15 @@ func Prune(dir string, keep int) error {
 		return err
 	}
 	var errs []error
-	for _, s := range snaps[min(keep, len(snaps)):] {
+	for i, s := range snaps {
+		if strings.HasSuffix(s.Path, partialSuffix) {
+			if i == 0 {
+				continue
+			}
+		} else if keep > 0 {
+			keep--
+			continue
+		}
 		if err := Remove(s.Path); err != nil {
 			errs = append(errs, err)
 		}
