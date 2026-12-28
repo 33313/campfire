@@ -360,8 +360,6 @@ into `dist/`.
   any comment in Go, JS, Svelte, CSS, HTML, SQL, shell, YAML and Dockerfile files. Directives and
   tool config are allowed (`//go:embed`, `svelte-ignore`, `eslint-disable`, a shebang), and so is a
   comment on the line after an `ast-grep-ignore` comment.
-- `npm run showcase` retakes the images in `docs/cards` and `docs/screenshots` from the built binary,
-  using the mock data in `docs/showcase/data.js`.
 
 `npm ci` points git at `.githooks`: a commit runs gofmt, the comment lint, vet and the unit tests,
 except for a change to words alone. `--no-verify` skips them once.
@@ -403,5 +401,5 @@ run for others complies by pointing [`internal/web/src/routes/SignIn.svelte`](in
 and the *Source code* section of [`internal/web/src/docs.md`](internal/web/src/docs.md) at its own.
 
 The bundled IBM Plex and Source Serif 4 fonts are under the SIL Open Font License 1.1; see
-[`internal/web/static/fonts/OFL.txt`](internal/web/static/fonts/OFL.txt). So is Manrope, used for the
-wordmark and the README images; see [`docs/showcase/OFL.txt`](docs/showcase/OFL.txt).
+[`internal/web/static/fonts/OFL.txt`](internal/web/static/fonts/OFL.txt). The wordmark and
+the README images use Manrope, which has the same license; the font itself is not bundled.
