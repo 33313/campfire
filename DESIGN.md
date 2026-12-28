@@ -218,16 +218,16 @@ Only the caret and the flame (§9) loop.
 
 ## 9. The mark
 
-A flame over two crossed logs, in the 16px grid, square and mitred like every glyph:
+A single flame with a flame-shaped opening at its base. The path is in
+[mark.svg](internal/web/static/mark.svg). It is one flat colour: `brand` (`#ff8a2b`) when lit, `ghost`
+when out. `brand` is not part of a theme, so the mark looks the same in all of them.
 
-| Part | Path | Lit | Out |
-|---|---|---|---|
-| flame | `M8 1.2 12.6 9.2 10.8 12H5.2L3.4 9.2Z` | `accent` | `ghost` |
-| core | `M8 5.6 10.4 9.6 9.4 12H6.6L5.6 9.6Z` | `accent-hover` | `dim` |
-| logs | `M2.8 12.6 13.2 14.8M2.8 14.8 13.2 12.6`, stroke 1.4 | `faint` | `faint` |
-
-Use the mark only in the sidebar, during loading, on sign-in and as the default favicon.
-Light the sidebar flame while the stream is connected. Only the sign-in mark may glow.
+- Keep it to one shape and one colour, without a tile, outline or gradient behind it.
+- The wordmark is "Campfire" in Manrope Bold, tracking −0.025em, drawn as a path in `bright`. Do not
+  use Manrope for interface text.
+- Use the mark only in the sidebar, during loading, on sign-in, as the default favicon and in the
+  README banner.
+- Light the sidebar flame while the stream is connected. Only the sign-in mark may glow.
 
 ---
 
