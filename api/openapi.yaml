@@ -29,6 +29,11 @@ paths:
       summary: Bootstrap status, appearance, stream grace period, imageMaxSize and videoMaxSize in bytes
       x-agent: false
       security: []
+      parameters:
+        - name: restore
+          in: query
+          description: With the restore ID, return finished and success flags instead of instance settings.
+          schema: { type: string }
       responses:
         "200": { $ref: "#/components/responses/Ok" }
 
@@ -1075,10 +1080,36 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/snapshots/{name}/restore:
+    post:
+      operationId: applySnapshot
+      summary: Replace the instance with a listed snapshot and restart the service
+      x-agent: false
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, enum: [RESTORE] }
+                missing: { type: array, items: { type: integer } }
+      responses:
+        "200": { description: "Poll /api/instance?restore={id} for completion" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/restore:
     post:
       operationId: restoreSnapshot
-      summary: Restore the instance from a snapshot
+      summary: Check a snapshot or replica and return shell restore instructions
       x-agent: false
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:

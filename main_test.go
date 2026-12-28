@@ -340,3 +340,71 @@ func TestPartialSnapshotsKeepLastCompleteBackup(t *testing.T) {
 		t.Fatalf("retention after repair: %+v %v", snaps, err)
 	}
 }
+
+func TestBrowserRestorePreservesCurrentDatabaseAndExpiresAccess(t *testing.T) {
+	ctx := t.Context()
+	cfg := config.Default(t.TempDir())
+	db, err := store.Open(cfg.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc := core.New(db)
+	user, err := svc.Bootstrap(ctx, "root", "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := svc.SignIn(ctx, user.Username, "correct horse battery", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := core.Actor{UserID: user.ID, IsAdmin: true}
+	token, err := svc.IssueAgentToken(ctx, actor, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := takeSnapshot(ctx, cfg, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateTeam(ctx, actor, "After", "AF"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prepareRestore(ctx, cfg, snap.Path, []int64{999}); err == nil {
+		t.Fatal("accepted a different set of missing files")
+	}
+	install, err := prepareRestore(ctx, cfg, snap.Path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := install(); err != nil {
+		t.Fatal(err)
+	}
+	old, err := filepath.Glob(cfg.Database + ".replaced-*")
+	if err != nil || len(old) != 1 {
+		t.Fatalf("saved database: %v %v", old, err)
+	}
+	for path, want := range map[string]int{cfg.Database: 0, old[0]: 1} {
+		restored, err := store.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer restored.Close()
+		var teams int
+		if err := restored.R.QueryRow("SELECT count(*) FROM teams").Scan(&teams); err != nil || teams != want {
+			t.Fatalf("%s: %d teams, want %d: %v", path, teams, want, err)
+		}
+		s := core.New(restored)
+		session, err := s.ResolveSession(ctx, login.Token)
+		if err != nil || (session.UserID != 0) != (want == 1) {
+			t.Fatalf("session for %s: %v %v", path, session, err)
+		}
+		agent, err := s.ResolveAgentToken(ctx, token.Token)
+		if err != nil || (agent.UserID != 0) != (want == 1) {
+			t.Fatalf("agent for %s: %v %v", path, agent, err)
+		}
+	}
+}

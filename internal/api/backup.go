@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"path/filepath"
 	"time"
@@ -14,7 +15,45 @@ import (
 
 type Snapshots struct {
 	config.Snapshots
-	Take func(context.Context) (backup.Snapshot, error)
+	Take        func(context.Context) (backup.Snapshot, error)
+	Restore     func(context.Context, string, []int64, string) error
+	LastRestore RestoreResult
+}
+
+type RestoreResult struct {
+	ID      string
+	Success bool
+}
+
+func (s *Server) applySnapshot(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if err := core.RequireInstanceAdmin(a); err != nil {
+		return nil, err
+	}
+	var in struct {
+		Confirm string
+		Missing []int64
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Confirm != "RESTORE" || s.Snapshots.Restore == nil {
+		return nil, &core.Error{Code: core.CodeInvalid, Message: "confirm the snapshot restore first"}
+	}
+	snaps, err := backup.List(s.Snapshots.Dir)
+	if err != nil {
+		return nil, backupErr(err)
+	}
+	for _, snap := range snaps {
+		if filepath.Base(snap.Path) != r.PathValue("name") {
+			continue
+		}
+		id := rand.Text()
+		if err := s.Snapshots.Restore(r.Context(), snap.Path, in.Missing, id); err != nil {
+			return nil, &core.Error{Code: core.CodeInvalid, Message: "Restore stopped. " + err.Error()}
+		}
+		return map[string]string{"id": id}, nil
+	}
+	return nil, &core.Error{Code: core.CodeNotFound, Message: "that snapshot is no longer available"}
 }
 
 func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

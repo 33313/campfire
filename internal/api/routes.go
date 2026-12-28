@@ -110,6 +110,7 @@ func (s *Server) routes() {
 	s.handle("GET /api/snapshots", s.listSnapshots)
 	s.handle("POST /api/snapshots", s.createSnapshot)
 	s.handle("DELETE /api/snapshots/{name}", s.deleteSnapshot)
+	s.handle("POST /api/snapshots/{name}/restore", s.applySnapshot)
 	s.handle("POST /api/restore", s.restoreSnapshot)
 
 	s.handle("GET /api/forges", s.listForges)
@@ -125,6 +126,10 @@ func (s *Server) routes() {
 }
 
 func (s *Server) getInstance(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if id := r.URL.Query().Get("restore"); id != "" {
+		last := s.Snapshots.LastRestore
+		return map[string]bool{"finished": id == last.ID, "success": id == last.ID && last.Success}, nil
+	}
 	needs, err := s.svc.NeedsBootstrap(r.Context())
 	if err != nil {
 		return nil, err
