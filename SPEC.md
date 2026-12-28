@@ -451,7 +451,8 @@ one connection per active tab and set idle read timeouts above the 20-second hea
 ### 13.1 Delivery
 
 Ship one executable with the web client embedded, also available as a container image. Local
-and shared installations use the same features, configuration and single SQLite database.
+and shared installations use the same features, configuration and SQLite storage.
+Snapshots can include a separate media directory.
 Deployment is single-node, without failover or rolling upgrades.
 
 The executable defaults to loopback and the operating system's data directory. Other bind

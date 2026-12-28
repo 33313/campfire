@@ -1,6 +1,7 @@
 # Campfire
 
-A self-hosted kanban tracker: a Go server with the Svelte client embedded, on one SQLite file.
+A self-hosted kanban tracker: a Go server with the Svelte client embedded, with live data in SQLite.
+Snapshots with media pair a records database with a matching `.db.media` directory.
 Tickets live in Campfire itself, reachable through the `campfire` MCP server. For ticket work,
 use `/ticket <ID>`, e.g. `/ticket DEV-120`.
 

@@ -23,7 +23,7 @@ with `go run`, so there is nothing to install and nothing of it in `go.mod`.
 
 From v1, a version promises compatibility for what other things depend on:
 
-- **The data file.** A binary opens any data file, or snapshot, written by its own version or an
+- **Databases and snapshots.** A binary opens any database or snapshot written by its own version or an
   earlier one, migrating it if it's older (README "Upgrading"). A schema change therefore needs a
   migration, not a major release.
 - **The configuration file**: its keys and what they mean.

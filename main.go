@@ -61,9 +61,9 @@ usage:
   campfire [serve]              run the server (default)
   campfire init                 write a configuration file with every setting in it
   campfire snapshot             take a snapshot now and exit
-  campfire restore <snapshot>   replace the data file with a snapshot
+  campfire restore <snapshot>   restore records and media from a snapshot
   campfire restore -allow-missing-media <snapshot>   recover with missing or damaged media
-  campfire restore -at <time>   rebuild the data file as it was at a moment, from
+  campfire restore -at <time>   rebuild the database as it was at a moment, from
                                 snapshots.replica ("latest" for the newest)
   campfire check                verify the database's integrity and exit
   campfire version              print the version and exit
