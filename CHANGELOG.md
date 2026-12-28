@@ -5,6 +5,23 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.8.0 - 2026-12-28
+
+### Added
+
+- Tickets and buckets have image and video galleries. Uploads run after saving and can be retried. Snapshots store records in a .db file and uploads in a matching .db.media directory. Keep both together when copying backups.
+- Instance administrators can verify and restore snapshots in the browser. Restoring keeps the previous database, signs everyone out and invalidates agent tokens, invitations and password reset links.
+- Instance administrators can export a snapshot with its media as a ZIP and import it on another server. Import also accepts older single-file snapshots and checks records and media before offering to restore.
+
+### Changed
+
+- Campfire has a new logo in the sidebar, on the sign-in page, while loading and as the default tab icon.
+
+### Fixed
+
+- Cloning a ticket through HTTP or MCP leaves its relations empty, matching the web client.
+- Track media references for team codes starting with digits. Keep only the newest partial backup alongside complete snapshots and distinguish quick checks from file verification.
+
 ## v1.7.0 - 2026-12-17
 
 ### Added
