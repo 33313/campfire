@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -148,6 +150,39 @@ func TestUnauthenticatedCallsAreRefused(t *testing.T) {
 	}
 	if got := h.rpc("tools/list", nil, "not-a-real-token")["status"]; got != float64(http.StatusUnauthorized) {
 		t.Fatalf("a nonsense token: status %v", got)
+	}
+}
+
+func TestFaultsAreLoggedAndRefusalsAreClear(t *testing.T) {
+	h := newHarness(t)
+	var out bytes.Buffer
+	before := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(before) })
+
+	view := map[string]any{"teamId": h.team.ID, "name": "Mine", "query": "kind = ticket"}
+	h.call("create_saved_view", view)
+	if got := h.callErr("create_saved_view", view); got != "conflict: this team already has a view with that name" {
+		t.Fatalf("a duplicate view: %s", got)
+	}
+	big := h.rpc("tools/call", map[string]any{"name": "list_labels", "arguments": map[string]any{"x": strings.Repeat("x", 2<<20)}}, h.token)
+	refused, _ := big["error"].(map[string]any)
+	if refused["code"] != float64(codeParse) || refused["message"] != "the request is over the 1MB limit" {
+		t.Fatalf("an oversized call: %v", big)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("a refusal was logged: %s", &out)
+	}
+
+	if _, err := h.svc.DB.W.Exec(`DROP TABLE item_labels; DROP TABLE labels`); err != nil {
+		t.Fatal(err)
+	}
+	got := h.callErr("list_labels", nil)
+	ref := regexp.MustCompile(`E-\d+`).FindString(got)
+	line := out.String()
+	if !strings.HasPrefix(got, "internal: ") || ref == "" || strings.Count(line, ", reference ") != 1 ||
+		!strings.Contains(line, "POST /mcp list_labels, user 1, reference "+ref+": ") || !strings.Contains(line, "no such table") {
+		t.Fatalf("the agent saw %q and the log has %q", got, line)
 	}
 }
 

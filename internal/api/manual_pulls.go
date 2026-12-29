@@ -73,7 +73,9 @@ func (s *Server) PollManualPulls(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			s.svc.CheckManualPulls(ctx, s.lookupManualPull)
+			if err := s.svc.CheckManualPulls(ctx, s.lookupManualPull); err != nil {
+				core.Report(ctx, "checking linked pull requests", core.Actor{}, err)
+			}
 		}
 	}
 }

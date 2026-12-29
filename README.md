@@ -227,6 +227,9 @@ The file is read at startup; restart after editing it.
   restarts the server. If a release migrated the database, restore the pre-migration snapshot before
   running an older binary. For Docker, pull the new image and recreate the container instead.
 
+**Unexpected errors** are written to the server's log. The message people and agents see has a
+reference, such as `E-1798582392959768` (`U-` for uploads). Search the log for it.
+
 **The database must be on local disk.** SQLite corrupts on network filesystems (NFS, SMB) and in
 cloud-synchronised folders (Dropbox, iCloud Drive, OneDrive, Google Drive). To keep a copy
 elsewhere, use `snapshots.replica`.

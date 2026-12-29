@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/33313/campfire/internal/store"
@@ -41,22 +42,22 @@ func (s *Service) LatestSeq(ctx context.Context) (int64, error) {
 
 const MaxStreamReplay = 2000
 
-func (s *Service) NotificationFilter(a Actor) func(context.Context, int64) bool {
+func (s *Service) NotificationFilter(a Actor) func(context.Context, int64) (bool, error) {
 	var (
 		checked      time.Time
 		alive, admin bool
 	)
-	return func(ctx context.Context, teamID int64) bool {
+	return func(ctx context.Context, teamID int64) (bool, error) {
 		if now := time.Now(); now.Sub(checked) >= time.Second {
-			checked = now
 			u, err := store.UserByID(ctx, s.DB.R, a.UserID)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return false, err
+			}
+			checked = now
 			alive = err == nil
 			admin = err == nil && u.IsAdmin
 		}
-		if !alive {
-			return false
-		}
-		return teamID != 0 || admin
+		return alive && (teamID != 0 || admin), nil
 	}
 }
 

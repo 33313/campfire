@@ -12,7 +12,11 @@ import (
 	"github.com/33313/campfire/internal/core"
 )
 
-const protocolVersion = "2025-06-18"
+const (
+	protocolVersion = "2025-06-18"
+	endpoint        = "POST /mcp"
+	maxRequest      = 1 << 20
+)
 
 type Server struct {
 	svc     *core.Service
@@ -79,16 +83,27 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var a core.Actor
+	defer core.ReportPanic(r.Context(), endpoint, &a)
 	a, err := s.actor(r)
 	if err != nil || a.UserID == 0 {
+		message := "an agent token is required"
+		if err != nil {
+			message = core.Report(r.Context(), endpoint, a, err).Message
+		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="campfire"`)
-		http.Error(w, "an agent token is required", http.StatusUnauthorized)
+		http.Error(w, message, http.StatusUnauthorized)
 		return
 	}
 
 	var req request
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-		writeRPC(w, response{JSONRPC: "2.0", Error: &rpcError{codeParse, "the body is not valid JSON-RPC"}})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequest)).Decode(&req); err != nil {
+		message := "the body is not valid JSON-RPC"
+		var big *http.MaxBytesError
+		if errors.As(err, &big) {
+			message = core.TooLarge(big.Limit).Message
+		}
+		writeRPC(w, response{JSONRPC: "2.0", Error: &rpcError{codeParse, message}})
 		return
 	}
 	if req.JSONRPC != "2.0" {
@@ -169,15 +184,26 @@ func (s *Server) callTool(ctx context.Context, a core.Actor, params json.RawMess
 	if len(req.Arguments) == 0 {
 		req.Arguments = json.RawMessage("{}")
 	}
-	result, err := t.Call(ctx, a, req.Arguments)
+	where := endpoint + " " + t.Name
+	result, err := t.run(ctx, a, req.Arguments)
 	if err != nil {
-		return toolResult(errorText(err), true), nil
+		return toolResult(errorText(core.Report(ctx, where, a, err)), true), nil
 	}
 	body, err := withoutAvatars(result)
 	if err != nil {
+		core.Report(ctx, where, a, err)
 		return nil, &rpcError{codeInternal, "the result could not be encoded"}
 	}
 	return toolResult(string(body), false), nil
+}
+
+func (t tool) run(ctx context.Context, a core.Actor, args json.RawMessage) (result any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = core.Panicked(p)
+		}
+	}()
+	return t.Call(ctx, a, args)
 }
 
 func withoutAvatars(result any) ([]byte, error) {
@@ -216,15 +242,11 @@ func toolResult(text string, isError bool) map[string]any {
 	}
 }
 
-func errorText(err error) string {
-	var e *core.Error
-	if errors.As(err, &e) {
-		if e.Field != "" {
-			return string(e.Code) + " (" + e.Field + "): " + e.Message
-		}
-		return string(e.Code) + ": " + e.Message
+func errorText(e *core.Error) string {
+	if e.Field != "" {
+		return string(e.Code) + " (" + e.Field + "): " + e.Message
 	}
-	return "internal: something went wrong"
+	return e.Error()
 }
 
 func writeRPC(w http.ResponseWriter, res response) {

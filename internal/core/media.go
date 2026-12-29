@@ -396,7 +396,7 @@ func (s *Service) uploadMedia(ctx context.Context, a Actor, id int64, body io.Re
 		}
 		total += int64(n)
 		if total > limit {
-			return invalidField("file", "a file of this type is at most %s", size(limit))
+			return fileTooLarge("file", "a file of this type", limit)
 		}
 		if n == 0 {
 			break

@@ -52,15 +52,19 @@ func (j *jar) Cookies(u *url.URL) []*http.Cookie        { return j.cookies[u.Hos
 
 func (c *client) do(method, path string, body any) (int, map[string]any) {
 	c.t.Helper()
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			c.t.Fatal(err)
-		}
-		reader = bytes.NewReader(raw)
+	if body == nil {
+		return c.send(method, path, nil)
 	}
-	req, err := http.NewRequest(method, c.base+path, reader)
+	raw, err := json.Marshal(body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return c.send(method, path, raw)
+}
+
+func (c *client) send(method, path string, body []byte) (int, map[string]any) {
+	c.t.Helper()
+	req, err := http.NewRequest(method, c.base+path, bytes.NewReader(body))
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -492,7 +496,7 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 	if code, out := upload([]byte("<html><script>alert(1)</script>"), "image/png"); code != http.StatusBadRequest {
 		t.Fatalf("a page sent as a picture returned %d %v", code, out)
 	}
-	if code, out := upload(append(png, make([]byte, 1<<10)...), "image/png"); code != http.StatusBadRequest ||
+	if code, out := upload(append(png, make([]byte, 1<<10)...), "image/png"); code != http.StatusRequestEntityTooLarge ||
 		!strings.Contains(fmt.Sprint(out), "at most 1KB") {
 		t.Fatalf("a picture over the limit returned %d %v", code, out)
 	}
@@ -555,7 +559,7 @@ func TestTabTitleAndIcon(t *testing.T) {
 	if code, out := upload([]byte("<html><script>alert(1)</script>")); code != http.StatusBadRequest {
 		t.Fatalf("a page sent as an icon returned %d %v", code, out)
 	}
-	if code, out := upload(append(png, make([]byte, 512<<10)...)); code != http.StatusBadRequest {
+	if code, out := upload(append(png, make([]byte, 512<<10)...)); code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("an icon over the limit returned %d %v", code, out)
 	}
 

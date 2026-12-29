@@ -102,12 +102,17 @@ func TestUploadOutOfSpaceAndRetry(t *testing.T) {
 	if _, err := svc.DB.W.Exec(`PRAGMA max_page_count=1`); err != nil {
 		t.Fatal(err)
 	}
+	out := captureLog(t)
 	failure := send(http.StatusInternalServerError)
 	issues := c.must("GET", "/api/upload-errors", nil)["list"].([]any)
-	if len(issues) != 1 || !strings.Contains(fmt.Sprint(issues), "disk space") ||
-		!strings.Contains(failure, fmt.Sprintf("U-%d", id(issues[0].(map[string]any)["id"]))) {
+	if len(issues) != 1 || !strings.Contains(fmt.Sprint(issues), "disk space") {
 		t.Fatal(failure, issues)
 	}
+	ref := fmt.Sprintf("U-%d", id(issues[0].(map[string]any)["id"]))
+	if !strings.Contains(failure, ref) {
+		t.Fatal(failure, issues)
+	}
+	out.wantOne(t, "PUT /api/uploads/{id}, user 1, reference "+ref, "full")
 	if code, _ := c.do("GET", upload["url"].(string), nil); code != http.StatusNotFound {
 		t.Fatalf("failed upload served: %d", code)
 	}

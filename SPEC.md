@@ -444,6 +444,11 @@ permalinks, media URLs, forge webhook addresses, `/mcp` and `/api/stream`.
 
 [§12](#12-live-updates) defines the live stream separately.
 
+Log every unexpected failure once, for the app and for agents, with the route pattern or tool, the
+user's ID and the cause. Do not log refusals or requests the client abandoned. MUST NOT log request
+bodies, query strings, paths, passwords, tokens or cookies. Show people a reference that is also in
+the log line. Conflict and size errors name the field or the limit in plain words.
+
 ## 12. Live updates
 
 ### 12.1 Transport

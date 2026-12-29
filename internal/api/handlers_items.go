@@ -258,7 +258,7 @@ func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, a core.Ac
 func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := s.svc.UploadImage(r.Context(), a, r.Body, s.MaxImage)
 	if err != nil {
-		return nil, s.uploadError(err, a, id)
+		return nil, s.uploadError(r.Context(), err, a, id)
 	}
 	return map[string]any{"id": id, "url": "/api/images/" + strconv.FormatInt(id, 10)}, nil
 }

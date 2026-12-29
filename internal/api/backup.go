@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"errors"
+	"io/fs"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -51,7 +53,7 @@ func (s *Server) applySnapshot(w http.ResponseWriter, r *http.Request, a core.Ac
 		}
 		id := rand.Text()
 		if err := s.Snapshots.Restore(r.Context(), snap.Path, in.Missing, id); err != nil {
-			return nil, &core.Error{Code: core.CodeInvalid, Message: "Restore stopped. " + err.Error()}
+			return nil, stopped("Restore", err)
 		}
 		return map[string]string{"id": id}, nil
 	}
@@ -177,7 +179,27 @@ func (s *Server) restoreAt(r *http.Request, at time.Time) (any, error) {
 }
 
 func backupErr(err error) error {
-	return &core.Error{Code: "internal", Message: err.Error()}
+	return core.Internal(err.Error(), err)
+}
+
+func stopped(what string, err error) error {
+	message := what + " stopped. " + err.Error()
+	var disk *fs.PathError
+	if errors.As(err, &disk) {
+		return core.Internal(message, err)
+	}
+	return &core.Error{Code: core.CodeInvalid, Message: message}
+}
+
+type watchedWriter struct {
+	http.ResponseWriter
+	failed bool
+}
+
+func (w *watchedWriter) Write(p []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(p)
+	w.failed = w.failed || err != nil
+	return n, err
 }
 
 func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -186,7 +208,7 @@ func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.A
 	}
 	snap, err := backup.Import(r.Context(), s.Snapshots.Dir, r.Body)
 	if err != nil {
-		return nil, &core.Error{Code: core.CodeInvalid, Message: "Import stopped. " + err.Error()}
+		return nil, stopped("Import", err)
 	}
 	s.Announce("snapshots")
 	return snap, nil
@@ -212,7 +234,11 @@ func (s *Server) exportSnapshot(_ http.ResponseWriter, r *http.Request, a core.A
 			filename := strings.TrimSuffix(filepath.Base(snap.Path), ".db") + ".zip"
 			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 			w.Header().Set("Cache-Control", "private, no-store")
-			if err := backup.Export(r.Context(), snap, w); err != nil {
+			out := &watchedWriter{ResponseWriter: w}
+			if err := backup.Export(r.Context(), snap, out); err != nil {
+				if !out.failed {
+					core.Report(r.Context(), r.Pattern, a, err)
+				}
 				panic(http.ErrAbortHandler)
 			}
 		}), nil
