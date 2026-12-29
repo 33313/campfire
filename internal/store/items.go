@@ -100,13 +100,15 @@ type Item struct {
 	BucketIcon       string   `json:"bucketIcon,omitempty"`
 	BucketColor      string   `json:"bucketColor,omitempty"`
 	Labels           []string `json:"labels,omitempty"`
+
+	rankEpoch int64
 }
 
 const itemColumns = `i.id, i.kind, i.origin_team_id, i.number, i.team_id, i.title, i.description,
 	i.reporter_id, i.assignee_id, i.priority, i.icon, i.color, i.bucket_id, i.state_id, i.planned_end,
 	i.actual_start, i.actual_end, i.reject_reason, i.reject_note, i.rank, i.version,
 	i.created_at, i.updated_at,
-	ot.short_code, t.short_code, s.name, s.role, rep.username, asg.username,
+	ot.short_code, t.short_code, s.name, s.role, s.rank_epoch, rep.username, asg.username,
 	b.number, bt.short_code, b.title, b.icon, b.color`
 
 const itemJoins = `
@@ -129,7 +131,7 @@ func scanItem(row interface{ Scan(...any) error }) (Item, error) {
 		&it.Description, &it.ReporterID, &assignee, &it.Priority, &icon, &colour, &bucket, &it.StateID,
 		&plannedEnd, &actualStart, &actualEnd, &reason, &note, &it.Rank, &it.Version,
 		&it.CreatedAt, &it.UpdatedAt,
-		&originCode, &it.TeamShortCode, &it.StateName, &stateRole, &it.ReporterName, &assigneeName,
+		&originCode, &it.TeamShortCode, &it.StateName, &stateRole, &it.rankEpoch, &it.ReporterName, &assigneeName,
 		&bucketNumber, &bucketCode, &bucketTitle, &bucketIcon, &bucketColour)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, ErrNotFound
@@ -252,19 +254,85 @@ func BucketImpact(ctx context.Context, q Q, bucketID int64) (items, teams int, e
 	return
 }
 
-func RankAtEnd(ctx context.Context, q Q, stateID int64) (string, error) {
-	var last sql.NullString
-	if err := q.QueryRowContext(ctx,
-		`SELECT max(rank) FROM items WHERE state_id = ?`, stateID).Scan(&last); err != nil {
+func shortRank(ctx context.Context, q Q, stateID int64, place func() (string, error)) (string, error) {
+	rank, err := place()
+	if err != nil || len(rank) <= MaxRank {
+		return rank, err
+	}
+	if err := respaceRanks(ctx, q, stateID); err != nil {
 		return "", err
 	}
-	return RankBetween(text(last), "")
+	return place()
+}
+
+func respaceRanks(ctx context.Context, q Q, stateID int64) error {
+	ids, err := idsOf(ctx, q, `SELECT id FROM items WHERE state_id = ? ORDER BY rank, id`, stateID)
+	if err != nil {
+		return err
+	}
+	if _, err := q.ExecContext(ctx, `UPDATE items SET rank = '-' || rank WHERE state_id = ?`, stateID); err != nil {
+		return err
+	}
+	for i, id := range ids {
+		if _, err := q.ExecContext(ctx, `UPDATE items SET rank = ? WHERE id = ?`, rankAt(rankMiddle+i), id); err != nil {
+			return err
+		}
+	}
+	_, err = q.ExecContext(ctx, `UPDATE work_states SET rank_epoch = rank_epoch + 1 WHERE id = ?`, stateID)
+	return err
+}
+
+func respaceEveryState(ctx context.Context, q Q) error {
+	states, err := idsOf(ctx, q, `SELECT id FROM work_states`)
+	if err != nil {
+		return err
+	}
+	for _, id := range states {
+		if err := respaceRanks(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func idsOf(ctx context.Context, q Q, query string, args ...any) ([]int64, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func RankAtEnd(ctx context.Context, q Q, stateID int64) (string, error) {
+	return shortRank(ctx, q, stateID, func() (string, error) {
+		var last sql.NullString
+		if err := q.QueryRowContext(ctx,
+			`SELECT max(rank) FROM items WHERE state_id = ?`, stateID).Scan(&last); err != nil {
+			return "", err
+		}
+		return RankBetween(text(last), "")
+	})
 }
 
 func RankBetweenItems(ctx context.Context, q Q, stateID, afterID, beforeID int64) (string, error) {
 	if afterID == 0 && beforeID == 0 {
 		return RankAtEnd(ctx, q, stateID)
 	}
+	return shortRank(ctx, q, stateID, func() (string, error) {
+		return rankBetweenItems(ctx, q, stateID, afterID, beforeID)
+	})
+}
+
+func rankBetweenItems(ctx context.Context, q Q, stateID, afterID, beforeID int64) (string, error) {
 	rankOf := func(id int64) (string, error) {
 		if id == 0 {
 			return "", nil
@@ -295,6 +363,12 @@ func RankBetweenItems(ctx context.Context, q Q, stateID, afterID, beforeID int64
 }
 
 func RankAfterExisting(ctx context.Context, q Q, stateID, afterID int64) (string, error) {
+	return shortRank(ctx, q, stateID, func() (string, error) {
+		return rankAfterExisting(ctx, q, stateID, afterID)
+	})
+}
+
+func rankAfterExisting(ctx context.Context, q Q, stateID, afterID int64) (string, error) {
 	lo := ""
 	if afterID != 0 {
 		if err := q.QueryRowContext(ctx,
@@ -382,9 +456,28 @@ func (f ItemFilter) where() (string, []any) {
 	return " WHERE " + strings.Join(w, " AND "), args
 }
 
+var ErrStaleCursor = errors.New("this page of the list has expired; load the list again")
+
+func rankCursor(it Item) string { return strconv.FormatInt(it.rankEpoch, 10) + "." + it.Rank }
+
+func parseRankCursor(cursor string) (epoch int64, rank string, err error) {
+	head, rank, ok := strings.Cut(cursor, ".")
+	if epoch, err = strconv.ParseInt(head, 10, 64); !ok || err != nil {
+		return 0, "", ErrStaleCursor
+	}
+	return epoch, rank, nil
+}
+
 func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int) (items []Item, next string, err error) {
 	clause, args := f.where()
 	byRank := len(f.StateIDs) == 1
+	continuing := byRank && cursor != ""
+	var epoch int64
+	if continuing {
+		if epoch, cursor, err = parseRankCursor(cursor); err != nil {
+			return nil, "", err
+		}
+	}
 
 	order := " ORDER BY i.rank, i.id LIMIT ?"
 	if !byRank {
@@ -418,10 +511,20 @@ func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int)
 	if err := rows.Err(); err != nil {
 		return nil, "", err
 	}
+	if continuing {
+		var now int64
+		if err := q.QueryRowContext(ctx,
+			`SELECT rank_epoch FROM work_states WHERE id = ?`, f.StateIDs[0]).Scan(&now); err != nil {
+			return nil, "", err
+		}
+		if now != epoch {
+			return nil, "", ErrStaleCursor
+		}
+	}
 	if len(items) == limit && limit > 0 {
 		last := items[len(items)-1]
 		if byRank {
-			next = last.Rank
+			next = rankCursor(last)
 		} else {
 			next = strconv.FormatInt(last.ID, 10)
 		}

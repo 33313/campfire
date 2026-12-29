@@ -367,6 +367,10 @@ Dragging orders items within a board column or backlog. Dropping into a differen
 also changes the item's state. Assign the moved item a lexical rank between its neighbours.
 Use `0-9A-Za-z`, binary collation and a unique `(state_id, rank)` pair. Retry rank conflicts.
 
+Adding an item at either end MUST NOT lengthen ranks. When a rank would exceed 24 characters,
+rewrite the state's ranks in the same order. This does not change item versions or the log. Refuse
+page cursors issued before a rewrite.
+
 ### 9.4 Saved views
 
 Each saved view belongs to one team. Members of that team can create, edit and delete it.

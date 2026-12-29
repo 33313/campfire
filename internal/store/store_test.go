@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -138,6 +139,97 @@ func TestMigrationTakesTheLastLoginFromTheNewestSession(t *testing.T) {
 		}
 		if u.LastLoginAt != want {
 			t.Fatalf("user %d: last login %d, want %d", id, u.LastLoginAt, want)
+		}
+	}
+}
+
+func TestMigrationShortensRanksInTheSameOrder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	old, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.SetMaxOpenConns(1)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := old.Exec(query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(schemaAt(t, 8))
+	exec(`PRAGMA user_version = 8`)
+	exec(`INSERT INTO users (id, username, username_folded, password_hash, created_at) VALUES (1,'ann','ann','h',1)`)
+	exec(`INSERT INTO teams (id, name, name_folded, short_code, short_code_folded, created_at)
+		VALUES (1,'Solstice','solstice','SOL','sol',1), (2,'Terra','terra','TER','ter',1)`)
+	exec(`INSERT INTO work_states (id, team_id, name, name_folded, role, position, created_at)
+		VALUES (1,1,'Backlog','backlog','default',1,1), (2,1,'To Do','to do','accepted',2,1),
+		       (3,2,'Backlog','backlog','default',1,1), (4,2,'To Do','to do','accepted',2,1)`)
+
+	appended := make([]string, 1500)
+	squeezed := make([]string, 200)
+	last, below := "V", "z"
+	for i := range appended {
+		appended[i] = last
+		if last, err = RankBetween(last, strings.Repeat("z", 500)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range squeezed {
+		if below, err = RankBetween("V", below); err != nil {
+			t.Fatal(err)
+		}
+		squeezed[i] = below
+	}
+	exec(`BEGIN`)
+	number := 0
+	for state, ranks := range map[int][]string{1: appended, 2: squeezed, 3: appended} {
+		for i := range ranks {
+			number++
+			exec(`INSERT INTO items (kind, origin_team_id, number, team_id, title, reporter_id, state_id, rank, created_at, updated_at)
+				VALUES ('ticket', 1, ?, ?, 't', 1, ?, ?, 1, 1)`, number, (state+1)/2, state, ranks[(i*7+3)%len(ranks)])
+		}
+	}
+	exec(`COMMIT`)
+
+	order := func(db *sql.DB, state int64) []int64 {
+		t.Helper()
+		ids, err := idsOf(t.Context(), db, `SELECT id FROM items WHERE state_id = ? ORDER BY rank, id`, state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	before := map[int64][]int64{1: order(old, 1), 2: order(old, 2), 3: order(old, 3)}
+	old.Close()
+
+	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for state, want := range before {
+		filter := ItemFilter{StateIDs: []int64{state}}
+		var got []int64
+		for cursor := ""; ; {
+			items, next, err := ListItems(t.Context(), db.R, filter, cursor, 200)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, it := range items {
+				if len(it.Rank) > rankWidth || it.Version != 1 || it.UpdatedAt != 1 {
+					t.Fatalf("state %d: %+v", state, it)
+				}
+				got = append(got, it.ID)
+			}
+			if cursor = next; cursor == "" {
+				break
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("state %d changed order", state)
+		}
+		if _, _, err := ListItems(t.Context(), db.R, filter, appended[100], 200); !errors.Is(err, ErrStaleCursor) {
+			t.Fatalf("a cursor from before the migration: %v", err)
 		}
 	}
 }
