@@ -1,3 +1,0 @@
-kind: Fixed
-body: Unexpected server errors are written to the log with a reference that the error message also shows. Conflict messages name the field in plain words, and a request over the size limit says so and gives the limit.
-time: 2026-12-29T23:23:26.044128105+01:00

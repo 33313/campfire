@@ -1,3 +1,0 @@
-kind: Fixed
-body: Ticket sort keys no longer grow with every ticket added, which made lists larger and slower. Existing databases are converted on the first start and keep their order.
-time: 2026-12-29T22:52:50.587191994+01:00
