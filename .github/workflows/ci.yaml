@@ -25,6 +25,10 @@ jobs:
         with: { fetch-depth: 0 }
       - id: touched
         run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && compgen -G '.changes/unreleased/*.yaml' >/dev/null; then
+            echo "The release workflow runs the tests before it publishes."
+            exit 0
+          fi
           base=${{ github.event.pull_request.base.sha || github.event.before }}
           if git diff --name-only "$base"... |
              grep -qvE '(^|/)[^/]*\.md$|^\.changes/|^\.github/workflows/(release|changeset)\.yaml$|^LICENSE$'; then
