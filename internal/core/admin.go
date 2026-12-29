@@ -117,24 +117,40 @@ func openLink(ctx context.Context, q store.Q, token string, now int64) (store.On
 	return l, mapErr(err)
 }
 
-func (s *Service) RedeemInvitation(ctx context.Context, token, username, password string) (*User, error) {
+func (s *Service) LinkKind(ctx context.Context, token string) (string, error) {
+	l, err := openLink(ctx, s.DB.R, token, s.Clock())
+	return l.Kind, err
+}
+
+func (s *Service) RedeemInvitation(ctx context.Context, a Actor, token, username, password, code string) (SignInResult, error) {
 	if err := validatePassword(password); err != nil {
-		return nil, err
+		return SignInResult{}, err
 	}
 	link, err := openLink(ctx, s.DB.R, token, s.Clock())
 	if err != nil {
-		return nil, err
+		return SignInResult{}, err
 	}
+	var u store.User
+	attempts := "reset:" + auth.HashToken(token)
 	if link.Kind == "invite" {
 		if err := validateUsername(username); err != nil {
-			return nil, err
+			return SignInResult{}, err
+		}
+	} else if u, err = store.UserByID(ctx, s.DB.R, link.UserID); err != nil {
+		return SignInResult{}, mapErr(err)
+	} else if u.TOTPSecret != "" {
+		if strings.TrimSpace(code) == "" {
+			return SignInResult{TOTPRequired: true}, nil
+		}
+		if err := s.countAttempt(ctx, attempts); err != nil {
+			return SignInResult{}, err
 		}
 	}
 	hash, err := hashPassword(ctx, password)
 	if err != nil {
-		return nil, err
+		return SignInResult{}, err
 	}
-	var out *User
+	var out SignInResult
 	err = s.write(ctx, Actor{}, func(t *wtx) error {
 		l, err := openLink(ctx, t.Tx, token, t.now)
 		if err != nil {
@@ -144,31 +160,47 @@ func (s *Service) RedeemInvitation(ctx context.Context, token, username, passwor
 			return errf(CodeConflict, "that link has already been used")
 		}
 		if l.Kind == "reset" {
-			if err := store.SetPassword(ctx, t.Tx, l.UserID, hash); err != nil {
-				return err
-			}
-			if err := store.DeleteUserSessions(ctx, t.Tx, l.UserID); err != nil {
-				return err
-			}
-			u, err := store.UserByID(ctx, t.Tx, l.UserID)
-			if err != nil {
-				return err
-			}
-			out = publicUser(u)
-			return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",
-				EntityID: l.UserID, Field: "password", NewValue: "reset"})
+			err = resetPassword(ctx, t, u, hash)
+		} else {
+			u = store.User{Username: strings.TrimSpace(username), PasswordHash: hash, CreatedAt: t.now}
+			u.ID, err = createInvited(ctx, t, u)
 		}
-		u := store.User{Username: strings.TrimSpace(username), PasswordHash: hash, CreatedAt: t.now}
-		id, err := store.CreateUser(ctx, t.Tx, u)
 		if err != nil {
 			return err
 		}
-		u.ID = id
-		out = publicUser(u)
-		return t.log(ctx, store.Event{Kind: store.EvUserCreated, Entity: "user",
-			EntityID: id, NewValue: u.Username})
+		if err := store.ClearRateLimit(ctx, t.Tx, attempts); err != nil {
+			return err
+		}
+		if err := store.DeleteSession(ctx, t.Tx, a.SessionID); err != nil {
+			return err
+		}
+		out, err = openSession(ctx, t, u, code)
+		return err
 	})
 	return out, err
+}
+
+func resetPassword(ctx context.Context, t *wtx, u store.User, hash string) error {
+	if err := requireUnchanged(ctx, t, u); err != nil {
+		return err
+	}
+	if err := store.SetPassword(ctx, t.Tx, u.ID, hash); err != nil {
+		return err
+	}
+	if err := store.DeleteUserSessions(ctx, t.Tx, u.ID); err != nil {
+		return err
+	}
+	return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",
+		EntityID: u.ID, Field: "password", NewValue: "reset"})
+}
+
+func createInvited(ctx context.Context, t *wtx, u store.User) (int64, error) {
+	id, err := store.CreateUser(ctx, t.Tx, u)
+	if err != nil {
+		return 0, err
+	}
+	return id, t.log(ctx, store.Event{Kind: store.EvUserCreated, Entity: "user",
+		EntityID: id, NewValue: u.Username})
 }
 
 func (s *Service) ListUsers(ctx context.Context, a Actor, afterID int64, limit int) ([]*User, error) {

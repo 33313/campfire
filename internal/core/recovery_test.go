@@ -23,6 +23,11 @@ func (f *fixture) turnOn2FA(a Actor) (secret string, codes []string) {
 	return secret, codes
 }
 
+func (f *fixture) redeem(token, username, password, code string) (SignInResult, error) {
+	f.t.Helper()
+	return f.RedeemInvitation(f.ctx, Actor{}, token, username, password, code)
+}
+
 func (f *fixture) codesLeft(a Actor) int {
 	f.t.Helper()
 	n, err := f.RecoveryCodesLeft(f.ctx, a)
@@ -187,7 +192,7 @@ func TestAnAdministratorResets2FA(t *testing.T) {
 	if a, _ := f.ResolveSession(f.ctx, open.Token); a.UserID != 0 {
 		t.Fatal("a session outlived the reset")
 	}
-	_, err = f.RedeemInvitation(f.ctx, link.Token, "", "from an old link")
+	_, err = f.redeem(link.Token, "", "from an old link", "")
 	requireCode(t, err, CodeNotFound)
 	if n := f.codesLeft(marta); n != 0 {
 		t.Fatalf("%d recovery codes outlived the reset", n)
@@ -227,7 +232,7 @@ func TestResettingTheOnlyAdministratorFromTheCommandLine(t *testing.T) {
 	if a, _ := f.ResolveSession(f.ctx, open.Token); a.UserID != 0 {
 		t.Fatal("a session outlived the reset")
 	}
-	_, err = f.RedeemInvitation(f.ctx, link.Token, "", "from an old link")
+	_, err = f.redeem(link.Token, "", "from an old link", "")
 	requireCode(t, err, CodeNotFound)
 	_, err = f.SignIn(f.ctx, "root", passphrase, "")
 	requireCode(t, err, CodeUnauthenticated)

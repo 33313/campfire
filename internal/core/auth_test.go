@@ -177,10 +177,10 @@ func TestPasswordResetLinkIsSingleUse(t *testing.T) {
 	if link.Username != "marta" {
 		t.Fatalf("reset link names %q", link.Username)
 	}
-	if _, err := f.RedeemInvitation(f.ctx, link.Token, "", "a whole new passphrase"); err != nil {
+	if _, err := f.redeem(link.Token, "", "a whole new passphrase", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.RedeemInvitation(f.ctx, link.Token, "", "yet another passphrase"); err == nil {
+	if _, err := f.redeem(link.Token, "", "yet another passphrase", ""); err == nil {
 		t.Fatal("a reset link was redeemed twice")
 	}
 	if _, err := f.SignIn(f.ctx, "marta", "a whole new passphrase", ""); err != nil {
@@ -194,12 +194,12 @@ func TestInvitationCreatesAnAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := f.RedeemInvitation(f.ctx, link.Token, "jo", "a perfectly fine passphrase")
+	res, err := f.redeem(link.Token, "jo", "a perfectly fine passphrase", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.IsAdmin {
-		t.Fatal("an invited account arrived as an instance administrator")
+	if a, _ := f.ResolveSession(f.ctx, res.Token); a.Username != "jo" || a.IsAdmin {
+		t.Fatalf("the invitation signed in %+v, want jo without instance administration", a)
 	}
 	if _, err := f.SignIn(f.ctx, "jo", "a perfectly fine passphrase", ""); err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestSettingAPasswordEndsThatAccountsResetLinks(t *testing.T) {
 		return link.Token
 	}
 	redeem := func(token, username, password string) error {
-		_, err := f.RedeemInvitation(f.ctx, token, username, password)
+		_, err := f.redeem(token, username, password, "")
 		return err
 	}
 	invite, err := f.CreateInvitation(f.ctx, f.admin)

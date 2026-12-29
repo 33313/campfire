@@ -16,6 +16,7 @@
   import Toasts from "./components/Toasts.svelte";
   import Uploads from "./components/Uploads.svelte";
   import ErrorPanel from "./components/ErrorPanel.svelte";
+  import Redeem from "./routes/Redeem.svelte";
   import SignIn from "./routes/SignIn.svelte";
   import Board from "./routes/Board.svelte";
   import Backlog from "./routes/Backlog.svelte";
@@ -135,12 +136,10 @@
   <ErrorPanel error={bootError} retry={boot} />
 {:else if needsBootstrap}
   <SignIn mode="bootstrap" onsignedin={afterSignIn} />
+{:else if route.path.startsWith("/invite/")}
+  <Redeem token={route.path.slice("/invite/".length)} onsignedin={afterSignIn} />
 {:else if !app.user}
-  {#if route.path.startsWith("/invite/")}
-    <SignIn mode="redeem" token={route.path.slice("/invite/".length)} onsignedin={afterSignIn} />
-  {:else}
-    <SignIn onsignedin={afterSignIn} />
-  {/if}
+  <SignIn onsignedin={afterSignIn} />
 {:else}
   <Sidebar />
   <Uploads />

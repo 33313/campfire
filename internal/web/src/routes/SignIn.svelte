@@ -1,5 +1,6 @@
 <script>
   import { api } from "../lib/api.js";
+  import { app } from "../lib/state.svelte.js";
   import { toast } from "../lib/ui.svelte.js";
   import Mark from "../components/Mark.svelte";
   import Wordmark from "../components/Wordmark.svelte";
@@ -12,10 +13,12 @@
   let needsCode = $state(false);
   let error = $state("");
 
+  const signedInAs = app.user?.username;
   const TITLES = {
     signin: "Sign in",
     bootstrap: "Create the first account",
-    redeem: "Redeem your link",
+    invite: "Create your account",
+    reset: "Set a new password",
   };
 
   async function submit(e) {
@@ -23,8 +26,9 @@
     error = "";
     try {
       if (mode === "bootstrap") await api.bootstrap(username, password);
-      if (mode === "redeem") username = (await api.redeemLink(token, username, password)).username;
-      const res = await api.signIn(username, password, code);
+      const res = token
+        ? await api.redeemLink(token, username, password, code)
+        : await api.signIn(username, password, code);
       if (res.totpRequired) {
         needsCode = true;
         return;
@@ -53,23 +57,26 @@
       <p class="explain">
         The first account is the instance administrator.
       </p>
-    {:else if mode === "redeem"}
+    {:else if signedInAs}
       <p class="explain">
-        An invitation creates your account. For a password reset, leave the username as is; it isn't used.
+        You are signed in as {signedInAs}. Once you finish, this browser switches to the account the
+        link is for.
       </p>
     {/if}
 
-    <label class="field">
-      <span class="field-label">Username</span>
-      <input class="input" name="username" autocomplete="username" autofocus bind:value={username} />
-    </label>
+    {#if mode !== "reset"}
+      <label class="field">
+        <span class="field-label">Username</span>
+        <input class="input" name="username" autocomplete="username" autofocus bind:value={username} />
+      </label>
+    {/if}
 
     <label class="field">
-      <span class="field-label">Password</span>
+      <span class="field-label">{mode === "reset" ? "New password" : "Password"}</span>
       <input class="input" class:error={error && mode === "signin"} type="password"
              autocomplete={mode === "signin" ? "current-password" : "new-password"}
-             bind:value={password} />
-      {#if mode === "bootstrap"}<span class="explain">At least ten characters.</span>{/if}
+             autofocus={mode === "reset"} bind:value={password} />
+      {#if mode !== "signin"}<span class="explain">At least ten characters.</span>{/if}
     </label>
 
     {#if needsCode}
@@ -78,7 +85,7 @@
         <input class="input" autocomplete="one-time-code" placeholder="000000" bind:value={code} />
         <span class="explain">
           Six digits from your authenticator app, or a recovery code. If you have lost both, ask an
-          instance administrator to reset your 2FA.
+          instance administrator to reset your 2FA{mode === "reset" ? " and send a new link" : ""}.
         </span>
       </label>
     {/if}
@@ -86,7 +93,7 @@
     {#if error}<div class="explain" style="color:var(--alert)">{error}</div>{/if}
 
     <button class="btn primary" type="submit">
-      {mode === "signin" ? "Sign in" : mode === "bootstrap" ? "Create account" : "Continue"}
+      {mode === "signin" ? "Sign in" : mode === "reset" ? "Set password" : "Create account"}
     </button>
   </form>
   <p class="explain">

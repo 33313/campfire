@@ -32,6 +32,7 @@ func (s *Server) routes() {
 	s.handle("POST /api/auth/signin", s.signIn)
 	s.handle("POST /api/auth/signout", s.signOut)
 	s.handle("GET /api/auth/session", s.session)
+	s.handle("POST /api/auth/link", s.checkLink)
 	s.handle("POST /api/auth/redeem", s.redeem)
 	s.handle("POST /api/auth/password", s.changePassword)
 	s.handle("POST /api/auth/totp/setup", s.setupTOTP)
@@ -312,19 +313,19 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, a core.Actor) (a
 	if err != nil {
 		return nil, err
 	}
-	if res.Token != "" {
-		s.setSession(w, r, res.Token)
-		res.Token = ""
-	}
-	return res, nil
+	return s.setSession(w, r, res), nil
 }
 
-func (s *Server) setSession(w http.ResponseWriter, r *http.Request, token string) {
-	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: token, Path: "/",
-		HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode,
-		Expires: time.Now().Add(30 * 24 * time.Hour),
-	})
+func (s *Server) setSession(w http.ResponseWriter, r *http.Request, res core.SignInResult) core.SignInResult {
+	if res.Token != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name: sessionCookie, Value: res.Token, Path: "/",
+			HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode,
+			Expires: time.Now().Add(30 * 24 * time.Hour),
+		})
+		res.Token = ""
+	}
+	return res
 }
 
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -350,12 +351,28 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	}, nil
 }
 
-func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Token, Username, Password string }
+func (s *Server) checkLink(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	var in struct{ Token string }
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return s.svc.RedeemInvitation(r.Context(), in.Token, in.Username, in.Password)
+	kind, err := s.svc.LinkKind(r.Context(), in.Token)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"kind": kind}, nil
+}
+
+func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	var in struct{ Token, Username, Password, Code string }
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	res, err := s.svc.RedeemInvitation(r.Context(), a, in.Token, in.Username, in.Password, in.Code)
+	if err != nil {
+		return nil, err
+	}
+	return s.setSession(w, r, res), nil
 }
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

@@ -205,6 +205,37 @@ func TestSignInDoesNotEchoTheToken(t *testing.T) {
 	}
 }
 
+func TestAResetLinkReplacesTheSessionInTheBrowser(t *testing.T) {
+	c, svc, _ := newTestServer(t)
+	account := func(name string) map[string]string {
+		return map[string]string{"username": name, "password": "correct horse battery"}
+	}
+	c.must("POST", "/api/instance/bootstrap", account("root"))
+	c.must("POST", "/api/auth/signin", account("root"))
+	marta := id(c.must("POST", "/api/users", account("marta"))["id"])
+	link := c.must("POST", fmt.Sprintf("/api/users/%d/reset", marta), nil)["token"].(string)
+	base, _ := url.Parse(c.base)
+	earlier := c.http.Jar.Cookies(base)[0].Value
+
+	if out := c.must("POST", "/api/auth/link", map[string]string{"token": link}); len(out) != 1 || out["kind"] != "reset" {
+		t.Fatalf("checking the link returned %v, want only its kind", out)
+	}
+	out := c.must("POST", "/api/auth/redeem", map[string]string{"token": link, "password": "a whole new passphrase"})
+	if out["token"] != nil {
+		t.Fatal("the response carries the session token in its body")
+	}
+	user := c.must("GET", "/api/auth/session", nil)["user"].(map[string]any)
+	if user["username"] != "marta" {
+		t.Fatalf("the browser is signed in as %v, want marta", user["username"])
+	}
+	if a, err := svc.ResolveSession(t.Context(), earlier); err != nil || a.UserID != 0 {
+		t.Fatalf("the session the browser had before is still open: %+v, %v", a, err)
+	}
+	if code, _ := c.do("POST", "/api/auth/link", map[string]string{"token": link}); code != http.StatusNotFound {
+		t.Fatalf("checking a used link returned %d", code)
+	}
+}
+
 func TestAgentTokensDoNotAuthenticateTheHTTPAPI(t *testing.T) {
 	c, svc, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{

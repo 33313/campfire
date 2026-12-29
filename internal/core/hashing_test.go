@@ -77,8 +77,8 @@ func TestHashingNeverHoldsUpASave(t *testing.T) {
 			{"changing a password", func() error { return f.ChangePassword(f.ctx, f.admin, password, next) }},
 			{"turning 2FA off", func() error { return f.DisableTOTP(f.ctx, f.admin, next) }},
 			{"creating an account", func() error { _, err := f.CreateUser(f.ctx, f.admin, "ana", password, "", false); return err }},
-			{"accepting an invitation", func() error { _, err := f.RedeemInvitation(f.ctx, invite.Token, "jo", password); return err }},
-			{"using a reset link", func() error { _, err := f.RedeemInvitation(f.ctx, reset.Token, "", next); return err }},
+			{"accepting an invitation", func() error { _, err := f.redeem(invite.Token, "jo", password, ""); return err }},
+			{"using a reset link", func() error { _, err := f.redeem(reset.Token, "", next, ""); return err }},
 		} {
 			if err := f.whileWaitingToHash(c.do, save); err != nil {
 				t.Fatalf("%s: %v", c.name, err)
@@ -97,7 +97,7 @@ func TestALinkUsedDuringHashingIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		err = f.whileWaitingToHash(func() error {
-			_, err := f.RedeemInvitation(f.ctx, link.Token, "", "a whole new passphrase")
+			_, err := f.redeem(link.Token, "", "a whole new passphrase", "")
 			return err
 		}, func() {
 			f.inStore(func(tx *sql.Tx) error {
@@ -123,7 +123,7 @@ func TestAUsernameTakenDuringHashingKeepsTheInvitation(t *testing.T) {
 			t.Fatal(err)
 		}
 		redeem := func(username string) error {
-			_, err := f.RedeemInvitation(f.ctx, link.Token, username, "a perfectly fine passphrase")
+			_, err := f.redeem(link.Token, username, "a perfectly fine passphrase", "")
 			return err
 		}
 		requireCode(t, f.whileWaitingToHash(func() error { return redeem("jo") }, func() {

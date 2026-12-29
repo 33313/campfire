@@ -93,18 +93,8 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 		return SignInResult{}, err
 	}
 	defer turn.Done()
-	now := s.Clock()
-	bucket := signInBucket(username)
-	var over bool
-	if err := s.DB.Write(ctx, func(tx *sql.Tx) error {
-		var err error
-		over, err = store.RateLimit(ctx, tx, bucket, signInAttempts, now, signInWindow)
-		return err
-	}); err != nil {
+	if err := s.countAttempt(ctx, signInBucket(username)); err != nil {
 		return SignInResult{}, err
-	}
-	if over {
-		return SignInResult{}, errf(CodeRateLimited, "too many attempts; wait a few minutes")
 	}
 
 	u, err := store.UserByUsername(ctx, s.DB.R, username)
@@ -129,34 +119,55 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 		if err := requireUnchanged(ctx, t, u); err != nil {
 			return err
 		}
-		var codesLeft *int
-		if u.TOTPSecret != "" {
-			var err error
-			if codesLeft, err = useSecondFactor(ctx, t, u, code); err != nil {
-				return err
-			}
-		}
-		token, hash, err := auth.NewToken()
-		if err != nil {
-			return err
-		}
-		expires := t.now + int64(sessionLifetime/time.Microsecond)
-		if _, err := store.CreateSession(ctx, t.Tx, u.ID, hash, t.now, expires); err != nil {
-			return err
-		}
-		if err := store.RecordLogin(ctx, t.Tx, u.ID, t.now); err != nil {
-			return err
-		}
-		if err := store.ReapExpiredSessions(ctx, t.Tx, t.now); err != nil {
-			return err
-		}
-		if err := store.ClearRateLimit(ctx, t.Tx, bucket); err != nil {
-			return err
-		}
-		out = SignInResult{Token: token, User: publicUser(u), RecoveryCodesLeft: codesLeft}
-		return nil
+		var err error
+		out, err = openSession(ctx, t, u, code)
+		return err
 	})
 	return out, err
+}
+
+func (s *Service) countAttempt(ctx context.Context, bucket string) error {
+	now := s.Clock()
+	var over bool
+	if err := s.DB.Write(ctx, func(tx *sql.Tx) error {
+		var err error
+		over, err = store.RateLimit(ctx, tx, bucket, signInAttempts, now, signInWindow)
+		return err
+	}); err != nil {
+		return err
+	}
+	if over {
+		return errf(CodeRateLimited, "too many attempts; wait a few minutes")
+	}
+	return nil
+}
+
+func openSession(ctx context.Context, t *wtx, u store.User, code string) (SignInResult, error) {
+	var codesLeft *int
+	if u.TOTPSecret != "" {
+		var err error
+		if codesLeft, err = useSecondFactor(ctx, t, u, code); err != nil {
+			return SignInResult{}, err
+		}
+	}
+	token, hash, err := auth.NewToken()
+	if err != nil {
+		return SignInResult{}, err
+	}
+	expires := t.now + int64(sessionLifetime/time.Microsecond)
+	if _, err := store.CreateSession(ctx, t.Tx, u.ID, hash, t.now, expires); err != nil {
+		return SignInResult{}, err
+	}
+	if err := store.RecordLogin(ctx, t.Tx, u.ID, t.now); err != nil {
+		return SignInResult{}, err
+	}
+	if err := store.ReapExpiredSessions(ctx, t.Tx, t.now); err != nil {
+		return SignInResult{}, err
+	}
+	if err := store.ClearRateLimit(ctx, t.Tx, signInBucket(u.Username)); err != nil {
+		return SignInResult{}, err
+	}
+	return SignInResult{Token: token, User: publicUser(u), RecoveryCodesLeft: codesLeft}, nil
 }
 
 func (s *Service) ResolveSession(ctx context.Context, token string) (Actor, error) {
