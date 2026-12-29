@@ -346,8 +346,16 @@ session cookie is marked `Secure`. The server compresses its own responses.
 ## Contributing
 
 ```
-./build.sh && ./campfire
+npm run dev
 ```
+
+With Go 1.27 and Node 22.13+ installed, this installs missing dependencies, builds the current
+checkout and prints a local board URL and login. Each run gets a free port and a fresh sample
+team. Ctrl+C removes the temporary binary and data. Restart to pick up code changes.
+
+See [Contributing](CONTRIBUTING.md#readme-previews) to regenerate README images.
+
+To build a standalone binary, run `./build.sh`.
 
 `build.sh` compiles the Svelte client into `internal/web/app`, then builds the binary that embeds
 it; Node is needed for that step only. `./build.sh release <version>` builds every released platform

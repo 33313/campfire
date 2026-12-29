@@ -2,6 +2,30 @@
 
 Building, testing, the comment lint and the package map are in the [README](README.md#contributing).
 
+## Sample team
+
+Run `npm run dev` in the checkout to try local changes. Sign in as `maya` (admin) or
+`priya`, `jonas`, `tomas` or `ellen` (members) with the password printed in the terminal.
+The team, tickets, buckets and saved views come from [dev/data.js](dev/data.js).
+Two worktrees can run side by side. Use separate browser profiles for simultaneous logins
+because cookies are shared across ports.
+
+## README previews
+
+With Node 22.13 or newer, run `npm ci` if needed and `npx playwright install chromium` once.
+The preview command builds the current checkout and starts its own copy of the sample team.
+
+```sh
+npm run previews
+npm run previews -- cards/ticket
+npm run previews -- screenshots/item
+```
+
+The first command writes all images. To write one, pass its path without `docs/` and `.png`.
+Dates and snapshot names vary by run. Review the generated images before committing.
+If a crop falls outside the viewport or its anchor changes size, check the page and adjust
+the selector, expected size and crop in [capture.js](dev/previews/capture.js).
+
 ## Specification
 
 [`SPEC.md`](SPEC.md) fixes behaviour: the entities, permissions, lifecycle, API, storage and agent
@@ -48,8 +72,9 @@ A pull request that changes nothing for the people who run Campfire (tests, CI, 
 carries the `skip-changeset` label instead. The `changeset` check requires one or the other, and its
 summary previews the release.
 
-The `skip-ci` label skips the `ci` workflow's jobs on a pull request. CI reads it when it starts, on
-opening and on each push. Tests on Windows and macOS run only on pushes to main.
+The `skip-ci` label skips the `ci` workflow's jobs on a pull request. Changing labels starts a new run,
+so adding or removing `skip-ci` takes effect without a push. Tests on Windows and macOS run only on pushes
+to main.
 
 On the merge, [`release.yaml`](.github/workflows/release.yaml) writes `CHANGELOG.md`, commits and
 tags `Release vX.Y.Z` with the deploy key in the `GH_DK` secret, pushes the image to ghcr.io, and
