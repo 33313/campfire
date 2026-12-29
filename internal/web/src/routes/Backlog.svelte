@@ -6,6 +6,7 @@
   import { createListing } from "../lib/listing.svelte.js";
   import { createDrag, gapAt, grabs } from "../lib/drag.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
+  import { PAGE, append, loadedOf } from "../lib/pages.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
@@ -39,9 +40,10 @@
     teamId: untrack(() => teamId),
     option: () => showBuckets,
     kind: () => !showBuckets && "kind = ticket",
-    fetch: (filter, signal) => api.getBacklog(teamId, filter, "", 100, signal),
+    fetch: (filter, signal, held) =>
+      api.getBacklog(teamId, filter, "", PAGE, signal, held ? loadedOf([held]) : []),
     items: (data) => data.items || [],
-    shown: () => { paged = false; stale = false; },
+    shown: (before, after) => { paged = after.items.length > PAGE; stale = false; },
   });
   let column = $derived(list.data);
   $effect(() => onNotify(() => (paged ? (stale = true) : list.refresh()),
@@ -68,9 +70,9 @@
 
   async function loadOlder() {
     try {
-      const page = await api.getBacklog(teamId, list.asked(), column.cursor);
-      column.items = list.rows.concat(page.items || []);
-      column.cursor = page.cursor || "";
+      const page = await list.page((filter) => column.cursor && api.getBacklog(teamId, filter, column.cursor));
+      if (!page) return;
+      append([column], column.state.id, page);
       paged = true;
     } catch (err) { failure(err); }
   }
@@ -132,8 +134,8 @@
     settle(was, still);
     try {
       if (!before && column.cursor) {
-        const next = await api.getBacklog(teamId, list.asked(), column.cursor, 1);
-        before = next.items?.[0]?.id || 0;
+        const next = await list.page((filter) => column.cursor && api.getBacklog(teamId, filter, column.cursor, 1));
+        before = next?.items?.[0]?.id || 0;
       }
       for (const id of still) {
         await api.rankItem(id, column.state.id, after, before);

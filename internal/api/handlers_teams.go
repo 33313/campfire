@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/33313/campfire/internal/core"
@@ -161,7 +162,20 @@ func filterFrom(r *http.Request) core.Filter {
 		TZ:      r.URL.Query().Get("tz"),
 
 		HideDoneBuckets: queryBool(r, "hideDoneBuckets"),
+		Loaded:          loadedFrom(r),
 	}
+}
+
+func loadedFrom(r *http.Request) map[int64]core.Loaded {
+	out := map[int64]core.Loaded{}
+	for _, raw := range r.URL.Query()["loaded"] {
+		var stateID int64
+		var l core.Loaded
+		if _, err := fmt.Sscanf(raw, "%d:%d:%d", &stateID, &l.Count, &l.LastID); err == nil {
+			out[stateID] = l
+		}
+	}
+	return out
 }
 
 func (s *Server) board(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -170,6 +184,19 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request, a core.Actor) (an
 		return nil, err
 	}
 	return s.svc.Board(r.Context(), a, id, filterFrom(r), queryBool(r, "allDone"), int(queryInt(r, "limit")))
+}
+
+func (s *Server) boardColumn(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	stateID, err := pathID(r, "stateId")
+	if err != nil {
+		return nil, err
+	}
+	return s.svc.BoardColumn(r.Context(), a, id, stateID, filterFrom(r), queryBool(r, "allDone"),
+		r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
 }
 
 func (s *Server) backlog(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

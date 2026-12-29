@@ -14,12 +14,12 @@ const memo = new Map();
 const MEMO = 64;
 let peeking = false;
 
-async function request(method, path, body, signal) {
+async function request(method, path, body, signal, extra = "") {
   const kept = method === "GET" ? memo.get(path) : null;
   const raw = body instanceof Blob;
   const headers = body === undefined ? {} : { "Content-Type": raw ? body.type : "application/json" };
   if (kept) headers["If-None-Match"] = kept.tag;
-  const res = await fetch(path, {
+  const res = await fetch(path + extra, {
     method,
     signal,
     headers,
@@ -41,7 +41,7 @@ async function request(method, path, body, signal) {
     throw new ApiError(res.status, parsed);
   }
   const tag = res.headers.get("ETag");
-  if (tag && method === "GET") remember(path, { tag, text });
+  if (tag && method === "GET" && !path.includes("&cursor=")) remember(path, { tag, text });
   return parsed;
 }
 
@@ -58,8 +58,8 @@ export function peek(call) {
 
 export function forget() { memo.clear(); }
 
-const get = (p, signal) => {
-  if (!peeking) return request("GET", p, undefined, signal);
+const get = (p, signal, extra) => {
+  if (!peeking) return request("GET", p, undefined, signal, extra);
   const kept = memo.get(p);
   return kept ? JSON.parse(kept.text) : undefined;
 };
@@ -78,6 +78,8 @@ function filterQuery(filter = {}, { cursor, limit } = {}) {
   if (limit) q.set("limit", limit);
   return q;
 }
+
+const loadedQuery = (loaded = []) => loaded.map((l) => `&loaded=${l}`).join("");
 
 export const api = {
   getInstance: () => get("/api/instance"),
@@ -136,13 +138,18 @@ export const api = {
   updateWorkState: (id, body) => patch(`/api/states/${id}`, body),
   deleteWorkState: (id) => del(`/api/states/${id}`),
 
-  getBoard: (teamId, filter, allDone, limit = 100, signal) => {
+  getBoard: (teamId, filter, allDone, limit = 100, signal, loaded) => {
     const q = filterQuery(filter, { limit });
     if (allDone) q.set("allDone", "1");
-    return get(`/api/teams/${teamId}/board?${q}`, signal);
+    return get(`/api/teams/${teamId}/board?${q}`, signal, loadedQuery(loaded));
   },
-  getBacklog: (teamId, filter, cursor = "", limit = 100, signal) =>
-    get(`/api/teams/${teamId}/backlog?${filterQuery(filter, { cursor, limit })}`, signal),
+  getBoardColumn: (teamId, stateId, filter, allDone, cursor, limit = 100) => {
+    const q = filterQuery(filter, { cursor, limit });
+    if (allDone) q.set("allDone", "1");
+    return get(`/api/teams/${teamId}/board/${stateId}?${q}`);
+  },
+  getBacklog: (teamId, filter, cursor = "", limit = 100, signal, loaded) =>
+    get(`/api/teams/${teamId}/backlog?${filterQuery(filter, { cursor, limit })}`, signal, loadedQuery(loaded)),
   listSavedViews: (teamId) => get(`/api/teams/${teamId}/views`),
   createSavedView: (body) => post("/api/views", body),
   updateSavedView: (id, body) => patch(`/api/views/${id}`, body),

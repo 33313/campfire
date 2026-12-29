@@ -24,6 +24,13 @@ type Filter struct {
 	ViewIDs         []int64 `json:"viewIds,omitempty"`
 	TZ              string  `json:"tz,omitempty"`
 	HideDoneBuckets bool    `json:"-"`
+
+	Loaded map[int64]Loaded `json:"-"`
+}
+
+type Loaded struct {
+	Count  int
+	LastID int64
 }
 
 const DoneFor = 3 * 24 * 60 * 60 * 1_000_000
@@ -61,20 +68,49 @@ func (s *Service) Board(ctx context.Context, a Actor, teamID int64, f Filter, al
 	}
 	b := &Board{Team: team}
 	for _, st := range states {
-		if st.Role == store.RoleDefault || st.Role == store.RoleRejected {
+		if !onBoard(st) {
 			continue
 		}
-		var endedSince int64
-		if st.Role == store.RoleFinal && !allDone {
-			endedSince = s.Clock() - DoneFor
-		}
-		col, err := s.column(ctx, teamID, st, sf, endedSince, "", perColumn)
+		col, err := s.column(ctx, teamID, st, sf, s.endedSince(st, allDone), "", perColumn, f.Loaded[st.ID])
 		if err != nil {
 			return nil, err
 		}
 		b.Columns = append(b.Columns, col)
 	}
 	return b, nil
+}
+
+func (s *Service) BoardColumn(ctx context.Context, a Actor, teamID, stateID int64, f Filter, allDone bool, cursor string, limit int) (*Column, error) {
+	if err := requireUser(a); err != nil {
+		return nil, err
+	}
+	states, err := store.ListWorkStates(ctx, s.DB.R, teamID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	sf, err := s.storeFilter(ctx, a, f)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range states {
+		if st.ID != stateID || !onBoard(st) {
+			continue
+		}
+		col, err := s.column(ctx, teamID, st, sf, s.endedSince(st, allDone), cursor, limit, Loaded{})
+		return &col, err
+	}
+	return nil, mapErr(store.ErrNotFound)
+}
+
+func onBoard(st store.WorkState) bool {
+	return st.Role != store.RoleDefault && st.Role != store.RoleRejected
+}
+
+func (s *Service) endedSince(st store.WorkState, allDone bool) int64 {
+	if st.Role != store.RoleFinal || allDone {
+		return 0
+	}
+	return s.Clock() - DoneFor
 }
 
 func (s *Service) Backlog(ctx context.Context, a Actor, teamID int64, f Filter, cursor string, limit int) (*Column, error) {
@@ -89,15 +125,26 @@ func (s *Service) Backlog(ctx context.Context, a Actor, teamID int64, f Filter, 
 	if err != nil {
 		return nil, err
 	}
-	col, err := s.column(ctx, teamID, st, sf, 0, cursor, limit)
+	col, err := s.column(ctx, teamID, st, sf, 0, cursor, limit, f.Loaded[st.ID])
 	return &col, err
 }
 
-func (s *Service) column(ctx context.Context, teamID int64, st store.WorkState, sf store.ItemFilter, endedSince int64, cursor string, limit int) (Column, error) {
+func (s *Service) column(ctx context.Context, teamID int64, st store.WorkState, sf store.ItemFilter, endedSince int64, cursor string, limit int, loaded Loaded) (Column, error) {
 	sf.TeamIDs = []int64{teamID}
 	sf.EndedSince = endedSince
 	sf.StateIDs = []int64{st.ID}
-	items, next, err := store.ListItems(ctx, s.DB.R, sf, cursor, clampLimit(limit))
+	limit = clampLimit(limit)
+	if loaded.Count > 0 && loaded.LastID > 0 {
+		throughLast := sf
+		throughLast.ThroughID = loaded.LastID
+		reach, err := store.CountItems(ctx, s.DB.R, throughLast)
+		if err != nil {
+			return Column{}, mapErr(err)
+		}
+		loaded.Count = max(loaded.Count, min(reach, loaded.Count+limit))
+	}
+	limit = max(limit, loaded.Count)
+	items, next, err := store.ListItems(ctx, s.DB.R, sf, cursor, limit)
 	if err != nil {
 		return Column{}, mapErr(err)
 	}

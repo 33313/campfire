@@ -67,6 +67,7 @@ func (s *Server) routes() {
 	s.handle("DELETE /api/states/{id}", s.deleteState)
 
 	s.handle("GET /api/teams/{id}/board", s.board)
+	s.handle("GET /api/teams/{id}/board/{stateId}", s.boardColumn)
 	s.handle("GET /api/teams/{id}/backlog", s.backlog)
 	s.handle("GET /api/teams/{id}/views", s.listViews)
 	s.handle("POST /api/views", s.createView)
