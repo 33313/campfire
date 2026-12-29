@@ -1,62 +1,20 @@
 ---
 name: ticket
-description: Work a Campfire ticket (an identifier such as DEV-120) from investigation to pull request, stopping after the plan for the maintainer's decision. Use when asked to implement, fix or work on a ticket.
-argument-hint: <ticket identifier> [trivial]
+description: Investigate, implement or ship a Campfire ticket within the scope requested by the maintainer.
+argument-hint: <ticket identifier> [plan|trivial]
 ---
 
-# Work a ticket
+Follow AGENTS.md. Resolve the identifier with Campfire MCP lookup_item. Use the returned
+numeric ID for list_comments. Follow relevant relations and use git log -S when the
+reason for a decision matters.
 
-The phases run in order, and phase 2 ends with a stop.
-
-The ticket is any Campfire identifier, `<CODE>-<n>`. Below, `<ID>` is that identifier and `<id>` is
-the same in lower case.
-
-## 1. Understand
-
-- Read the ticket with the `campfire` MCP server: `lookup_item`, then `list_comments` and the
-  related items it names.
-- Read the `SPEC.md` and `DESIGN.md` sections it touches. They hold rules; how the client looks
-  and works today is in the code.
-- `git log -S` and the related tickets show why the code is the way it is.
-- Reproduce a bug before planning a fix.
-
-## 2. Plan, then stop
-
-Reply with:
-
-- **Ask:** the ticket in one or two lines, and what it leaves unclear or gets wrong.
-- **Found:** what in the code matters for this change (files, constraints, surprises).
-- **Approach:** what you'll change. When there's a real choice, give 2–3 options with their
-  trade-offs and say which you recommend and why. Include the simplest option that would do.
-- **Tests:** which, if any, per CLAUDE.md "Tests".
-- **Questions:** the decisions you need.
-
-Then stop and wait for an answer. Write no code before the maintainer replies. You skip the stop
-only when the arguments include `trivial`; in that case, state the plan in two lines and go on.
-
-## 3. Build
-
-- Work in a worktree (`EnterWorktree`, named `<id>-<slug>`) unless you're already in one.
-- Make the change the plan agreed. If the plan turns out wrong, stop and say so instead of
-  improvising a different one.
-
-## 4. Verify
-
-- `go test ./...` and `npm test`; the pre-commit hook runs them with gofmt and vet.
-- If the client changed: run e2e once, and look at the change in the running app (the `run`
-  skill). Check browser-dependent CSS or JS in Firefox.
-
-## 5. Review
-
-Run the `code-review` skill on `git diff origin/main...` and fix what holds up.
-
-## 6. Open the PR
-
-- Add a change file, or use the `skip-changeset` label.
-- Commit as `<ID>: <what changed>`, push, and run `gh pr create`.
-- Keep the body short: what changed and why, how it was verified, what is left.
-- Check CI once it finishes. If a failure isn't from your change, say so.
-
-## 7. Report
-
-Give the PR link, what the review found, and anything the reviewer should look at or decide.
+- For investigation, answer the question with evidence and stop.
+- For a bare identifier or plan, give a short recommendation, checks and any decision
+  needed. Wait for direction. Offer alternatives only for a material trade-off.
+- For requested implementation or trivial, proceed within scope. Reproduce bugs first.
+  Use an isolated ticket worktree for branch work (EnterWorktree or git worktree)
+  unless already in one. Verify per AGENTS.md. Inspect UI changes with npm run dev.
+  Review the diff for regressions, missing tests and unrelated edits.
+- Only publish when requested. Follow the release rules, commit, push and open the PR
+  with gh pr create. Give the change, reason and verification. Check CI and report
+  the link and outstanding issues.

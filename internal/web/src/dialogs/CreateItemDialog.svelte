@@ -8,7 +8,7 @@
   import BucketPicker from "../components/BucketPicker.svelte";
   import RelationList from "../components/RelationList.svelte";
   import ItemSearch from "../components/ItemSearch.svelte";
-  import { api } from "../lib/api.js";
+  import { mediaWrites } from "../lib/uploads.svelte.js";
   import { app } from "../lib/state.svelte.js";
   import { PRIORITY, NAV, RELATION_LABELS } from "../lib/icons.js";
   import { pictures } from "../lib/pictures.js";
@@ -79,7 +79,7 @@
     else if (bucketId) body.bucketId = bucketId;
     saving = true;
     try {
-      close(await api.createItem(body));
+      close(await mediaWrites.createItem(body));
     } catch (err) {
       invalid = { field: err.field === "media" ? "" : err.field || "", message: err.message };
     } finally {

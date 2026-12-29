@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parse, format, complete, toBasic, fromBasic, CsqlError } from "./csql.js";
+import { parse, format, complete, toBasic, fromBasic, spanOf, CsqlError } from "./csql.js";
 
 const corpus = JSON.parse(readFileSync(new URL("../../../csql/testdata/corpus.json", import.meta.url)));
 
@@ -13,7 +13,7 @@ test("the corpus parses and fails as the server's parser does", () => {
     }
     assert.throws(() => parse(c.q), (err) => {
       assert.ok(err instanceof CsqlError, c.q);
-      assert.deepEqual([err.message, err.pos, err.end], [c.err, ...c.span], c.q);
+      assert.deepEqual([err.message, err.pos, err.end], [c.err, ...spanOf(c.q, c.span)], c.q);
       return true;
     });
   }

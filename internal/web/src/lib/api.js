@@ -1,5 +1,3 @@
-import { saveMedia, offerDeletion } from "./uploads.svelte.js";
-
 class ApiError extends Error {
   constructor(status, body) {
     const err = (body && body.error) || {};
@@ -149,10 +147,10 @@ export const api = {
     get(`/api/buckets?team=${teamId}&scope=${scope}&limit=60${cursor ? `&cursor=${cursor}` : ""}${all ? "&all=1" : ""}`),
 
   listItems: (filter, cursor = "", limit = 100) => get(`/api/items?${filterQuery(filter, { cursor, limit })}`),
-  createItem: (body) => saveMedia((b) => post("/api/items", b), body),
+  createItem: (body) => post("/api/items", body),
   bulkEditItems: (body) => post("/api/items/bulk", body),
   getItem: (id) => get(`/api/items/${id}`),
-  updateItem: (id, body, cleanup) => saveMedia((b) => patch(`/api/items/${id}`, b), body, cleanup),
+  updateItem: (id, body) => patch(`/api/items/${id}`, body),
   deleteItem: (id) => del(`/api/items/${id}`),
   getItemImpact: (id) => get(`/api/items/${id}/impact`),
   moveItem: (id, stateId, reason, note) => post(`/api/items/${id}/move`, { stateId, reason, note }),
@@ -164,9 +162,9 @@ export const api = {
   addRelation: (id, toId, kind) => post(`/api/items/${id}/relations`, { toId, kind }),
   removeRelation: (id) => del(`/api/relations/${id}`),
   listComments: (id, after = 0) => get(`/api/items/${id}/comments?after=${after}&limit=200`),
-  addComment: (id, body) => saveMedia((b) => post(`/api/items/${id}/comments`, b), { body }),
-  updateComment: (id, body) => saveMedia((b) => patch(`/api/comments/${id}`, b), { body }),
-  deleteComment: async (id) => offerDeletion((await del(`/api/comments/${id}?media=1`)).unused),
+  addComment: (id, body) => post(`/api/items/${id}/comments`, body),
+  updateComment: (id, body) => patch(`/api/comments/${id}`, body),
+  deleteComment: (id) => del(`/api/comments/${id}?media=1`),
   gallery: (id, after = 0, countOnly = false) => get(`${id ? `/api/items/${id}/media` : "/api/unassigned-media"}?after=${after}&countOnly=${countOnly}`),
   reserveMedium: (id, name, key) => post(`/api/items/${id}/media`, { name, key }),
   deleteMedia: (ids, force = false) => post("/api/media/delete", { ids, force }),

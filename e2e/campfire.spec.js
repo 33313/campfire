@@ -649,3 +649,15 @@ test("an administrator can download and import a snapshot before confirming rest
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText(/-import-.*\.db$/)).toBeVisible();
 });
+
+test("an administrator can switch sections without losing an appearance draft", async ({ page }) => {
+  await newTeam(page);
+  await page.goto("/admin?tab=appearance");
+  const title = page.getByPlaceholder("Campfire", { exact: true });
+  await title.fill("Draft title");
+  const rail = page.locator(".settings-rail");
+  await rail.getByRole("button", { name: "People" }).click();
+  await expect(title).toHaveCount(0);
+  await rail.getByRole("button", { name: "Appearance" }).click();
+  await expect(title).toHaveValue("Draft title");
+});

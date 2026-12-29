@@ -1,12 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-./build.sh >/dev/null
-root=$(mktemp -d)
-mkdir -p "$root/campfire"
-cat > "$root/campfire/campfire.json" <<JSON
-{"addr":"127.0.0.1:${E2E_PORT:?run through playwright}","database":"$root/campfire/campfire.db",
+npm run build >/dev/null
+root=$(mktemp -d "${TMPDIR:-/tmp}/campfire-e2e.XXXXXXXX")
+trap 'exit 0' TERM INT
+trap 'rm -rf "$root"' EXIT
+go build -o "$root/server" .
+cat > "$root/campfire.json" <<JSON
+{"addr":"127.0.0.1:${E2E_PORT:?run through playwright}","updates":{"check":false},
  "snapshots":{"enabled":false},"mcp":{"enabled":false},
  "liveUpdates":{"hiddenTabGrace":"2s"}}
 JSON
-XDG_DATA_HOME="$root" exec ./campfire
+"$root/server" -data "$root"

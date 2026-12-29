@@ -65,7 +65,7 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: Test the client's parser
+      - name: Test the client
         run: npm test
 
   test-os:
