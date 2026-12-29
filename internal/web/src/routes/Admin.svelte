@@ -1,6 +1,7 @@
 <script>
 
   import { api } from "../lib/api.js";
+  import { app } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure, toast } from "../lib/ui.svelte.js";
   import { newTeam } from "../lib/teams.js";
@@ -186,6 +187,16 @@
       ],
     });
     if (res) guard(() => api.createUser(res));
+  }
+
+  async function resetTotp(u) {
+    const ok = await openModal(ConfirmDialog, {
+      title: `Reset 2FA for ${u.username}`,
+      lines: [`Turns off 2FA and ends the recovery codes, so ${u.username} signs in with only the password. They can set up 2FA again afterwards.`,
+        "If they forgot the password too, send a reset link after this. Earlier links stop working."],
+      consequence: "Signs them out everywhere", action: "Reset 2FA",
+    });
+    if (ok) guard(() => api.resetTotp(u.id));
   }
 
   function showLink(title, invitation) {
@@ -462,6 +473,9 @@
                                   showLink(`Reset for ${u.username}`, await api.createPasswordReset(u.id)))}>
                           Reset password
                         </button>
+                        {#if u.hasTotp && u.id !== app.user.id}
+                          <button class="btn quiet small" onclick={() => resetTotp(u)}>Reset 2FA</button>
+                        {/if}
                       </td>
                     </tr>
                   {/each}

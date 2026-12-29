@@ -4,7 +4,7 @@
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
-  import { when } from "../lib/format.js";
+  import { when, plural } from "../lib/format.js";
 
   import Section from "../components/Section.svelte";
   import ThemeSettings from "../components/ThemeSettings.svelte";
@@ -16,17 +16,20 @@
 
   let tokens = $state([]);
   let me = $state(null);
+  let codesLeft = $state(0);
   let error = $state(null);
   let current = $state("");
   let next = $state("");
 
   async function load() {
     try {
-      const [ts, users] = await Promise.all([
+      const [ts, users, codes] = await Promise.all([
         api.listAgentTokens(app.user.id).catch(() => []),
         api.listUsers(),
+        api.countRecoveryCodes(),
       ]);
       tokens = ts;
+      codesLeft = codes.left;
       me = users.find((u) => u.id === app.user.id) || app.user;
       error = null;
     } catch (err) {
@@ -73,10 +76,34 @@
       const setup = await api.setupTotp();
       const code = await openModal(TotpDialog, { setup });
       if (!code) return;
-      await api.enableTotp(setup.secret, code);
+      const { recoveryCodes } = await api.enableTotp(setup.secret, code);
       toast("2FA on");
       await load();
+      await showRecoveryCodes(recoveryCodes);
     } catch (err) { failure(err); }
+  }
+
+  function showRecoveryCodes(codes) {
+    return openModal(ShowOnceDialog, {
+      title: "Your recovery codes",
+      explain: "Shown once. Each one signs you in once without your authenticator app. " +
+        "Keep them somewhere you can reach without that device.",
+      value: codes.join("\n"),
+      copyLabel: "Copy codes",
+    });
+  }
+
+  async function createRecoveryCodes() {
+    let codes;
+    const res = await openModal(FormDialog, {
+      title: "New recovery codes", action: "Create",
+      fields: [{ name: "password", label: "Password", type: "password" }],
+      explain: codesLeft ? "The recovery codes you have now stop working." : "Enter your password to confirm.",
+      submit: async ({ password }) => { codes = (await api.createRecoveryCodes(password)).recoveryCodes; },
+    });
+    if (!res) return;
+    load();
+    await showRecoveryCodes(codes);
   }
 
   async function disableTotp() {
@@ -151,7 +178,19 @@
       <Section title="2FA" sub={me.hasTotp ? "on" : "off"}>
         {#snippet children()}
           {#if me.hasTotp}
-            <button class="btn destructive small" onclick={disableTotp}>Turn off</button>
+            <p class="explain">
+              {#if codesLeft}
+                {plural(codesLeft, "recovery code")} left. Each one signs you in once without your
+                authenticator app.
+              {:else}
+                You have no recovery codes. Create a set, so you can still sign in if you lose your
+                authenticator app.
+              {/if}
+            </p>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn small" onclick={createRecoveryCodes}>New recovery codes</button>
+              <button class="btn destructive small" onclick={disableTotp}>Turn off</button>
+            </div>
           {:else}
             <button class="btn small" onclick={enableTotp}>Set up an authenticator app</button>
           {/if}

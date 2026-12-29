@@ -40,7 +40,7 @@ func TOTPCode(secret string, t time.Time) (string, error) {
 }
 
 func MatchTOTP(secret, code string, now time.Time) (step int64, ok bool) {
-	code = strings.TrimSpace(code)
+	code = strings.ReplaceAll(strings.TrimSpace(code), " ", "")
 	for _, skew := range []time.Duration{totpStep, 0, -totpStep} {
 		at := now.Add(skew)
 		want, err := TOTPCode(secret, at)

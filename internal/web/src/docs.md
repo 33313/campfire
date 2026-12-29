@@ -286,7 +286,7 @@ while connected, dimming while disconnected. After a disconnect the board catche
 |---|---|
 | Member | Create and edit items in their teams; comment on any item. |
 | Team administrator | Also manage the team: members, work states, name, picture and description. |
-| Instance administrator | Also create accounts and teams, send invitations and password resets, manage backups, see when a newer release is out, connect forges, choose which bucket icons and colours are offered, set the browser tab's title and icon under *Appearance*, and read the log of every team. |
+| Instance administrator | Also create accounts and teams, send invitations and password resets, reset 2FA, manage backups, see when a newer release is out, connect forges, choose which bucket icons and colours are offered, set the browser tab's title and icon under *Appearance*, and read the log of every team. |
 
 Your role can differ from team to team.
 
@@ -297,6 +297,23 @@ Click your name at the foot of the sidebar to open your profile: picture, email 
 agent tokens. Each 2FA code works once. To sign in again right away, wait for the next one. Changing
 your password signs you out in other browsers and ends any unused password reset links. Agent
 tokens keep working.
+
+Turning on 2FA shows ten recovery codes, once. Each one signs you in once in place of a 2FA code, so
+keep them somewhere you can reach without your authenticator app. *Account* shows how many are left.
+**New recovery codes** replaces them with a new set, and also creates the first set if you turned on
+2FA before Campfire had recovery codes.
+
+### Locked out
+
+| You have lost | What to do |
+|---|---|
+| Your authenticator app | Enter a recovery code instead of the 2FA code. Then turn 2FA off under *Account* and set it up again. |
+| The app and the recovery codes | Ask an instance administrator to select **Reset 2FA** next to your name in *Administration → People*. You then sign in with only your password. |
+| Your password | Ask an instance administrator for a reset link. If you have lost 2FA too, they reset it first and then send the link. |
+| Access to the only administrator account | On the machine Campfire runs on, run `campfire reset-account <username>`. It prints a new password and turns 2FA off. |
+
+**Reset 2FA** and `reset-account` sign the person out everywhere and end their unused password reset
+links. Agent tokens keep working. Each reset is in the log of all teams.
 
 ### Team settings
 
@@ -375,8 +392,8 @@ The full definition is [`api/openapi.yaml`](https://github.com/33313/campfire/bl
 ### Authentication
 
 Sign in with `POST /api/auth/signin` and send the `campfire_session` cookie it sets with every later
-request. Add `"code"` to the body if the account has 2FA. Agent tokens work only for
-MCP, not for this API.
+request. Add `"code"` to the body if the account has 2FA: a 2FA code or a recovery code. Agent
+tokens work only for MCP, not for this API.
 
 ```sh
 curl -c session.txt https://campfire.example.com/api/auth/signin \

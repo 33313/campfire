@@ -94,6 +94,17 @@ Setting a password ends every outstanding reset link for that account in the sam
 A 2FA code MUST work only once. Accepting one also retires the codes before it. A code sent with a
 wrong password stays usable, and the answer doesn't say whether it was used.
 
+Turning on 2FA issues ten recovery codes, shown once and stored hashed. Each works once at sign-in
+in place of a 2FA code, under the same attempt limit. The user can replace the set with their
+password. While 2FA is on, changing the secret, turning it off and replacing the codes MUST require
+the password. The codes end with the 2FA secret they were issued for.
+
+An instance administrator can turn off another user's 2FA. Anyone with access to the host can do so
+from the command line, which also sets a new password and needs no further proof of identity. Both
+end the user's browser sessions and reset links: a link alone would be enough to take over an
+account without 2FA. Record every reset in the audit log, with the administrator as actor or as done
+from the command line.
+
 Everything that checks or sets a password shares one limit on how many are hashed at once. The rest
 wait their turn for up to 5 seconds, shared fairly between network addresses, and are then asked to
 try again. Known and unknown usernames MUST get the same treatment. Hashing happens outside write

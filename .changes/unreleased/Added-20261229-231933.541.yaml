@@ -1,0 +1,3 @@
+kind: Added
+body: 2FA now comes with recovery codes, instance administrators can reset another user's 2FA, and `campfire reset-account` gets someone who is locked out back in. If you already use 2FA, create your recovery codes under Account.
+time: 2026-12-29T23:19:33.541259291+01:00

@@ -10,7 +10,12 @@
 <Dialog {title} {close}>
   {#snippet body()}
     <p class="explain">{explain}</p>
-    <input class="input" {value} readonly onclick={(e) => e.currentTarget.select()} />
+    {#if value.includes("\n")}
+      <textarea class="input" {value} rows={value.split("\n").length} readonly
+                onclick={(e) => e.currentTarget.select()}></textarea>
+    {:else}
+      <input class="input" {value} readonly onclick={(e) => e.currentTarget.select()} />
+    {/if}
     {#if install}
       <p class="explain" style="margin-top:14px">
         Or add it to Claude Code:

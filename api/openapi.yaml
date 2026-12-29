@@ -224,7 +224,7 @@ paths:
   /api/auth/signin:
     post:
       operationId: signIn
-      summary: Sign in, optionally with 2FA
+      summary: Sign in, with a 2FA or recovery code if the account has 2FA
       x-agent: false
       security: []
       requestBody: { $ref: "#/components/requestBodies/Json" }
@@ -281,11 +281,30 @@ paths:
   /api/auth/totp/enable:
     post:
       operationId: enableTotp
-      summary: Enable 2FA by proving a code
+      summary: Enable 2FA by proving a code, and return recovery codes, shown only here
       x-agent: false
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:
-        "204": { description: Enabled }
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/auth/totp/recovery-codes:
+    get:
+      operationId: countRecoveryCodes
+      summary: How many of your recovery codes are left
+      x-agent: false
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      operationId: createRecoveryCodes
+      summary: Replace your recovery codes with a new set, given your password
+      x-agent: false
+      requestBody: { $ref: "#/components/requestBodies/Json" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /api/auth/totp/disable:
     post:
@@ -347,6 +366,17 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "200": { $ref: "#/components/responses/Ok" }
+
+  /api/users/{id}/totp:
+    delete:
+      operationId: resetTotp
+      summary: Turn off another user's 2FA, sign them out everywhere and end their reset links
+      x-agent: false
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Turned off }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /api/profile:
     patch:

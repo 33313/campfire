@@ -67,6 +67,8 @@ usage:
   campfire restore -at <time>   rebuild the database as it was at a moment, from
                                 snapshots.replica ("latest" for the newest)
   campfire check                verify the database's integrity and exit
+  campfire reset-account <username>   for someone locked out: set a new password,
+                                print it, and turn 2FA off
   campfire version              print the version and exit
 
 flags:
@@ -161,6 +163,11 @@ func run(args []string) error {
 			return err
 		}
 		return check(cfg)
+	case "reset-account":
+		if len(rest) != 1 {
+			return errors.New("reset-account needs one username, after any flags")
+		}
+		return resetAccount(cfg, rest[0])
 	case "serve":
 		if err := requireNoArgs(command, rest); err != nil {
 			return err
@@ -230,6 +237,31 @@ func check(cfg config.Config) error {
 		return withRecoveryAdvice(cfg, err)
 	}
 	fmt.Println("ok:", cfg.Database)
+	return nil
+}
+
+func resetAccount(cfg config.Config, username string) error {
+	if _, err := os.Stat(cfg.Database); err != nil {
+		return fmt.Errorf("%w; use the same -data or -config as the server", err)
+	}
+	if v, err := store.FileVersion(cfg.Database); err == nil && v < store.Version() {
+		return fmt.Errorf("%s was written by an older version; start this version of the server once to update it, then try again", cfg.Database)
+	}
+	db, err := open(cfg)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	u, password, err := core.New(db).ResetAccount(context.Background(), username)
+	if refused, ok := errors.AsType[*core.Error](err); ok {
+		return errors.New(refused.Message)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "reset %s: 2FA is off, and browser sessions and reset links have ended.\n"+
+		"Sign in with this password, then change it under Account:\n", u.Username)
+	fmt.Println(password)
 	return nil
 }
 

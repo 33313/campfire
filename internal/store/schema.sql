@@ -18,6 +18,12 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX users_username_folded ON users (username_folded);
 CREATE UNIQUE INDEX users_email_folded ON users (email_folded) WHERE email_folded IS NOT NULL;
 
+CREATE TABLE recovery_codes (
+    user_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    code_hash TEXT    NOT NULL,
+    PRIMARY KEY (user_id, code_hash)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE sessions (
     id           INTEGER PRIMARY KEY,
     token_hash   TEXT    NOT NULL,

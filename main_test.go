@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -206,6 +207,60 @@ func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 			t.Fatalf("restored %+v, want only what the snapshot held", page.Items)
 		}
 	})
+}
+
+func TestResetAccountWhileTheDatabaseIsOpen(t *testing.T) {
+	dir := t.TempDir()
+	if err := run([]string{"reset-account", "-data", dir, "root"}); err == nil || !strings.Contains(err.Error(), "-data") {
+		t.Fatalf("with no database: %v, want advice about -data", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "campfire.db")); !os.IsNotExist(err) {
+		t.Fatalf("a reset in the wrong directory created a database: %v", err)
+	}
+
+	db, err := store.Open(filepath.Join(dir, "campfire.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc, ctx := core.New(db), context.Background()
+	if _, err := svc.Bootstrap(ctx, "root", "correct horse battery"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run([]string{"reset-account", "-data", dir}); err == nil || !strings.Contains(err.Error(), "username") {
+		t.Fatalf("with no username: %v", err)
+	}
+	if err := run([]string{"reset-account", "-data", dir, "nobody"}); err == nil || !strings.Contains(err.Error(), "nobody") {
+		t.Fatalf("with an unknown username: %v", err)
+	}
+	stdout := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	err = run([]string{"reset-account", "-data", dir, "root"})
+	os.Stdout = stdout
+	w.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	password, ended := strings.CutSuffix(string(printed), "\n")
+	if res, err := svc.SignIn(ctx, "root", password, ""); err != nil || res.Token == "" || !ended {
+		t.Fatalf("signing in with what was printed, %q: %+v, %v", printed, res, err)
+	}
+
+	if _, err := db.W.Exec(fmt.Sprintf("PRAGMA user_version = %d", store.Version()-1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"reset-account", "-data", dir, "root"}); err == nil || !strings.Contains(err.Error(), "older version") {
+		t.Fatalf("with a database that needs migrating: %v", err)
+	}
 }
 
 func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {

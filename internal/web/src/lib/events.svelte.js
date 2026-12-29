@@ -33,6 +33,14 @@ function eventValue(e, raw) {
 }
 
 export function eventChange(e) {
+  if (e.kind === "user.updated" && e.entityId !== e.actorId) {
+    const name = app.users.find((u) => u.id === e.entityId)?.username || `user ${e.entityId}`;
+    return `${name}: ${change(e)}`;
+  }
+  return change(e);
+}
+
+function change(e) {
   const before = e.oldValue ? eventValue(e, e.oldValue) : "";
   const after = e.newValue ? eventValue(e, e.newValue) : "";
   if (before && after) return `${before} → ${after}`;
