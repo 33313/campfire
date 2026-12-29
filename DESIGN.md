@@ -58,15 +58,16 @@ Highlights and shadows use translucent white or black. Bucket colours are define
 | Role | Size / weight / tracking |
 |---|---|
 | Item and page title | Sans 23 / 600 / −0.014em |
-| Section heading | Sans 17 / 600 / −0.008em |
+| Section heading | Sans 17 / 600 / −0.008em; 14 / 600 for a section or tab in item detail |
 | Screen title | Sans 15 / 600 |
 | Body, card title, table cell | Sans 13 / 400, line-height 1.42 in a card |
 | Control text | Sans 12.5 / 400 |
 | Explanatory text | Sans 11.5 / 400, colour `dim` |
-| Prose | Serif 16 / 1.62, max 66ch |
-| Comment prose | Serif 15.5 / 1.58, max 62ch |
+| Prose | Serif 16 / 1.62, max 66ch; 1.65 and the full main column in item detail |
+| Comment prose | Serif 14.5 / 1.55, the full main column |
 | Identifier, time, count | Mono 11 / 0.03em |
 | Column and field label | Mono 9.5 / 0.13–0.14em / uppercase |
+| Item detail byline, property label and value | Sans 12.5 / 400 |
 | Section eyebrow | Mono 10 / 0.16em / uppercase |
 
 ### Geometry
@@ -79,7 +80,8 @@ Use `border-radius: 0` except for status indicators (§2).
 | Screen header | 56px |
 | Filter / scope bar | 46px |
 | Preview aside | 320px fixed |
-| Reading column (item detail) | 860px maximum, centred |
+| Item detail | 1216px maximum, centred: a main column, a 40px gap and a 296px property box |
+| Property row | 30px; 92px label on the left, value on the right |
 | Board column | 280px drawn, 12px gutter; shares spare width up to 420px, gives way to 200px, then scrolls sideways |
 | Card | 10px 11px padding, 9px internal gap, 8px between cards |
 | Table row | 42px; header row 34px; 12px column gap; 14px side padding |
@@ -167,6 +169,9 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
   Mix `surface` and `border` for secondary buttons. Avoid gradients and glow.
 - **Actions:** place one button per action where it applies. Show header actions directly.
   Dialog footer buttons are 30px tall.
+- **Quiet actions:** in item detail, actions are an icon and a word without a box or fill. Delete on
+  a bucket turns `alert` on hover. The Comment button takes the `accent` fill only once there is text
+  to send, without moving.
 - **Destructive dialogs:** use a 1px `alert` edge and state the consequence in the footer.
 - **Menus and suggestions:** use `surface` with a 1px `border-strong` edge.
 
@@ -174,9 +179,12 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
 
 ## 6. Screens
 
-- Limit item details and documentation to the reading widths in §1.
-- Use one sidebar, one screen header and at most one aside (preview or settings rail).
-  Place optional filter or scope bars below the header.
+- Limit item details and documentation to the widths in §1.
+- Use one sidebar, one screen header and at most one aside (preview, settings rail or the item's
+  property box). Place optional filter or scope bars below the header.
+- In item detail, the main column holds the title, dates and actions on one line, description,
+  a bucket's tickets, relations, pull requests, then comments and history. The property box holds
+  only fields and ends with its content.
 - A plain click on a card or row opens an editable preview. The identifier opens the full item.
 - Document new shortcuts under *Keyboard and mouse* on the Docs page.
 
@@ -190,8 +198,8 @@ See [SPEC §6.5](SPEC.md#65-cloning-splitting-and-bulk-edits) for operation rule
   from the last selection in reading order, down each column in turn. Include the previewed
   item when starting a selection from a preview.
 - The selection bar and card menu offer the same single-field actions.
-- Place Clone and Split with the other actions under the item title. Reserve the item header
-  for breadcrumbs.
+- Place Clone and Split with the other actions beside the dates, under the item title. Reserve the
+  item header for breadcrumbs.
 
 ---
 

@@ -5,10 +5,10 @@
   import { openModal } from "../lib/ui.svelte.js";
   import Gallery from "../dialogs/Gallery.svelte";
 
-  let { item = null } = $props();
+  let { item = null, quiet = false } = $props();
 </script>
 
-<button class="btn small" onclick={() => openModal(Gallery, { item, editor: item && activeEditor() })}>
+<button class="btn small" class:quiet onclick={() => openModal(Gallery, { item, editor: item && activeEditor() })}>
   <Icon body={NAV.picture} size={13} />
   <span>{item ? "Gallery" : "Unassigned media"}</span>
 </button>
