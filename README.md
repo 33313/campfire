@@ -408,8 +408,10 @@ Client paths below are relative to [internal/web/src](internal/web/src).
   `lib/stream.svelte.js` to `onNotify` subscribers and `lib/catalog.svelte.js`.
 - `lib/api.js` handles HTTP and caching. For item and comment writes use `mediaWrites` in
   `lib/uploads.svelte.js` so drafts, retries and unused files are handled.
-- Reusable controls live in `components/`, modal bodies in `dialogs/`. Search `style.css` for
-  shared classes and tokens. The in-app guide is `docs.md`.
+- Reusable controls live in `components/`, modal bodies in `dialogs/`. `main.js` loads fonts,
+  then `base.css` for tokens and shared controls, `board.css` for columns, cards and dragging
+  on the board and backlog, then `style.css` for other screens, animations and overrides.
+  The in-app guide is `docs.md`.
 - Run one unit file with `node --test internal/web/src/lib/api.test.js`. For a browser flow
   use a title from `e2e/campfire.spec.js`, e.g. `npx playwright test -g 'a new ticket lands'`.
 
