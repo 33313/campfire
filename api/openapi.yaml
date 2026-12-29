@@ -549,10 +549,25 @@ paths:
       x-agent: true
       parameters:
         - { $ref: "#/components/parameters/Id" }
-        - name: allDone
-          in: query
-          description: Show every item in the final state. Off by default, when items done for more than three days are hidden.
-          schema: { type: boolean }
+        - { $ref: "#/components/parameters/AllDone" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Loaded" }
+        - { $ref: "#/components/parameters/FilterQuery" }
+        - { $ref: "#/components/parameters/FilterView" }
+        - { $ref: "#/components/parameters/FilterZone" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  /api/teams/{id}/board/{stateId}:
+    get:
+      operationId: getBoardColumn
+      summary: One column of a team's board, a page at a time
+      x-agent: false
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: stateId, in: path, required: true, schema: { type: integer } }
+        - { $ref: "#/components/parameters/AllDone" }
+        - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/FilterQuery" }
         - { $ref: "#/components/parameters/FilterView" }
@@ -569,6 +584,7 @@ paths:
         - { $ref: "#/components/parameters/Id" }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Loaded" }
         - { $ref: "#/components/parameters/FilterQuery" }
         - { $ref: "#/components/parameters/FilterView" }
         - { $ref: "#/components/parameters/FilterZone" }
@@ -1228,6 +1244,19 @@ components:
     After: { name: after, in: query, schema: { type: integer } }
     Limit: { name: limit, in: query, schema: { type: integer, maximum: 200 } }
     Cursor: { name: cursor, in: query, schema: { type: string } }
+    AllDone:
+      name: allDone
+      in: query
+      description: Show every item in the final state. Off by default, when items done for more than three days are hidden.
+      schema: { type: boolean }
+    Loaded:
+      name: loaded
+      in: query
+      description: >-
+        What the reader already has of a column, as `state:count:last`: the work state, how many items and
+        the ID of the last one. That column then returns at least that many items, past the usual limit, and
+        up to one page more if items added before the last one pushed it down.
+      schema: { type: array, items: { type: string } }
     FilterZone:
       name: tz
       in: query

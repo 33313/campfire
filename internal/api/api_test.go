@@ -162,6 +162,20 @@ func TestEndToEndOverHTTP(t *testing.T) {
 		t.Fatalf("moved to %v", moved["stateName"])
 	}
 
+	other := c.must("POST", "/api/items", map[string]any{
+		"kind": "ticket", "teamId": teamID, "title": "retries", "accepted": true})
+	columnPath := fmt.Sprintf("/api/teams/%d/board/%d?limit=1", teamID, accepted)
+	firstPage := c.must("GET", columnPath, nil)
+	nextPage := c.must("GET", columnPath+"&cursor="+url.QueryEscape(firstPage["cursor"].(string)), nil)
+	if got := nextPage["items"].([]any); len(got) != 1 || id(got[0].(map[string]any)["id"]) != id(other["id"]) {
+		t.Fatalf("second page of the column: %v", got)
+	}
+	reloaded := c.must("GET", fmt.Sprintf("/api/teams/%d/board?limit=1&loaded=%d:2:%d",
+		teamID, accepted, id(other["id"])), nil)["columns"].([]any)[0].(map[string]any)
+	if got := reloaded["items"].([]any); len(got) != 2 {
+		t.Fatalf("a board asked for two loaded cards returned %v", got)
+	}
+
 	c.must("POST", fmt.Sprintf("/api/items/%d/comments", itemID), map[string]string{"body": "on it"})
 	comments := c.must("GET", fmt.Sprintf("/api/items/%d/comments", itemID), nil)["list"].([]any)
 	if len(comments) != 1 {

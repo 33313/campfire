@@ -108,6 +108,8 @@ Each team defines its work states in **Team settings**. Four of them have a role
 The **board** shows every state except default and rejected. The **backlog** lists the default state
 as a table. Rejected items appear in neither; find them with a filter or by identifier.
 
+A long column on the board loads more cards as you scroll down.
+
 ### Moving cards
 
 - **Drag** a card to another column, or within one to reorder it. A line shows where it will land.

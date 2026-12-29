@@ -423,6 +423,98 @@ func TestOldDoneItemsAreHiddenFromTheBoard(t *testing.T) {
 	}
 }
 
+func TestABoardColumnPagesInRankOrder(t *testing.T) {
+	w := newWorld(t)
+	now := int64(1_700_000_000_000_000)
+	w.Clock = func() int64 { return now }
+	done := w.state(w.sol, store.RoleFinal)
+	finish := func(title string) *Item {
+		t.Helper()
+		it := w.ticket(w.sol, w.marta, title)
+		if _, err := w.MoveItem(w.ctx, w.marta, it.ID, done.ID, "", ""); err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	finish("old")
+	now += DoneFor + 1
+	for _, title := range []string{"a", "b", "c", "d", "e"} {
+		finish(title)
+	}
+
+	var got []string
+	cursor := ""
+	for pages := 0; ; pages++ {
+		col, err := w.BoardColumn(w.ctx, w.marta, w.sol.ID, done.ID, Filter{Query: "kind = ticket"}, false, cursor, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if col.Count != 5 {
+			t.Fatalf("count %d, want 5", col.Count)
+		}
+		for _, it := range col.Items {
+			got = append(got, it.Title)
+		}
+		if cursor = col.Cursor; cursor == "" || pages > 5 {
+			break
+		}
+	}
+	if strings.Join(got, "") != "abcde" {
+		t.Fatalf("paged through %v", got)
+	}
+
+	if _, err := w.BoardColumn(w.ctx, w.marta, w.sol.ID, w.state(w.sol, store.RoleDefault).ID, Filter{}, false, "", 2); err == nil {
+		t.Fatal("the backlog was served as a board column")
+	}
+	if _, err := w.BoardColumn(w.ctx, w.marta, w.sol.ID, w.state(w.ter, store.RoleFinal).ID, Filter{}, false, "", 2); err == nil {
+		t.Fatal("another team's column was served")
+	}
+}
+
+func TestABoardReturnsWhatWasAlreadyLoaded(t *testing.T) {
+	w := newWorld(t)
+	accepted := w.state(w.sol, store.RoleAccepted)
+	var items []*Item
+	add := func(before int64) *Item {
+		t.Helper()
+		it := w.ticket(w.sol, w.marta, fmt.Sprintf("card %d", len(items)))
+		if _, err := w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, before); err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	for range 10 {
+		items = append(items, add(0))
+	}
+	column := func(loaded Loaded) Column {
+		t.Helper()
+		board, err := w.Board(w.ctx, w.marta, w.sol.ID,
+			Filter{Loaded: map[int64]Loaded{accepted.ID: loaded}}, false, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return board.Columns[0]
+	}
+	last := func(col Column) int64 { return col.Items[len(col.Items)-1].ID }
+
+	if col := column(Loaded{}); len(col.Items) != 2 || col.Cursor == "" {
+		t.Fatalf("first page: %d items, cursor %q", len(col.Items), col.Cursor)
+	}
+	if col := column(Loaded{Count: 5, LastID: items[4].ID}); len(col.Items) != 5 || last(col) != items[4].ID {
+		t.Fatalf("five loaded: %d items", len(col.Items))
+	}
+	add(items[0].ID)
+	if col := column(Loaded{Count: 5, LastID: items[4].ID}); len(col.Items) != 6 || last(col) != items[4].ID {
+		t.Fatalf("a card added on top pushed a loaded one out: %d items", len(col.Items))
+	}
+	if col := column(Loaded{Count: 5, LastID: items[9].ID}); len(col.Items) != 7 {
+		t.Fatalf("a last card moved far down brought %d items, want one page more", len(col.Items))
+	}
+	if col := column(Loaded{Count: 11, LastID: items[9].ID}); len(col.Items) != 11 || col.Count != 11 {
+		t.Fatalf("everything loaded: %d items of %d", len(col.Items), col.Count)
+	}
+}
+
 func TestDoneBucketsAreHidden(t *testing.T) {
 	w := newWorld(t)
 	now := int64(1_700_000_000_000_000)

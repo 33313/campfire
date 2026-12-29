@@ -399,6 +399,7 @@ type ItemFilter struct {
 	WhereArgs        []any
 	EndedSince       int64
 	BucketsDoneSince int64
+	ThroughID        int64
 }
 
 func placeholders(n int) string {
@@ -445,6 +446,10 @@ func (f ItemFilter) where() (string, []any) {
 		w = append(w, "(i.kind <> ? OR COALESCE(s.role, '') NOT IN (?, ?)"+
 			" OR (s.role = ? AND (i.actual_end IS NULL OR i.actual_end >= ?)))")
 		args = append(args, KindBucket, RoleRejected, RoleFinal, RoleFinal, f.BucketsDoneSince)
+	}
+	if f.ThroughID != 0 {
+		w = append(w, "i.rank <= (SELECT last.rank FROM items last WHERE last.id = ? AND last.state_id = i.state_id)")
+		args = append(args, f.ThroughID)
 	}
 	if f.Where != "" {
 		w = append(w, f.Where)

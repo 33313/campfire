@@ -4,6 +4,7 @@ import { keepAfter, pick } from "./bulk.js";
 import { createItem } from "./create.js";
 import { conjoin, quote } from "./csql.js";
 import { latest } from "./latest.js";
+import { createPager } from "./pages.js";
 import { viewsOn } from "./state.svelte.js";
 import { touches } from "./stream.svelte.js";
 import { failure } from "./ui.svelte.js";
@@ -11,7 +12,9 @@ import { fetchPreview } from "../components/ItemPreview.svelte";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export function createListing({ teamId, option, kind, fetch, items, merge = (shown, next) => next, shown }) {
+export function createListing({
+  teamId, option, kind, fetch, items, keepsPages = false, primed = (data) => data, merge = (shown, next) => next, shown,
+}) {
   let team = $state(null);
   let states = $state([]);
   let data = $state(null);
@@ -38,7 +41,7 @@ export function createListing({ teamId, option, kind, fetch, items, merge = (sho
     if (was.every(Boolean)) {
       team = was[0];
       states = was[1];
-      data = was[2];
+      data = primed(was[2]);
     }
   }
 
@@ -47,12 +50,15 @@ export function createListing({ teamId, option, kind, fetch, items, merge = (sho
     untrack(() => { if (now !== drawn) load(); });
   });
 
-  async function load(filter = applied) {
+  const pager = createPager(() => load(applied, true));
+  const load = (filter = applied, wholly = keepsPages) => pager.during(() => reload(filter, wholly));
+
+  async function reload(filter, wholly) {
     const key = asking(filter);
     const res = await ask(async (signal) => {
       if (!known) [team, states] = await Promise.all([api.getTeam(teamId), api.listWorkStates(teamId)]);
       known = true;
-      const next = await fetch(asked(filter), signal);
+      const next = await fetch(asked(filter), signal, wholly && drawn ? data : null);
       return data && key === drawn ? merge(data, next) : next;
     });
     if (res.superseded) return res;
@@ -121,7 +127,7 @@ export function createListing({ teamId, option, kind, fetch, items, merge = (sho
     get menu() { return menu; },
     set menu(open) { menu = open; },
     load, apply, refresh, preview, choose, afterChange, openMenu,
-    asked: () => asked(applied),
+    page: (fetch) => pager.next(() => fetch(asked(applied))),
     create: () => createItem({ team, states, reload: () => load() }),
     carried: (id) => (selected.includes(id) ? order().filter((i) => selected.includes(i)) : [id]),
     touched: (n) => n.teamId === teamId || touches(n, onScreen, teamId),

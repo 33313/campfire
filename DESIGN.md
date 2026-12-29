@@ -215,7 +215,8 @@ Only the caret and the flame (§9) loop.
 | `ease-out` | `cubic-bezier(0.33, 1, 0.68, 1)` | all easing |
 
 - Exits are instant or `quick`.
-- Animate column changes for both local and remote moves.
+- Animate column changes for both local and remote moves. Skip cards outside the window, and all
+  animation when more than 100 cards leave a column at once.
 - The largest shadow is under a card or backlog row held in a drag (`0 10px 24px` at 50% black).
   Buttons and avatars cast a contact shadow of 3px at most (§5); nothing else casts one.
 - When open work finishes on the board, animate embers from the card to the sidebar mark.
