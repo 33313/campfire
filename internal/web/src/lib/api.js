@@ -86,6 +86,7 @@ const recent = (path, limit, { from, before }) =>
 
 export const api = {
   getInstance: () => get("/api/instance"),
+  getInstanceStatus: () => get("/api/instance/status"),
   getUpdates: () => get("/api/instance/updates"),
   installUpdate: () => post("/api/instance/updates"),
   checkUpdates: () => post("/api/instance/updates/check"),

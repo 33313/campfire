@@ -1,16 +1,30 @@
 <script>
-  import { api } from "../lib/api.js";
-  import { openModal, failure } from "../lib/ui.svelte.js";
-  import { plural } from "../lib/format.js";
-  import { BUCKET_ICON_GROUPS, BUCKET_ICONS, BUCKET_COLOURS } from "../lib/icons.js";
-  import { app, setIconSets } from "../lib/state.svelte.js";
-  import { MARK_ICON } from "../lib/tab.js";
-  import BucketIcon from "./BucketIcon.svelte";
-  import Section from "./Section.svelte";
-  import ThemeSettings from "./ThemeSettings.svelte";
-  import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
+  import { api } from "../../lib/api.js";
+  import { draft } from "../../lib/draft.svelte.js";
+  import { liveData } from "../../lib/live.svelte.js";
+  import { openModal, failure } from "../../lib/ui.svelte.js";
+  import { plural } from "../../lib/format.js";
+  import { BUCKET_ICON_GROUPS, BUCKET_ICONS, BUCKET_COLOURS } from "../../lib/icons.js";
+  import { app, setIconSets } from "../../lib/state.svelte.js";
+  import { MARK_ICON } from "../../lib/tab.js";
+  import { setThemes } from "../../lib/themes.svelte.js";
+  import BucketIcon from "../../components/BucketIcon.svelte";
+  import Section from "../../components/Section.svelte";
+  import ThemeSettings from "../../components/ThemeSettings.svelte";
+  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
 
   let { active } = $props();
+
+  const looks = liveData({
+    active: () => active,
+    fetch: () => Promise.all([api.getInstance(), api.getThemes()]),
+    apply: ([instance, themes]) => {
+      app.appearance = instance.appearance;
+      setIconSets(instance.iconSets);
+      setThemes(themes);
+    },
+    changes: { fields: ["appearance", "title", "icon", "icon_set", "icon_set_hidden", "themes"] },
+  });
 
   const GROUP_NAMES = { planning: "Planning", signals: "Signals", work: "Work", places: "Places" };
   const MODES = [
@@ -26,12 +40,12 @@
     try { app.appearance = await api.setAppearance(body); } catch (err) { failure(err); }
   }
 
-  let tabTitle = $state(app.appearance.title);
+  const tabTitle = draft(() => ["title", app.appearance.title]);
   async function saveTabTitle(e) {
     e.preventDefault();
     try {
-      app.appearance = await api.setAppearance({ title: tabTitle });
-      tabTitle = app.appearance.title;
+      app.appearance = await api.setAppearance({ title: tabTitle.value });
+      tabTitle.value = app.appearance.title;
     } catch (err) { failure(err); }
   }
   async function uploadTabIcon(e) {
@@ -49,7 +63,6 @@
   let setFiles = $state([]);
   let fileInput = $state(null);
   let skipped = $state([]);
-  const reloadSets = async () => setIconSets((await api.getInstance()).iconSets);
   async function addSet(e) {
     e.preventDefault();
     try {
@@ -59,11 +72,11 @@
       setName = setPrefix = "";
       setFiles = [];
       fileInput.value = "";
-      await reloadSets();
+      await looks.refresh();
     } catch (err) { failure(err); }
   }
   async function hideSet(set) {
-    try { await api.updateIconSet(set.id, { hidden: !set.hidden }); await reloadSets(); } catch (err) { failure(err); }
+    try { await api.updateIconSet(set.id, { hidden: !set.hidden }); await looks.refresh(); } catch (err) { failure(err); }
   }
   async function deleteSet(set) {
     const ok = await openModal(ConfirmDialog, {
@@ -71,7 +84,7 @@
       lines: [`Buckets using its ${set.icons.length} icons show the default icon until a set with the prefix ${set.prefix} is added again.`],
       consequence: "Removed from every picker", action: "Delete",
     });
-    if (ok) try { await api.deleteIconSet(set.id); await reloadSets(); } catch (err) { failure(err); }
+    if (ok) try { await api.deleteIconSet(set.id); await looks.refresh(); } catch (err) { failure(err); }
   }
 </script>
 
@@ -81,8 +94,8 @@
       <p class="explain">The title and icon of every tab on this instance, signed in or not.</p>
       <form class="icon-set-form" onsubmit={saveTabTitle}>
         <label class="field"><span class="field-label">Title</span>
-          <input class="input" bind:value={tabTitle} placeholder="Campfire" /></label>
-        <button class="btn primary small" disabled={tabTitle.trim() === app.appearance.title}>Save</button>
+          <input class="input" bind:value={tabTitle.value} placeholder="Campfire" /></label>
+        <button class="btn primary small" disabled={tabTitle.value.trim() === app.appearance.title}>Save</button>
       </form>
       <div class="icon-set-form">
         <div class="field"><span class="field-label">Icon</span>

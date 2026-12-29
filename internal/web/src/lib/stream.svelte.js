@@ -13,10 +13,21 @@ let batch = [];
 let pending = null;
 const subscribers = new Set();
 
-export function onNotify(fn, wants = () => true) {
+const STATUS = "instance.status";
+
+function subscribe(fn, wants) {
   const s = { fn, wants, due: false };
   subscribers.add(s);
   return () => subscribers.delete(s);
+}
+
+export function onNotify(fn, wants = () => true) {
+  return subscribe(fn, (n) => n.kind !== STATUS && wants(n));
+}
+
+export function onInstance(fn, { fields = [], kinds = null }) {
+  return subscribe(fn, (n) => (n.kind.startsWith("instance.")
+    ? !n.field || fields.includes(n.field) : !!kinds?.test(n.kind)));
 }
 
 export function touches(n, ids, team = 0) {
@@ -33,9 +44,17 @@ export function openStream() {
   started = true;
   clearTimeout(retry);
   source?.close();
-  source = new EventSource(cursor ? `/api/stream?cursor=${cursor}` : "/api/stream");
+  const resumed = cursor > 0;
+  source = new EventSource(resumed ? `/api/stream?cursor=${cursor}` : "/api/stream");
 
-  source.onopen = () => { attempt = 0; stream.status = "live"; };
+  source.onopen = () => {
+    attempt = 0;
+    stream.status = "live";
+    if (resumed) {
+      batch.push({ kind: STATUS });
+      schedule();
+    }
+  };
 
   source.onmessage = (e) => {
     let n;
@@ -49,7 +68,7 @@ export function openStream() {
     if (n.seq) cursor = n.seq;
     if (n.kind === "hello" || !n.kind) return;
     notice(n.kind);
-    stream.beat++;
+    if (n.kind !== STATUS) stream.beat++;
     batch.push(n);
     schedule();
   };

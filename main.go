@@ -284,8 +284,8 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	defer listener.Close()
 	defer db.Close()
 
-	bus := stream.NewBus()
 	svc := core.New(db)
+	apiServer := api.New(svc, stream.NewBus())
 	client := web.Handler()
 	var tabMu sync.Mutex
 	setTab := func() {
@@ -300,15 +300,13 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	}
 	setTab()
 	svc.Notify = func(e store.Event) {
-		bus.Publish(stream.Notification{
-			Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID})
+		apiServer.Publish(e)
 		if e.Kind == store.EvInstance {
 			setTab()
 		}
 	}
 
 	mux := http.NewServeMux()
-	apiServer := api.New(svc, bus)
 	apiServer.HiddenTabGrace, _ = cfg.HiddenTabGrace()
 	apiServer.MaxImage = cfg.Images.MaxMB << 20
 	apiServer.MaxVideo = cfg.Videos.MaxMB << 20
@@ -356,7 +354,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 		IdleTimeout:       120 * time.Second,
 	}
 
-	stopSnapshots := startSnapshots(cfg, db)
+	stopSnapshots := startSnapshots(cfg, db, func() { apiServer.Announce("snapshots") })
 	defer stopSnapshots()
 	stopReplica, err := startReplica(cfg, db)
 	if err != nil {
@@ -375,6 +373,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	if cfg.Updates.Check {
 		workers.Go(func() {
 			apiServer.Updates.Run(ctx, func() {
+				apiServer.Announce("updates")
 				status := apiServer.Updates.Status()
 				if !status.Newer || status.Error != "" || apiServer.InstallUpdate == nil {
 					return

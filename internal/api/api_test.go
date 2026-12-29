@@ -36,11 +36,8 @@ func newTestServer(t *testing.T) (*client, *core.Service, *Server) {
 
 	bus := stream.NewBus()
 	svc := core.New(db)
-	svc.Notify = func(e store.Event) {
-		bus.Publish(stream.Notification{Seq: e.Seq, Kind: e.Kind,
-			Identifier: e.ItemIdentifier, TeamID: e.TeamID})
-	}
 	api := New(svc, bus)
+	svc.Notify = api.Publish
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
 

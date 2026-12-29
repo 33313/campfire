@@ -95,6 +95,7 @@ func (s *Server) createSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 		return nil, err
 	}
 	snap, err := s.Snapshots.Take(r.Context())
+	s.Announce("snapshots")
 	if err != nil {
 		return nil, backupErr(err)
 	}
@@ -114,6 +115,7 @@ func (s *Server) deleteSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 			if err := backup.Remove(snap.Path); err != nil {
 				return nil, backupErr(err)
 			}
+			s.Announce("snapshots")
 			return nil, nil
 		}
 	}
@@ -186,6 +188,7 @@ func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.A
 	if err != nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Message: "Import stopped. " + err.Error()}
 	}
+	s.Announce("snapshots")
 	return snap, nil
 }
 

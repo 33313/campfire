@@ -36,6 +36,7 @@ func (s *Server) pollOnce(ctx context.Context, now time.Time) {
 		due := f.SyncedAt == 0 || now.Sub(time.UnixMicro(f.SyncedAt)) >= time.Duration(f.PollMinutes)*time.Minute
 		if f.Mode == "poll" && due {
 			s.svc.MarkSynced(ctx, f.ID, s.sync(ctx, f, now.Add(-syncWindow)))
+			s.Announce("forges")
 		}
 	}
 }
@@ -126,6 +127,7 @@ func (s *Server) syncForge(w http.ResponseWriter, r *http.Request, a core.Actor)
 	if err := s.svc.MarkSynced(ctx, id, s.sync(ctx, f, time.Now().Add(-syncWindow))); err != nil {
 		return nil, err
 	}
+	s.Announce("forges")
 	return s.svc.Forge(ctx, a, id)
 }
 

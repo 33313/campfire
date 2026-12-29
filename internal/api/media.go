@@ -103,6 +103,7 @@ func (s *Server) uploadError(err error, a core.Actor, id int64) error {
 	defer s.uploadErrors.Unlock()
 	s.uploadErrors.recent = append([]uploadFailure{{now, now, a.Username, id, msg}}, s.uploadErrors.recent...)
 	s.uploadErrors.recent = s.uploadErrors.recent[:min(len(s.uploadErrors.recent), 30)]
+	s.Announce("uploads")
 	return &core.Error{Code: "internal", Message: fmt.Sprintf("Upload failed. Contact an instance administrator with reference U-%d.", now)}
 }
 
@@ -126,5 +127,6 @@ func (s *Server) dismissUploadError(w http.ResponseWriter, r *http.Request, a co
 	s.uploadErrors.Lock()
 	defer s.uploadErrors.Unlock()
 	s.uploadErrors.recent = slices.DeleteFunc(s.uploadErrors.recent, func(e uploadFailure) bool { return e.ID == id })
+	s.Announce("uploads")
 	return nil, nil
 }
