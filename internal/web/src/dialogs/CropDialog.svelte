@@ -1,23 +1,23 @@
 <script>
+  import { untrack } from "svelte";
   import Dialog from "../components/Dialog.svelte";
 
   let { img, close } = $props();
 
   const VIEW = 320;
   const MAX_ZOOM = 4;
-  const base = VIEW / Math.min(img.naturalWidth, img.naturalHeight);
+  const { naturalWidth, naturalHeight } = untrack(() => img);
+  const base = VIEW / Math.min(naturalWidth, naturalHeight);
 
   let zoom = $state(1);
-  let x = $state(0);
-  let y = $state(0);
+  let x = $state((VIEW - naturalWidth * base) / 2);
+  let y = $state((VIEW - naturalHeight * base) / 2);
   let scale = $derived(base * zoom);
 
   function clamp() {
-    x = Math.min(0, Math.max(VIEW - img.naturalWidth * scale, x));
-    y = Math.min(0, Math.max(VIEW - img.naturalHeight * scale, y));
+    x = Math.min(0, Math.max(VIEW - naturalWidth * scale, x));
+    y = Math.min(0, Math.max(VIEW - naturalHeight * scale, y));
   }
-  x = (VIEW - img.naturalWidth * base) / 2;
-  y = (VIEW - img.naturalHeight * base) / 2;
 
   function setZoom(z) {
     const cx = (VIEW / 2 - x) / scale, cy = (VIEW / 2 - y) / scale;
@@ -56,7 +56,7 @@
          onpointerdown={down} onpointermove={move}
          onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)}>
       <img src={img.src} alt="" draggable="false"
-           style:width="{img.naturalWidth * scale}px" style:transform="translate({x}px, {y}px)" />
+           style:width="{naturalWidth * scale}px" style:transform="translate({x}px, {y}px)" />
     </div>
     <label class="field" style="max-width:{VIEW}px">
       <span class="field-label">Zoom</span>

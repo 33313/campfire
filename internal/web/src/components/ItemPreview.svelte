@@ -1,4 +1,5 @@
 <script module>
+  import { mediaWrites } from "../lib/uploads.svelte.js";
   import { api } from "../lib/api.js";
 
   export async function fetchPreview(id) {
@@ -44,7 +45,7 @@
     const body = newComment;
     posting = true;
     try {
-      await api.addComment(it.id, body);
+      await mediaWrites.addComment(it.id, body);
       if (newComment === body) newComment = "";
       await onchange();
     } catch (err) { failure(err); }
@@ -53,7 +54,7 @@
 
   async function patch(body) {
     try {
-      const saved = await api.updateItem(it.id, { ...body, version: it.version });
+      const saved = await mediaWrites.updateItem(it.id, { ...body, version: it.version });
       await onchange();
       return saved;
     } catch (err) { failure(err); }

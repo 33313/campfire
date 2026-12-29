@@ -362,7 +362,7 @@ it; Node is needed for that step only. `./build.sh release <version>` builds eve
 into `dist/`.
 
 - `go test ./...` tests the server.
-- `npm test` runs the client's CSQL parser against the same corpus as the server's.
+- `npm test` runs all `*.test.js` files under `internal/web/src`, including the shared CSQL corpus.
 - `npx playwright test` drives the built binary in a browser.
 - `npm run lint` runs [ast-grep](https://ast-grep.github.io) with the rules in `lint/`. It fails on
   any comment in Go, JS, Svelte, CSS, HTML, SQL, shell, YAML and Dockerfile files. Directives and
@@ -380,7 +380,7 @@ match.
 | Path | What is there |
 |---|---|
 | `main.go`, `backup.go`, `restart_*.go` | The command: serve, init, check, snapshot, restore, version, and the restart after an update. |
-| `internal/store` | The schema and every query. One SQLite file behind a single writer and a read pool. |
+| `internal/store` | The schema, migrations and shared queries. One SQLite file behind a single writer and a read pool. |
 | `internal/csql` | CSQL, the filter language: parser, printer and compiler to SQL. `testdata/corpus.json` is what it and the client's parser must both say. |
 | `internal/core` | The application. Every operation exists here once, behind one permission check and one validation. |
 | `internal/api` | The HTTP interface described by [`api/openapi.yaml`](api/openapi.yaml), plus the event stream. |
@@ -391,6 +391,27 @@ match.
 | `e2e` | The Playwright suite. It runs the real binary against a throwaway data directory. |
 | `lint`, `sgconfig.yml` | The ast-grep rules `npm run lint` checks, and their configuration. |
 | `.changes` | Release notes: unreleased change files, and one file per release. |
+
+### Finding a change
+
+| Task | Start here | Focused check |
+|---|---|---|
+| HTTP or MCP operation | Search the OpenAPI `operationId` (e.g. `createItem`) in `internal/api/routes.go`, `internal/mcp/tools.go` and the client’s `lib/api.js`. Follow the handler to `core`. | `go test ./api ./internal/api ./internal/mcp` |
+| Permission or item behaviour | `internal/core/perm.go` and the operation in `items.go`, `lifecycle.go` or `bulk.go`. `Service.write` sends notifications after commit. | `go test ./internal/core` |
+| Database change | Follow the migration steps above. Reproduce one starting version with the subtest on the right. | `go test ./internal/store -run 'TestEveryPastVersionMigrates/v7$'` |
+| Filter syntax | Add a case to `internal/csql/testdata/corpus.json`. Error offsets are UTF-8 bytes. The client’s `spanOf` converts them to browser offsets. | `go test ./internal/csql ./internal/core` and `npm test` |
+
+Client paths below are relative to [internal/web/src](internal/web/src).
+
+- `App.svelte` boots the session and selects a screen in `routes/`. Navigation and team context
+  live in `lib/router.svelte.js` and `lib/state.svelte.js`. For live refreshes follow
+  `lib/stream.svelte.js` to `onNotify` subscribers and `lib/catalog.svelte.js`.
+- `lib/api.js` handles HTTP and caching. For item and comment writes use `mediaWrites` in
+  `lib/uploads.svelte.js` so drafts, retries and unused files are handled.
+- Reusable controls live in `components/`, modal bodies in `dialogs/`. Search `style.css` for
+  shared classes and tokens. The in-app guide is `docs.md`.
+- Run one unit file with `node --test internal/web/src/lib/api.test.js`. For a browser flow
+  use a title from `e2e/campfire.spec.js`, e.g. `npx playwright test -g 'a new ticket lands'`.
 
 [`SPEC.md`](SPEC.md) fixes behaviour and [`DESIGN.md`](DESIGN.md) the rules of appearance.
 [CONTRIBUTING.md](CONTRIBUTING.md) covers change files and releases.

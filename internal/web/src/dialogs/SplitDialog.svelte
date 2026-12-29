@@ -1,5 +1,5 @@
 <script>
-  import { offerDeletion } from "../lib/uploads.svelte.js";
+  import { mediaWrites, offerDeletion } from "../lib/uploads.svelte.js";
   import { untrack } from "svelte";
 
   import Dialog from "../components/Dialog.svelte";
@@ -88,7 +88,7 @@
   async function updateSource() {
     const body = changes(old, source);
     if (Object.keys(body).length) {
-      source = await api.updateItem(source.id, { ...body, version: source.version },
+      source = await mediaWrites.updateItem(source.id, { ...body, version: source.version },
         (files) => files.forEach((f) => unused.set(f.id, f)));
       if (body.description !== undefined) old.description = source.description;
     }
@@ -133,7 +133,7 @@
       await updateSource();
       await relateSource();
     }) && await step("new", async () => {
-      created = await api.createItem({
+      created = await mediaWrites.createItem({
         kind: "ticket", teamId: source.teamId, title: made.title, description: made.description,
         priority: +made.priority, assigneeId: +made.assigneeId || 0, labels: made.labels,
         ...(made.bucketId && { bucketId: made.bucketId }),

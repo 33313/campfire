@@ -10,7 +10,7 @@
     "e2e": "playwright test",
     "lint": "ast-grep scan --custom-languages allow --no-ignore hidden --globs !.git",
     "prepare": "git config core.hooksPath .githooks || true",
-    "test": "node --test internal/web/src/lib/csql.test.js"
+    "test": "node --test \"internal/web/src/**/*.test.js\""
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.3",

@@ -54,7 +54,15 @@ export function discardDrafts(el) {
   }, 0);
 }
 
-export async function saveMedia(send, body, cleanup = offerDeletion) {
+export const mediaWrites = {
+  createItem: (body) => saveMedia(api.createItem, body),
+  updateItem: (id, body, cleanup) => saveMedia((b) => api.updateItem(id, b), body, cleanup),
+  addComment: (id, body) => saveMedia((b) => api.addComment(id, b), { body }),
+  updateComment: (id, body) => saveMedia((b) => api.updateComment(id, b), { body }),
+  deleteComment: async (id) => offerDeletion((await api.deleteComment(id)).unused),
+};
+
+async function saveMedia(send, body, cleanup = offerDeletion) {
   const text = body.description ?? body.body;
   if (text === undefined) return send(body);
   const files = new Map();

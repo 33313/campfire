@@ -83,43 +83,51 @@ func validatePlannedEnd(d string) error {
 	return nil
 }
 
-func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, error) {
+func (in *NewItem) normalize() error {
 	if in.Kind != store.KindTicket && in.Kind != store.KindBucket {
-		return nil, invalidField("kind", "an item is a ticket or a bucket")
+		return invalidField("kind", "an item is a ticket or a bucket")
 	}
 	title, err := validateTitle(in.Title)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	in.Title = title
 	if in.Priority == 0 {
 		in.Priority = 3
 	}
 	if err := validatePriority(in.Priority); err != nil {
-		return nil, err
+		return err
 	}
 	if err := validatePlannedEnd(in.PlannedEnd); err != nil {
-		return nil, err
+		return err
 	}
 	if in.Kind == store.KindBucket {
 		if in.BucketID != 0 {
-			return nil, invalidField("bucketId", "a bucket cannot go inside another bucket")
+			return invalidField("bucketId", "a bucket cannot go inside another bucket")
 		}
 		if in.Icon == "" {
 			in.Icon = store.DefaultBucketIcon
 		}
 	} else if in.Icon != "" {
-		return nil, invalidField("icon", "a ticket has no icon")
+		return invalidField("icon", "a ticket has no icon")
 	} else if in.Color != "" {
-		return nil, invalidField("color", "a ticket has no colour")
+		return invalidField("color", "a ticket has no colour")
 	}
 	for _, r := range in.Relations {
 		if _, _, ok := store.StoredRelation(r.Kind); !ok {
-			return nil, invalidField("relations", "that is not one of the relation types")
+			return invalidField("relations", "that is not one of the relation types")
 		}
+	}
+	return nil
+}
+
+func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, error) {
+	if err := in.normalize(); err != nil {
+		return nil, err
 	}
 
 	var out *Item
-	err = s.write(ctx, a, func(t *wtx) error {
+	err := s.write(ctx, a, func(t *wtx) error {
 		if err := s.requireTeamMember(ctx, t.Tx, a, in.TeamID); err != nil {
 			return err
 		}
@@ -132,7 +140,6 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 		if err != nil {
 			return err
 		}
-		in.Color = color
 		if in.AssigneeID != 0 {
 			if _, err := store.UserByID(ctx, t.Tx, in.AssigneeID); err != nil {
 				return err
@@ -148,8 +155,8 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 		}
 		it := store.Item{
 			Kind: in.Kind, OriginTeamID: in.TeamID, TeamID: in.TeamID,
-			Title: title, Description: in.Description, ReporterID: a.UserID,
-			AssigneeID: in.AssigneeID, Priority: in.Priority, Icon: in.Icon, Color: in.Color,
+			Title: in.Title, Description: in.Description, ReporterID: a.UserID,
+			AssigneeID: in.AssigneeID, Priority: in.Priority, Icon: in.Icon, Color: color,
 			StateID: st.ID, PlannedEnd: in.PlannedEnd,
 			CreatedAt: t.now, UpdatedAt: t.now,
 		}

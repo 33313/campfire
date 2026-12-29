@@ -52,6 +52,7 @@
   {"q": "reporter = none", "err": "reporter can't be none", "span": [11, 15]},
   {"q": "created = none", "err": "created can't be none", "span": [10, 14]},
   {"q": "due < none", "err": "none only takes = or !=", "span": [6, 10]},
+  {"q": "label = café🔥 and priority = P9", "err": "priority is 1 to 4, or P1 to P4", "span": [33, 35]},
   {"q": "priority = #3", "err": "priority does not take an #id", "span": [11, 13]},
   {"q": "kind = milestone", "err": "kind is ticket or bucket", "span": [7, 16]},
   {"q": "kind = none", "err": "kind can't be none", "span": [7, 11]},

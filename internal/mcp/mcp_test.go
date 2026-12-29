@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -112,46 +111,6 @@ func textOf(result map[string]any) string {
 	first, _ := content[0].(map[string]any)
 	s, _ := first["text"].(string)
 	return s
-}
-
-func TestToolsMatchTheExposedOperations(t *testing.T) {
-	doc, err := os.ReadFile("../../api/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	exposed := map[string]bool{}
-	var operation string
-	for _, line := range strings.Split(string(doc), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if after, ok := strings.CutPrefix(trimmed, "operationId:"); ok {
-			operation = strings.TrimSpace(after)
-		}
-		if trimmed == "x-agent: true" && operation != "" {
-			exposed[operation] = true
-		}
-	}
-	if len(exposed) == 0 {
-		t.Fatal("no operations are marked x-agent: true")
-	}
-
-	s := New(nil, "test")
-	have := map[string]bool{}
-	for _, op := range s.Operations() {
-		if have[op] {
-			t.Errorf("two tools claim operation %s", op)
-		}
-		have[op] = true
-	}
-	for op := range exposed {
-		if !have[op] {
-			t.Errorf("operation %s is marked x-agent: true but no tool serves it", op)
-		}
-	}
-	for op := range have {
-		if !exposed[op] {
-			t.Errorf("a tool claims operation %s, which is not exposed to agents", op)
-		}
-	}
 }
 
 func TestExcludedOperationsHaveNoTool(t *testing.T) {

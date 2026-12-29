@@ -1,5 +1,6 @@
 <script>
 
+  import { mediaWrites } from "../lib/uploads.svelte.js";
   import { api, peek } from "../lib/api.js";
   import { app, followTeam } from "../lib/state.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
@@ -89,7 +90,7 @@
   function patch(body) {
     return (patching = patching.then(async () => {
       try {
-        item = await api.updateItem(item.id, { ...body, version: item.version });
+        item = await mediaWrites.updateItem(item.id, { ...body, version: item.version });
         await load();
         return item;
       } catch (err) { failure(err); }
@@ -157,7 +158,7 @@
       consequence: "Recorded on the ticket",
       action: "Remove",
     });
-    if (ok) guard(() => api.updateItem(it.id, { bucketId: 0 }));
+    if (ok) guard(() => mediaWrites.updateItem(it.id, { bucketId: 0 }));
   }
 
   async function addRelation() {
@@ -193,7 +194,7 @@
   async function editComment(c) {
     const res = await openModal(FormDialog, {
       title: "Edit your comment",
-      submit: ({ body }) => api.updateComment(c.id, body),
+      submit: ({ body }) => mediaWrites.updateComment(c.id, body),
       fields: [{ name: "body", label: "Comment", type: "textarea", value: c.body, pictures: true }],
     });
     if (res) await load();
@@ -205,7 +206,7 @@
     const body = newComment;
     posting = true;
     await guard(async () => {
-      await api.addComment(item.id, body);
+      await mediaWrites.addComment(item.id, body);
       if (newComment === body) newComment = "";
     });
     posting = false;
@@ -213,7 +214,7 @@
 
   async function deleteComment(c) {
     if (await openModal(ConfirmDialog, { title: "Delete comment?", consequence: "Deletion is permanent." })) {
-      await guard(() => api.deleteComment(c.id));
+      await guard(() => mediaWrites.deleteComment(c.id));
     }
   }
 

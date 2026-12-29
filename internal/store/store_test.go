@@ -44,29 +44,43 @@ func TestOpenCreatesTheSchemaOnce(t *testing.T) {
 func TestEveryPastVersionMigrates(t *testing.T) {
 	want := shape(t, Testing(t))
 	for v := 0; v < Version(); v++ {
-		path := filepath.Join(t.TempDir(), "campfire.db")
-		old, err := sql.Open("sqlite", dsn(path, false))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := old.Exec(schemaAt(t, max(v, 1))); err != nil {
-			t.Fatalf("version %d schema: %v", v, err)
-		}
-		if _, err := old.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v)); err != nil {
-			t.Fatal(err)
-		}
-		old.Close()
+		t.Run(fmt.Sprintf("v%d", v), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "campfire.db")
+			old, err := sql.Open("sqlite", dsn(path, false))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := old.Exec(schemaAt(t, max(v, 1))); err != nil {
+				t.Fatalf("version %d schema: %v", v, err)
+			}
+			if _, err := old.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v)); err != nil {
+				t.Fatal(err)
+			}
+			old.Close()
 
-		snapshots := 0
-		db, err := OpenMigrating(path, func(*DB, int) error { snapshots++; return nil })
-		if err != nil {
-			t.Fatalf("version %d: %v", v, err)
-		}
-		got, _ := userVersion(db.W)
-		if same := shape(t, db) == want; snapshots != 1 || got != Version() || !same {
-			t.Fatalf("version %d: %d snapshots, now version %d, schema matches a new file: %v", v, snapshots, got, same)
-		}
-		db.Close()
+			snapshots := 0
+			db, err := OpenMigrating(path, func(*DB, int) error { snapshots++; return nil })
+			if err != nil {
+				t.Fatalf("version %d: %v", v, err)
+			}
+			defer db.Close()
+			got, err := userVersion(db.W)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if snapshots != 1 || got != Version() {
+				t.Fatalf("%d snapshots, now version %d, want one snapshot and version %d", snapshots, got, Version())
+			}
+			if have := shape(t, db); have != want {
+				migrated, fresh := strings.Split(have, "\n"), strings.Split(want, "\n")
+				for i := range min(len(migrated), len(fresh)) {
+					if migrated[i] != fresh[i] {
+						t.Fatalf("first schema difference after migration: got %q, want %q", migrated[i], fresh[i])
+					}
+				}
+				t.Fatalf("schema length after migration: got %d lines, want %d", len(migrated), len(fresh))
+			}
+		})
 	}
 }
 
@@ -157,6 +171,9 @@ func shape(t *testing.T, db *DB) string {
 			t.Fatal(err)
 		}
 		b.WriteString(line + "\n")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	return b.String()
 }

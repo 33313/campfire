@@ -18,6 +18,7 @@ export default defineConfig({
     command: "./e2e/serve.sh",
     url: `${base}/api/instance`,
     reuseExistingServer: false,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 8000 },
     stdout: "pipe",
   },
 });
