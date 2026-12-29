@@ -48,20 +48,17 @@ func TestTOTPMatchesRFCVector(t *testing.T) {
 	}
 }
 
-func TestVerifyTOTPAcceptsNeighbouringStepsOnly(t *testing.T) {
-	secret, err := NewTOTPSecret()
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now()
-	code, _ := TOTPCode(secret, now)
-	if !VerifyTOTP(secret, code, now) {
-		t.Fatal("the current code was rejected")
-	}
-	if !VerifyTOTP(secret, code, now.Add(25*time.Second)) {
-		t.Fatal("a code one step old was rejected")
-	}
-	if VerifyTOTP(secret, code, now.Add(5*time.Minute)) {
-		t.Fatal("a five-minute-old code was accepted")
+func TestMatchTOTPFindsTheStepOfNeighbouringCodesOnly(t *testing.T) {
+	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	issued := time.Unix(1_800_000_000, 0)
+	code, _ := TOTPCode(secret, issued)
+	for seconds, want := range map[time.Duration]bool{
+		-31: false, -30: true, -1: true, 0: true, 29: true, 30: true, 59: true, 60: false, 300: false,
+	} {
+		step, ok := MatchTOTP(secret, code, issued.Add(seconds*time.Second))
+		if ok != want || ok && step != 60_000_000 {
+			t.Errorf("%d seconds after its step began: accepted %v as step %d, want %v as step 60000000",
+				seconds, ok, step, want)
+		}
 	}
 }

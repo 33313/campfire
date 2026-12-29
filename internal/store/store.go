@@ -224,6 +224,8 @@ CREATE INDEX media_refs_file ON media_refs (media_id);
 CREATE INDEX media_pending ON media (touched) WHERE status = 'pending';
 `, `
 ALTER TABLE work_states ADD COLUMN rank_epoch INTEGER NOT NULL DEFAULT 0;
+`, `
+ALTER TABLE users ADD COLUMN totp_step INTEGER NOT NULL DEFAULT 0;
 `}
 
 func Version() int { return 1 + len(migrations) }

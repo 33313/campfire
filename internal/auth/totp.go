@@ -39,18 +39,19 @@ func TOTPCode(secret string, t time.Time) (string, error) {
 	return fmt.Sprintf("%06d", value%1_000_000), nil
 }
 
-func VerifyTOTP(secret, code string, now time.Time) bool {
+func MatchTOTP(secret, code string, now time.Time) (step int64, ok bool) {
 	code = strings.TrimSpace(code)
-	for _, skew := range []time.Duration{-totpStep, 0, totpStep} {
-		want, err := TOTPCode(secret, now.Add(skew))
+	for _, skew := range []time.Duration{totpStep, 0, -totpStep} {
+		at := now.Add(skew)
+		want, err := TOTPCode(secret, at)
 		if err != nil {
-			return false
+			return 0, false
 		}
 		if hmac.Equal([]byte(want), []byte(code)) {
-			return true
+			return at.Unix() / int64(totpStep.Seconds()), true
 		}
 	}
-	return false
+	return 0, false
 }
 
 func TOTPURI(issuer, account, secret string) string {

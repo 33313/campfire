@@ -90,6 +90,10 @@ can create accounts or issue invitations and password resets. No operation requi
 Accounts require a password and a unique username. Email, avatar and TOTP two-factor authentication
 are optional. The server limits repeated sign-in attempts.
 
+Setting a password ends every outstanding reset link for that account in the same transaction.
+A 2FA code MUST work only once. Accepting one also retires the codes before it. A code sent with a
+wrong password stays usable, and the answer doesn't say whether it was used.
+
 Everything that checks or sets a password shares one limit on how many are hashed at once. The rest
 wait their turn for up to 5 seconds, shared fairly between network addresses, and are then asked to
 try again. Known and unknown usernames MUST get the same treatment. Hashing happens outside write
