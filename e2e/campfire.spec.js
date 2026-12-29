@@ -461,6 +461,10 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
     "",
     `See ${first.identifier} and [elsewhere](https://example.com), not \`${code}-2\`.`,
     "",
+    `[${code}-3](https://example.com/read) and [![${code}-4](https://example.com/p.png)](/docs)`,
+    "",
+    `    ${code}-5`,
+    "",
     "![far](https://example.com/x.png) <script>window.ran = 1</script>",
     "<img src=x onerror=\"window.ran = 1\"> [click](javascript:window.ran=1)",
   ].join("\n");
@@ -479,6 +483,12 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   await expect(prose.getByRole("link", { name: "elsewhere" })).toHaveAttribute("target", "_blank");
   await expect(prose.locator("img")).toHaveCount(0);
   await expect(prose.getByRole("link", { name: "far" })).toHaveAttribute("href", "https://example.com/x.png");
+  await expect(prose.getByRole("link", { name: "far" })).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(prose.locator("a[href='https://example.com/read']")).toHaveText(`${code}-3`);
+  await expect(prose.locator("a[href='/docs']")).toHaveText(`${code}-4`);
+  await expect(prose.locator("pre")).toContainText(`${code}-5`);
+  await expect(prose.locator("a a, code a, pre a")).toHaveCount(0);
+  await expect(prose.locator(`a[href^='/${code}-']`)).toHaveCount(1);
   await expect(prose).toContainText("<script>");
   await expect(prose.locator("a[href^='javascript']")).toHaveCount(0);
   expect(await page.evaluate(() => window.ran)).toBeUndefined();
@@ -490,6 +500,43 @@ test("Markdown is rendered, and nothing in it runs", async ({ page }) => {
   await expect(aside.locator(".markdown strong")).toHaveText("bold");
   await aside.locator(".bare-read").click({ position: { x: 5, y: 5 } });
   await expect(aside.getByRole("textbox", { name: "Description" })).toHaveValue(text);
+});
+
+test("Markdown headings match the guide navigation", async ({ page }) => {
+  await newTeam(page);
+  await page.goto("/docs");
+  await page.getByRole("button", { name: "Board and backlog" }).click();
+  await expect(page).toHaveURL(/#board-and-backlog$/);
+  await expect(page.locator(".docs h2#board-and-backlog")).toBeInViewport();
+});
+
+test("Markdown videos use native controls and linked images open the gallery", async ({ page }) => {
+  const team = await newTeam(page);
+  const item = await team.ticket("Media");
+  await page.goto(`/${item.identifier}`);
+  const description = page.getByRole("textbox", { name: "Description" });
+  await pastePicture(description);
+  await expect(description).toHaveValue(/^!\[image.png\]/);
+  const clip = `/${item.identifier}/media/clip.webm`;
+  const release = Promise.withResolvers();
+  await page.route(`**${clip}`, async (route) => {
+    await release.promise;
+    await route.abort();
+  });
+  try {
+    await description.fill(`[${await description.inputValue()}](https://example.com) ![Demo](${clip})`);
+    await page.getByRole("button", { name: "Save description" }).click();
+    const video = page.locator(".prose video[controls][preload=metadata]:not([autoplay])");
+    await expect(video).toHaveAttribute("src", clip);
+    await expect(video).toHaveAccessibleName("Demo");
+    const link = page.getByRole("link", { name: "Open image.png in gallery" });
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(link.locator("img")).toHaveAttribute("loading", "lazy");
+    await link.click();
+    await expect(page.getByRole("dialog").locator(".preview img")).toHaveAttribute("src", `/${item.identifier}/media/image.png`);
+  } finally {
+    release.resolve();
+  }
 });
 
 function pastePicture(box, size = 0) {
@@ -534,7 +581,7 @@ test("a picture pasted into a description or a comment is uploaded and drawn", a
   await pastePicture(description);
   await expect(description).toHaveValue(/^Before\. !\[image\.png\]\(\/pending\/[\d-]+\)$/);
   await page.getByRole("button", { name: "Save description" }).click();
-  const drawn = page.locator(".prose img");
+  const drawn = page.getByRole("button", { name: "Open image.png in gallery" }).locator("img");
   await expect(drawn).toBeVisible();
   await expect.poll(() => drawn.evaluate((img) => img.complete && img.naturalWidth)).toBe(2);
 
