@@ -239,245 +239,115 @@
   <div class="body">
     <div class="detail">
       <div class="detail-main">
-        <h1 style="display:flex;align-items:flex-start;gap:10px">
-          {#if isBucket}<span style="display:flex;padding-top:8px"><BucketIcon name={item.icon} size={18} color={item.color} /></span>{/if}
-          <div style="flex:1;min-width:0"><TitleField {item} save={patch} /></div>
-          {#if isBucket}<span class="state-badge" style="margin-top:8px">bucket</span>{/if}
+        <h1>
+          {#if isBucket}<span><BucketIcon name={item.icon} size={18} color={item.color} /></span>{/if}
+          <div><TitleField {item} save={patch} /></div>
+          {#if isBucket}<span class="state-badge">bucket</span>{/if}
         </h1>
 
-        <div class="item-actions">
-          <button class="btn small" onclick={() => {
-            navigator.clipboard?.writeText(`${location.origin}/${item.identifier}`);
-            toast("Link copied");
-          }}>
-            <Icon body={NAV.link} size={13} /><span>Copy link</span>
-          </button>
-          {#if !isBucket}
-            <button class="btn small" onclick={clone}>
-              <Icon body={NAV.clone} size={13} /><span>Clone</span>
+        <div class="byline">
+          <span title="Created {when(item.createdAt, true)}. Updated {when(item.updatedAt, true)}.">
+            Created {when(item.createdAt)}, updated {when(item.updatedAt)}
+          </span>
+          <div class="item-actions">
+            <button class="btn quiet small" onclick={() => {
+              navigator.clipboard?.writeText(`${location.origin}/${item.identifier}`);
+              toast("Link copied");
+            }}>
+              <Icon body={NAV.link} size={13} /><span>Copy link</span>
             </button>
-            <button class="btn small" onclick={split}>
-              <Icon body={NAV.split} size={13} /><span>Split</span>
+            <MediaButton {item} quiet />
+            {#if !isBucket}
+              <button class="btn quiet small" onclick={clone}>
+                <Icon body={NAV.clone} size={13} /><span>Clone</span>
+              </button>
+              <button class="btn quiet small" onclick={split}>
+                <Icon body={NAV.split} size={13} /><span>Split</span>
+              </button>
+            {/if}
+            <button class="btn quiet small" onclick={() => moveTo((s) => s.role === "rejected")}>
+              <Icon body={NAV.close} size={13} /><span>Reject</span>
             </button>
-          {/if}
-          <MediaButton {item} />
-          <button class="btn small" onclick={() => moveTo((s) => s.role === "rejected")}>Reject</button>
-          {#if isBucket && app.user.isAdmin}
-            <button class="btn small destructive" onclick={removeBucket}>Delete</button>
-          {/if}
-        </div>
-
-        <div style="display:flex;align-items:center;gap:8px;margin:12px 0 18px;font-size:12.5px;color:var(--muted)">
-          <span>Created on {when(item.createdAt, true)}</span>
-          <span class="rule-v" style="height:12px"></span>
-          <span>Updated on {when(item.updatedAt, true)}</span>
+            {#if isBucket && app.user.isAdmin}
+              <button class="btn quiet small warn" onclick={removeBucket}>
+                <Icon body={NAV.trash} size={13} /><span>Delete</span>
+              </button>
+            {/if}
+          </div>
         </div>
 
         <DescriptionField {item} save={patch} />
 
-        <div class="fields">
-          <div class="aside-field">
-            <span class="field-label">State</span>
-            <button class="aside-control" onclick={() => moveTo(null)}>
-              <StatePip role={item.stateRole} />
-              <span>{item.stateName}</span>
-              <Icon body={NAV.chevron} size={11} color="var(--faint)" />
-            </button>
-          </div>
-
-          {#snippet assignee()}
-            <div class="aside-field">
-              <span class="field-label">{isBucket ? "Owner" : "Assignee"}</span>
-              <button class="aside-control" onclick={pickAssignee}>
-                <Avatar name={item.assigneeName} />
-                <span>{item.assigneeName || "Unassigned"}</span>
-                <Icon body={NAV.chevron} size={11} color="var(--faint)" />
-              </button>
-            </div>
-          {/snippet}
-          {#snippet priority()}
-            <div class="aside-field">
-              <span class="field-label">Priority</span>
-              <button class="aside-control" onclick={pickPriority}>
-                <PriorityGlyph level={item.priority} />
-                <span>{PRIORITY[item.priority].name}</span>
-                <Icon body={NAV.chevron} size={11} color="var(--faint)" />
-              </button>
-            </div>
-          {/snippet}
-          {#if isBucket}{@render assignee()}{@render priority()}
-          {:else}{@render priority()}{@render assignee()}{/if}
-
-          {#if item.rejectReason}
-            <div class="aside-field" style="grid-column:1/-1">
-              <span class="field-label">Rejected as</span>
-              <div class="aside-value">
-                <span>{item.rejectReason}</span>
-                {#if item.rejectNote}<span class="explain">{item.rejectNote}</span>{/if}
-              </div>
-            </div>
-          {/if}
-
-          <div class="aside-field">
-            <span class="field-label">Reporter</span>
-            <div class="aside-value">
-              <Avatar name={item.reporterName} />
-              <a href="/users/{encodeURIComponent(item.reporterName)}">{item.reporterName}</a>
-            </div>
-          </div>
-
-          {#if isBucket}
-            <div class="aside-field">
-              <span class="field-label">Icon &amp; colour</span>
-              <IconPicker icon={item.icon} color={item.color} onpick={patch} />
-            </div>
-            <div class="aside-field" style="grid-column:1/-1">
-              <span class="field-label">Owning team</span>
-              <div class="aside-value">
-                <TeamMark team={team || { shortCode: item.teamShortCode }} />
-                <span>{team ? team.name : item.teamShortCode}</span>
-              </div>
-            </div>
-          {:else}
-            <div class="aside-field">
-              <span class="field-label">Bucket</span>
-              <div style="display:flex;gap:6px">
-                {#if item.bucketIdentifier}
-                  <a class="aside-control" href="/{item.bucketIdentifier}">
-                    <BucketIcon name={item.bucketIcon} size={13} color={item.bucketColor} />
-                    <span>{item.bucketTitle}</span>
-                    <span class="note">{item.bucketIdentifier}</span>
-                  </a>
-                  <button class="btn quiet" style="height:34px" aria-label="Change bucket"
-                          title="Change bucket" onclick={pickBucket}>
-                    <Icon body={NAV.pen} size={13} />
-                  </button>
-                {:else}
-                  <button class="aside-control" onclick={pickBucket}>
-                    <span>No bucket</span>
-                    <Icon body={NAV.chevron} size={11} color="var(--faint)" />
-                  </button>
-                {/if}
-              </div>
-            </div>
-          {/if}
-
-          <div class="aside-field">
-            <span class="field-label">Planned end</span>
-            <div class="aside-value">
-              <input class="bare" style="height:34px" type="date" aria-label="Planned end"
-                     value={item.plannedEnd || ""}
-                     onchange={(e) => patch({ plannedEnd: e.currentTarget.value })} />
-            </div>
-          </div>
-          <div class="aside-field">
-            <span class="field-label">Actual start</span>
-            <div class="aside-value">
-              {#if item.actualStart}<span class="mono">{when(item.actualStart)}</span>
-              {:else}<span class="dash">—</span>{/if}
-            </div>
-          </div>
-          <div class="aside-field">
-            <span class="field-label">Actual end</span>
-            <div class="aside-value">
-              {#if item.actualEnd}<span class="mono">{when(item.actualEnd)}</span>
-              {:else}<span class="dash">—</span>{/if}
-            </div>
-          </div>
-
-          <div class="aside-field" style="grid-column:1/-1">
-            <span class="field-label">Labels</span>
-            <LabelEditor labels={item.labels || []} bind:draft={labelDraft}
-                         onadd={(name) => withLabels(() => api.addLabel(item.id, name))}
-                         onremove={(name) => withLabels(() => api.removeLabel(item.id, name))} />
-          </div>
-        </div>
-
         {#if isBucket}
-          <div class="progress-block">
-            <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:8px">
-              <span class="big">{progress.done}</span>
-              <span class="of">/ {progress.total}</span>
-              <span class="ident" style="margin-left:auto">
-                {progress.total - progress.done} open, {progress.accepted || 0} accepted
-              </span>
+          <section class="part">
+            <div class="part-head">
+              <h2>Tickets</h2>
+              {#if progress.total}
+                <span>{progress.done} of {progress.total} done, {progress.accepted || 0} accepted</span>
+              {/if}
             </div>
-            <div class="progress">
-              <i style="width:{percent}%"></i>
-              <i class="accepted" style="width:{started}%"></i>
-            </div>
-            <div style="margin-top:8px">
-              <span class="ident">{plural((contents || []).length, "team")}</span>
-            </div>
-          </div>
-
-          <section style="margin:0 0 28px">
-            <div class="section-head"><span class="eyebrow">Tickets by team</span></div>
+            {#if progress.total}
+              <div class="progress">
+                <i style="width:{percent}%"></i>
+                <i class="accepted" style="width:{started}%"></i>
+              </div>
+            {/if}
             {#each contents || [] as g}
-              <div style="margin-bottom:4px">
-                <div style="display:flex;align-items:center;gap:8px;padding:8px 0">
-                  <TeamMark team={g.team} />
-                  <span style="color:var(--bright);font-size:12.5px">{g.team.name}</span>
-                  <span class="ident" style="margin-left:auto">
+              <div class="team-group">
+                <TeamMark team={g.team} />
+                <span>{g.team.name}</span>
+                {#if contents.length > 1}
+                  <span class="ident">
                     {g.items.filter((i) => i.stateRole === "final" || i.stateRole === "rejected").length}
                     / {g.items.length} done
                   </span>
-                </div>
-                {#each g.items as it}
-                  <div class="relation-row">
-                    <PriorityGlyph level={it.priority} />
-                    <a class="ident" style="width:84px;flex:0 0 84px" href="/{it.identifier}">
-                      {it.identifier}
-                    </a>
-                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px">
-                      {it.title}
-                    </span>
-                    <StateBadge name={it.stateName} role={it.stateRole} />
-                    <Avatar name={it.assigneeName} />
-                    <button class="btn quiet small" title="Remove from this bucket"
-                            onclick={() => removeContent(it)}>
-                      <Icon body={NAV.close} size={11} />
-                    </button>
-                  </div>
-                {/each}
+                {/if}
               </div>
+              {#each g.items as it}
+                <div class="relation-row">
+                  <PriorityGlyph level={it.priority} />
+                  <a class="ident" style="width:84px;flex:0 0 84px" href="/{it.identifier}">
+                    {it.identifier}
+                  </a>
+                  <span class="relation-title">{it.title}</span>
+                  <StateBadge name={it.stateName} role={it.stateRole} />
+                  <Avatar name={it.assigneeName} />
+                  <button class="btn quiet small" title="Remove from this bucket"
+                          aria-label="Remove {it.identifier} from this bucket" onclick={() => removeContent(it)}>
+                    <Icon body={NAV.close} size={11} />
+                  </button>
+                </div>
+              {/each}
             {:else}
-              <div class="explain">No tickets.</div>
+              <div class="part-empty">No tickets.</div>
             {/each}
           </section>
         {/if}
 
-        <section style="margin-top:28px">
-          <div class="section-head">
-            <span class="eyebrow">Relations</span>
-            <span class="ident">{(item.relations || []).length}</span>
-            <button class="btn quiet small" style="margin-left:auto" onclick={addRelation}>
+        <section class="part">
+          <div class="part-head">
+            <h2>Relations</h2>
+            <button class="btn quiet small" aria-label="Add relation" onclick={addRelation}>
               <Icon body={NAV.plus} size={11} /><span>Add</span>
             </button>
           </div>
           <RelationList relations={item.relations} onremove={(r) => guard(() => api.removeRelation(r.id))} />
-          {#if !item.relations?.length}
-            <div class="explain">No relations.</div>
-          {/if}
-        </section>
 
-        {#if item.pullRequests?.length || canLinkPull}
-          <section style="margin-top:28px">
-            <div class="section-head">
-              <span class="eyebrow">Pull requests</span>
-              <span class="ident">{item.pullRequests?.length || 0}</span>
+          {#if item.pullRequests?.length || canLinkPull}
+            <div class="part-head">
+              <h2>Pull requests</h2>
               {#if canLinkPull}
-                <button class="btn quiet small" style="margin-left:auto" onclick={addPullRequest}>
-                  <Icon body={NAV.plus} size={11} /><span>Link pull request</span>
+                <button class="btn quiet small" aria-label="Link pull request" onclick={addPullRequest}>
+                  <Icon body={NAV.plus} size={11} /><span>Link</span>
                 </button>
               {/if}
             </div>
             <PullRequestList pullRequests={item.pullRequests || []}
                              onremove={canLinkPull ? (p) => guard(() => api.removeManualPull(item.id, p.id)) : null} />
-          </section>
-        {/if}
+          {/if}
+        </section>
 
-        <section>
+        <section class="part">
           <div class="tabs">
             <button class="tab" class:on={tab === "comments"} onclick={() => (tab = "comments")}>
               <span>Comments</span><span class="count">{comments.length}</span>
@@ -491,56 +361,146 @@
             {#each comments as c}
               <div class="comment">
                 <Avatar name={c.authorName} size="comment" />
-                <div style="min-width:0;flex:1">
+                <div>
                   <div class="comment-meta">
                     <b><a href="/users/{c.authorName}">{c.authorName}</a></b>
                     <time>{when(c.createdAt, true)}</time>
-                    {#if c.updatedAt > c.createdAt}<span class="explain">edited</span>{/if}
-                    {#if c.authorId === app.user.id}
-                      <button class="btn quiet small" style="margin-left:auto"
-                              onclick={() => editComment(c)}>Edit</button>
-                    {/if}
-                    {#if c.authorId === app.user.id || app.user.isAdmin}
-                      <button class="btn quiet small" onclick={() => deleteComment(c)}>Delete comment</button>
-                    {/if}
+                    {#if c.updatedAt > c.createdAt}<span>edited</span>{/if}
                   </div>
                   <Markdown class="comment-body" {item} text={c.body} />
+                  {#if c.authorId === app.user.id || app.user.isAdmin}
+                    <div class="comment-tools">
+                      {#if c.authorId === app.user.id}
+                        <button class="btn quiet small" aria-label="Edit comment" onclick={() => editComment(c)}>
+                          <Icon body={NAV.pen} size={12} /><span>Edit</span>
+                        </button>
+                      {/if}
+                      <button class="btn quiet small" aria-label="Delete comment" onclick={() => deleteComment(c)}>
+                        <Icon body={NAV.trash} size={12} /><span>Delete</span>
+                      </button>
+                    </div>
+                  {/if}
                 </div>
               </div>
             {:else}
-              <div class="explain">No comments yet.</div>
+              <div class="part-empty">No comments yet.</div>
             {/each}
-            <div class="comment">
+            <div class="composer">
               <Avatar name={app.user.username} size="comment" />
-              <div style="flex:1">
-                <textarea class="input" rows="3" placeholder="Write a comment…"
+              <div>
+                <textarea rows="2" placeholder="Write a comment…" aria-label="Comment"
                           bind:value={newComment} use:pictures></textarea>
-                <button class="btn primary" disabled={posting} style="margin-top:8px" onclick={addComment}>Comment</button>
+                <div class="composer-foot">
+                  <button class="btn small {newComment.trim() ? 'primary' : 'quiet'}"
+                          disabled={posting || !newComment.trim()} onclick={addComment}>Comment</button>
+                </div>
               </div>
             </div>
           {:else}
             {#each history.events as e}
-              <div class="relation-row">
-                <span class="ident" style="width:70px;flex:0 0 70px">{e.seq}</span>
-                <span style="display:flex;align-items:center;gap:6px;width:150px">
-                  <Avatar name={e.actorName} />
-                  <span style="font-size:12.5px">{actorName(e)}</span>
-                  {#if e.agentName}
-                    <span class="explain" style="color:var(--accent)">agent: {e.agentName}</span>
-                  {/if}
-                </span>
-                <span class="field-label" style="width:90px">{fieldName(e)}</span>
-                <span style="flex:1;font-size:12.5px">
-                  {eventChange(e)}
-                </span>
-                <span class="ident">{when(e.at, true)}</span>
+              <div class="change">
+                {#if e.oldValue || e.newValue}<b>{fieldName(e)}</b> {eventChange(e)}
+                {:else}<b>{eventChange(e)}</b>{/if}
+                <small>
+                  {actorName(e)}, {when(e.at, true)}{#if e.agentName}, <span>agent: {e.agentName}</span>{/if}
+                </small>
               </div>
             {:else}
-              <div class="explain">No history.</div>
+              <div class="part-empty">No history.</div>
             {/each}
           {/if}
         </section>
       </div>
+
+      <aside class="detail-side">
+        <dl class="props">
+          <dt>State</dt>
+          <dd>
+            <button class="aside-control" onclick={() => moveTo(null)}>
+              <StatePip role={item.stateRole} />
+              <span>{item.stateName}</span>
+              <Icon body={NAV.chevron} size={11} color="var(--faint)" />
+            </button>
+          </dd>
+          {#if item.rejectReason}
+            <dt>Rejected as</dt>
+            <dd>
+              <div class="reason">
+                <span>{item.rejectReason}</span>
+                {#if item.rejectNote}<span class="none">{item.rejectNote}</span>{/if}
+              </div>
+            </dd>
+          {/if}
+          <dt>Priority</dt>
+          <dd>
+            <button class="aside-control" onclick={pickPriority}>
+              <PriorityGlyph level={item.priority} />
+              <span>{PRIORITY[item.priority].name}</span>
+              <Icon body={NAV.chevron} size={11} color="var(--faint)" />
+            </button>
+          </dd>
+          <dt>{isBucket ? "Owner" : "Assignee"}</dt>
+          <dd>
+            <button class="aside-control" onclick={pickAssignee}>
+              <Avatar name={item.assigneeName} />
+              <span>{item.assigneeName || "Unassigned"}</span>
+              <Icon body={NAV.chevron} size={11} color="var(--faint)" />
+            </button>
+          </dd>
+          <dt>Reporter</dt>
+          <dd>
+            <Avatar name={item.reporterName} />
+            <a href="/users/{encodeURIComponent(item.reporterName)}">{item.reporterName}</a>
+          </dd>
+          {#if isBucket}
+            <dt>Team</dt>
+            <dd>
+              <TeamMark team={team || { shortCode: item.teamShortCode }} size={20} />
+              <span>{team ? team.name : item.teamShortCode}</span>
+            </dd>
+            <dt>Icon</dt>
+            <dd><IconPicker icon={item.icon} color={item.color} onpick={patch} /></dd>
+          {:else}
+            <dt>Bucket</dt>
+            <dd>
+              {#if item.bucketIdentifier}
+                <a class="aside-control" href="/{item.bucketIdentifier}" title="{item.bucketIdentifier} {item.bucketTitle}">
+                  <BucketIcon name={item.bucketIcon} size={14} color={item.bucketColor} />
+                  <span>{item.bucketTitle}</span>
+                </a>
+                <button class="btn quiet" aria-label="Change bucket" title="Change bucket" onclick={pickBucket}>
+                  <Icon body={NAV.chevron} size={11} color="var(--faint)" />
+                </button>
+              {:else}
+                <button class="aside-control" onclick={pickBucket}>
+                  <span class="none">No bucket</span>
+                  <Icon body={NAV.chevron} size={11} color="var(--faint)" />
+                </button>
+              {/if}
+            </dd>
+          {/if}
+          <dt>Labels</dt>
+          <dd>
+            <LabelEditor labels={item.labels || []} bind:draft={labelDraft}
+                         onadd={(name) => withLabels(() => api.addLabel(item.id, name))}
+                         onremove={(name) => withLabels(() => api.removeLabel(item.id, name))} />
+          </dd>
+          <dt>Planned end</dt>
+          <dd>
+            <input class="bare" class:none={!item.plannedEnd} type="date" aria-label="Planned end" value={item.plannedEnd || ""}
+                   onchange={(e) => patch({ plannedEnd: e.currentTarget.value })} />
+          </dd>
+          <dt>Actual start</dt>
+          <dd>
+            {#if item.actualStart}<span>{when(item.actualStart)}</span>
+            {:else}<span class="none">None</span>{/if}
+          </dd>
+          {#if item.actualEnd}
+            <dt>Actual end</dt>
+            <dd><span>{when(item.actualEnd)}</span></dd>
+          {/if}
+        </dl>
+      </aside>
     </div>
   </div>
 {/if}
