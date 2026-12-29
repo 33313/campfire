@@ -5,6 +5,12 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.9.2 - 2026-12-29
+
+### Fixed
+
+- Markdown links around external images keep their destination and show the image description.
+
 ## v1.9.1 - 2026-12-29
 
 ### Fixed
