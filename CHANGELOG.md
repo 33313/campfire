@@ -5,6 +5,12 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.9.0 - 2026-12-29
+
+### Changed
+
+- The ticket and bucket pages show their fields in a box on the right. Dates and actions share one line under the title, Reject and Delete have icons, and the description uses the full width of its column. Edit and Delete sit under each comment, and the Comment button is available once there is text.
+
 ## v1.8.0 - 2026-12-28
 
 ### Added
