@@ -167,7 +167,7 @@ func run(args []string) error {
 		}
 		var last api.RestoreResult
 		for {
-			change, err := serve(cfg, *configPath, &last)
+			change, err := startServer(cfg, *configPath, &last)
 			if err != nil || change == nil {
 				return err
 			}
@@ -233,11 +233,23 @@ func check(cfg config.Config) error {
 	return nil
 }
 
-func serve(cfg config.Config, configPath string, last *api.RestoreResult) (change func() error, err error) {
+func startServer(cfg config.Config, configPath string, last *api.RestoreResult) (func() error, error) {
 	db, err := open(cfg)
 	if err != nil {
 		return nil, err
 	}
+	listener, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	return serve(ctx, cfg, configPath, db, listener, newRestarts(last))
+}
+
+func serve(parent context.Context, cfg config.Config, configPath string, db *store.DB, listener net.Listener, changes *restarts) (func() error, error) {
+	defer listener.Close()
 	defer db.Close()
 
 	bus := stream.NewBus()
@@ -271,27 +283,9 @@ func serve(cfg config.Config, configPath string, last *api.RestoreResult) (chang
 	apiServer.Snapshots = api.Snapshots{Snapshots: cfg.Snapshots,
 		Take: func(ctx context.Context) (backup.Snapshot, error) { return takeSnapshot(ctx, cfg, db) }}
 	apiServer.Updates = updates.New(buildVersion())
-	changes := make(chan func() error, 1)
-	var changeMu sync.Mutex
-	apiServer.Snapshots.LastRestore = *last
+	apiServer.Snapshots.LastRestore = *changes.last
 	apiServer.Snapshots.Restore = func(ctx context.Context, path string, missing []int64, id string) error {
-		if !changeMu.TryLock() {
-			return errors.New("a restart is already pending")
-		}
-		install, err := prepareRestore(ctx, cfg, path, missing)
-		if err != nil {
-			changeMu.Unlock()
-			return err
-		}
-		changes <- func() error {
-			err := install()
-			*last = api.RestoreResult{ID: id, Success: err == nil}
-			if err != nil {
-				log.Printf("restoring %s failed: %v", path, err)
-			}
-			return errRestored
-		}
-		return nil
+		return changes.restore(ctx, cfg, path, missing, id)
 	}
 	exe, updateErr := updates.Executable(buildVersion())
 	svc.AutomaticUpdatesDefault = cfg.Updates.Automatic
@@ -302,40 +296,14 @@ func serve(cfg config.Config, configPath string, last *api.RestoreResult) (chang
 		apiServer.UpdateUnavailable = updateErr.Error()
 	} else {
 		apiServer.InstallUpdate = func(ctx context.Context) error {
-			if !changeMu.TryLock() {
-				return errors.New("a restart is already pending")
-			}
-			status := apiServer.Updates.Status()
-			if !status.Newer || status.Error != "" {
-				changeMu.Unlock()
-				return errors.New("no new release is ready to install")
-			}
-			staged, err := updates.Stage(ctx, exe, status.Latest.Version)
-			if err != nil {
-				changeMu.Unlock()
-				return err
-			}
-			changes <- func() error { return installAndRestart(exe, staged) }
-			return nil
+			return changes.update(ctx, exe, apiServer.Updates)
 		}
 	}
 	apiServer.Data = api.Data{Database: cfg.Database, Config: configPath, Snapshots: cfg.Snapshots.Dir,
 		MovesSnapshots: movesSnapshots(cfg),
 		Fixed:          os.Getenv("CAMPFIRE_CONTAINER") != "",
 		Move: func(dir string) error {
-			if err := checkMoveTarget(cfg, configPath, dir); err != nil {
-				return err
-			}
-			if !changeMu.TryLock() {
-				return errors.New("a restart is already pending")
-			}
-			changes <- func() error {
-				if err := moveData(cfg, configPath, dir); err != nil {
-					log.Printf("moving the data to %s failed; still using %s: %v", dir, filepath.Dir(cfg.Database), err)
-				}
-				return errRestart
-			}
-			return nil
+			return changes.move(cfg, configPath, dir)
 		}}
 	mux.Handle("/api/", apiServer)
 	if cfg.MCP.Enabled {
@@ -366,52 +334,51 @@ func serve(cfg config.Config, configPath string, last *api.RestoreResult) (chang
 	stopChecks := startIntegrityChecks(cfg, db)
 	defer stopChecks()
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, cancel := context.WithCancel(parent)
+	var workers sync.WaitGroup
+	defer workers.Wait()
 	defer cancel()
-
-	go apiServer.PollForges(ctx)
-	go apiServer.PollManualPulls(ctx)
+	workers.Go(func() { apiServer.PollForges(ctx) })
+	workers.Go(func() { apiServer.PollManualPulls(ctx) })
 	if cfg.Updates.Check {
-		go apiServer.Updates.Run(ctx, func() {
-			status := apiServer.Updates.Status()
-			if !status.Newer || status.Error != "" || apiServer.InstallUpdate == nil {
-				return
-			}
-			if on, err := svc.AutomaticUpdates(ctx); err != nil {
-				log.Printf("automatic update: %v", err)
-			} else if on {
-				if err := apiServer.InstallUpdate(ctx); err != nil {
-					log.Printf("automatic update: %v", err)
+		workers.Go(func() {
+			apiServer.Updates.Run(ctx, func() {
+				status := apiServer.Updates.Status()
+				if !status.Newer || status.Error != "" || apiServer.InstallUpdate == nil {
+					return
 				}
-			}
+				if on, err := svc.AutomaticUpdates(ctx); err != nil {
+					log.Printf("automatic update: %v", err)
+				} else if on {
+					if err := apiServer.InstallUpdate(ctx); err != nil {
+						log.Printf("automatic update: %v", err)
+					}
+				}
+			})
 		})
 	} else {
 		log.Print("update check is off")
 	}
 
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		select {
-		case <-ctx.Done():
-		case change = <-changes:
-		}
-		shutdown, done := context.WithTimeout(context.Background(), 5*time.Second)
-		defer done()
-		if srv.Shutdown(shutdown) != nil {
-			srv.Close()
-		}
-	}()
-
-	listener, err := net.Listen("tcp", srv.Addr)
-	if err != nil {
-		return nil, err
-	}
 	log.Printf("campfire %s listening on http://%s (data: %s)", buildVersion(), listener.Addr(), cfg.Database)
-	if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(listener) }()
+	var change func() error
+	select {
+	case err := <-served:
+		return nil, err
+	case <-ctx.Done():
+	case change = <-changes.ready:
+	}
+	cancel()
+	shutdown, done := context.WithTimeout(context.Background(), 5*time.Second)
+	defer done()
+	if srv.Shutdown(shutdown) != nil {
+		srv.Close()
+	}
+	if err := <-served; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return nil, err
 	}
-	<-stopped
 	log.Print("stopped")
 	return change, nil
 }

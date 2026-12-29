@@ -379,7 +379,7 @@ match.
 
 | Path | What is there |
 |---|---|
-| `main.go`, `backup.go`, `restart_*.go` | The command: serve, init, check, snapshot, restore, version, and the restart after an update. |
+| `main.go`, `backup.go`, `restarts.go`, `restart_*.go` | The command: serve, init, check, snapshot, restore, version, and the restart after an update. |
 | `internal/store` | The schema, migrations and shared queries. One SQLite file behind a single writer and a read pool. |
 | `internal/csql` | CSQL, the filter language: parser, printer and compiler to SQL. `testdata/corpus.json` is what it and the client's parser must both say. |
 | `internal/core` | The application. Every operation exists here once, behind one permission check and one validation. |

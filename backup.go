@@ -25,23 +25,12 @@ func startSnapshots(cfg config.Config, db *store.DB) func() {
 		log.Printf("snapshots: %v", err)
 		return func() {}
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	ticker := time.NewTicker(interval)
-	go func() {
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if _, err := takeSnapshot(ctx, cfg, db); err != nil {
-					log.Printf("snapshot failed: %v", err)
-				}
-			}
-		}
-	}()
 	log.Printf("snapshots every %s into %s, keeping %d", interval, cfg.Snapshots.Dir, cfg.Snapshots.Keep)
-	return cancel
+	return startPeriodic(interval, func(ctx context.Context) {
+		if _, err := takeSnapshot(ctx, cfg, db); err != nil {
+			log.Printf("snapshot failed: %v", err)
+		}
+	})
 }
 
 func startReplica(cfg config.Config, db *store.DB) (func(), error) {
@@ -65,22 +54,36 @@ func startReplica(cfg config.Config, db *store.DB) (func(), error) {
 }
 
 func startIntegrityChecks(cfg config.Config, db *store.DB) func() {
+	return startPeriodic(time.Hour, func(context.Context) {
+		if err := db.CheckIntegrity(); err != nil {
+			log.Printf("INTEGRITY: %v", withRecoveryAdvice(cfg, err))
+		}
+	})
+}
+
+func startPeriodic(interval time.Duration, run func(context.Context)) func() {
 	ctx, cancel := context.WithCancel(context.Background())
-	ticker := time.NewTicker(time.Hour)
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := db.CheckIntegrity(); err != nil {
-					log.Printf("INTEGRITY: %v", withRecoveryAdvice(cfg, err))
+				if ctx.Err() != nil {
+					return
 				}
+				run(ctx)
 			}
 		}
 	}()
-	return cancel
+	return func() {
+		cancel()
+		<-stopped
+	}
 }
 
 func takeSnapshot(ctx context.Context, cfg config.Config, db *store.DB) (backup.Snapshot, error) {
