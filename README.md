@@ -322,6 +322,8 @@ The app updates live over server-sent events on `/api/stream`. Behind a proxy:
 2. **Set the idle read timeout above 20 seconds**, the heartbeat interval.
 3. **Allow one open connection per active browser tab**, plus headroom. The default limit of 1024
    file descriptors gets tight at a few hundred.
+4. **Pass on the client's address** in `X-Forwarded-For`. Campfire uses the last address in it to
+   keep a flood of sign-in attempts from one address from delaying everyone else.
 
 ```nginx
 location /api/stream {
@@ -337,6 +339,7 @@ location / {
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 }
 ```
 

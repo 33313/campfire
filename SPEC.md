@@ -90,6 +90,11 @@ can create accounts or issue invitations and password resets. No operation requi
 Accounts require a password and a unique username. Email, avatar and TOTP two-factor authentication
 are optional. The server limits repeated sign-in attempts.
 
+Everything that checks or sets a password shares one limit on how many are hashed at once. The rest
+wait their turn for up to 5 seconds, shared fairly between network addresses, and are then asked to
+try again. Known and unknown usernames MUST get the same treatment. Hashing happens outside write
+transactions. What was checked before it is checked again in the transaction.
+
 ### 5.2 Roles
 
 Every authenticated user can read boards and items and comment on any item, including outside

@@ -1,0 +1,3 @@
+kind: Security
+body: A flood of sign-in attempts can no longer use up the server's memory, and creating an account or changing a password no longer makes other people's saves wait.
+time: 2026-12-29T23:03:19.253540561+01:00
