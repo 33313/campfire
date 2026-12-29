@@ -427,6 +427,8 @@ Client paths below are relative to [internal/web/src](internal/web/src).
   `lib/stream.svelte.js` to `onNotify` subscribers and `lib/catalog.svelte.js`.
 - `lib/api.js` handles HTTP and caching. For item and comment writes use `mediaWrites` in
   `lib/uploads.svelte.js` so drafts, retries and unused files are handled.
+- The board and backlog share loading, filtering and selection in `lib/listing.svelte.js`, and
+  dragging in `lib/drag.svelte.js`.
 - Reusable controls live in `components/`, modal bodies in `dialogs/`. `main.js` loads fonts,
   then `base.css` for tokens and shared controls, `board.css` for columns, cards and dragging
   on the board and backlog, then `style.css` for other screens, animations and overrides.
