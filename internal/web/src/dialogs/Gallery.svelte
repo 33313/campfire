@@ -3,7 +3,8 @@
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
-  import { failure, openModal, toast } from "../lib/ui.svelte.js";
+  import { failure, openModal } from "../lib/ui.svelte.js";
+  import { copy } from "../lib/clipboard.js";
   import { when } from "../lib/format.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { acceptedName, insert, queue, transfers } from "../lib/uploads.svelte.js";
@@ -77,10 +78,6 @@
       await api.deleteMedia([f.id], !!used);
       transfers.revision++;
     } catch (err) { failure(err); }
-  }
-  async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast("Copied"); }
-    catch { window.prompt("Copy this text", text); }
   }
 </script>
 

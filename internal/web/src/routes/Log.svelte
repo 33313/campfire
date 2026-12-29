@@ -3,7 +3,8 @@
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
-  import { openModal, toast, failure } from "../lib/ui.svelte.js";
+  import { openModal, failure } from "../lib/ui.svelte.js";
+  import { copy } from "../lib/clipboard.js";
   import { userOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
@@ -92,9 +93,9 @@
   }
 
   function exportRows() {
-    navigator.clipboard?.writeText(events.map((e) => [e.seq, e.at, e.actorName,
-      e.itemIdentifier, e.field, e.oldValue, e.newValue, e.teamShortCode].join("\t")).join("\n"));
-    toast(`${events.length} rows copied`);
+    copy(events.map((e) => [e.seq, e.at, e.actorName,
+      e.itemIdentifier, e.field, e.oldValue, e.newValue, e.teamShortCode].join("\t")).join("\n"),
+      `${events.length} rows copied`);
   }
 
 </script>

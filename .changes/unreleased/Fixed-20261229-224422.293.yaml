@@ -1,0 +1,3 @@
+kind: Fixed
+body: '"Copied" appears only when the text reached the clipboard. Copying also works over plain HTTP, and if the browser refuses, the text is shown selected so you can copy it yourself.'
+time: 2026-12-29T22:44:22.293402394+01:00
