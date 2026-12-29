@@ -86,8 +86,22 @@ func (s *Service) DeleteItem(ctx context.Context, a Actor, itemID int64) error {
 		if err != nil {
 			return err
 		}
+		name := it.Identifier + " " + it.Title
+		tickets, _, err := store.ListItems(ctx, t.Tx, store.ItemFilter{BucketIDs: []int64{it.ID}}, "", -1)
+		if err != nil {
+			return err
+		}
+		for _, ticket := range tickets {
+			ticket.BucketID, ticket.UpdatedAt = 0, t.now
+			if err := store.UpdateItem(ctx, t.Tx, &ticket); err != nil {
+				return err
+			}
+			if err := t.logField(ctx, ticket, "bucket", name, "0"); err != nil {
+				return err
+			}
+		}
 		if err := t.log(ctx, store.Event{Kind: store.EvItemDeleted, Entity: "item",
-			EntityID: it.ID, TeamID: it.TeamID, OldValue: it.Identifier + " " + it.Title}); err != nil {
+			EntityID: it.ID, TeamID: it.TeamID, OldValue: name}); err != nil {
 			return err
 		}
 		return store.DeleteItem(ctx, t.Tx, itemID)

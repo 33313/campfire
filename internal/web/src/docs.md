@@ -91,7 +91,8 @@ uploaded under a prefix, offered as `prefix.name`. Only their stroked shapes are
   filter or a link still reaches them.
 - A bucket has its own state. It doesn't complete when its tickets do.
 - Buckets are not shown on the board. In the backlog they are hidden unless **Show buckets** is on.
-- Buckets can't be deleted. Reject one as *cancelled* instead.
+- To close a bucket without finishing it, reject it as *cancelled*. Only an instance administrator
+  can delete one. Its tickets stay, without a bucket.
 
 ## Board and backlog
 
