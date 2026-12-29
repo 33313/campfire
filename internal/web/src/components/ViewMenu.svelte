@@ -1,7 +1,8 @@
 <script>
 
-  import { untrack } from "svelte";
+  import { untrack, tick } from "svelte";
   import { editView, deleteView } from "../lib/views.js";
+  import { rememberFocus } from "../lib/focus.js";
 
   let { view, x, y, onclose } = $props();
 
@@ -9,6 +10,7 @@
   let el = $state(null);
 
   $effect(() => {
+    const returnFocus = rememberFocus();
     el.querySelector("button").focus();
     const away = (e) => { if (!el?.contains(e.target)) onclose(); };
     const key = (e) => e.key === "Escape" && onclose();
@@ -17,13 +19,15 @@
     return () => {
       removeEventListener("pointerdown", away, true);
       removeEventListener("keydown", key);
+      returnFocus();
     };
   });
 
   const top = $derived(Math.min(y, innerHeight - 110));
 
-  function run(fn) {
+  async function run(fn) {
     onclose();
+    await tick();
     fn(target);
   }
 </script>

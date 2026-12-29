@@ -172,6 +172,8 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
 - **Quiet actions:** in item detail, actions are an icon and a word without a box or fill. Delete on
   a bucket turns `alert` on hover. The Comment button takes the `accent` fill only once there is text
   to send, without moving.
+- **Dialogs:** announce the title as the name. Keep keyboard focus out of the page behind and return
+  it to the trigger on closing, or next to where the trigger was. The upload panel stays usable.
 - **Destructive dialogs:** use a 1px `alert` edge and state the consequence in the footer.
 - **Menus and suggestions:** use `surface` with a 1px `border-strong` edge.
 

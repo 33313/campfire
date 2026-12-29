@@ -5,6 +5,7 @@
   import { api } from "../lib/api.js";
   import { navigate } from "../lib/router.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
+  import { rememberFocus } from "../lib/focus.js";
   import { moveMany, applyToAll } from "../lib/bulk.js";
   import { assigneeOptions, priorityOptions, bucketOptions } from "../lib/options.js";
   import { ranked } from "../lib/matches.js";
@@ -55,6 +56,7 @@
   }
 
   $effect(() => {
+    const returnFocus = rememberFocus();
     el.querySelector("button").focus();
     const away = (e) => { if (!el?.contains(e.target)) onclose(); };
     const key = (e) => e.key === "Escape" && onclose();
@@ -64,6 +66,7 @@
       clearTimeout(wait);
       removeEventListener("pointerdown", away, true);
       removeEventListener("keydown", key);
+      returnFocus();
     };
   });
 
@@ -80,6 +83,7 @@
 
   async function run(fn) {
     onclose();
+    await tick();
     if (await fn()) onapplied();
   }
 
