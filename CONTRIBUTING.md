@@ -7,8 +7,8 @@ Building, testing, the comment lint and the package map are in the [README](READ
 Run `npm run dev` in the checkout to try local changes. Sign in as `maya` (admin) or
 `priya`, `jonas`, `tomas` or `ellen` (members) with the password printed in the terminal.
 The team, tickets, buckets and saved views come from [dev/data.js](dev/data.js).
-Two worktrees can run side by side. Use separate browser profiles for simultaneous logins
-because cookies are shared across ports.
+Each run uses its own `.localhost` hostname so worktrees can run side by side without
+sharing login cookies. If your browser cannot resolve it, use `127.0.0.1` with the same port.
 
 ## README previews
 

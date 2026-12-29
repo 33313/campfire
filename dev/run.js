@@ -52,7 +52,11 @@ try {
     await capture.prepare(dir, mock);
     await capture.render(await start(), mock, process.argv[2]);
   } else {
-    console.log(`\nOpen ${base}/t/${mock.team.id}/board\nSign in as ${people[0].name} with password: ${PASSWORD}\nCtrl+C stops Campfire and removes the sample data.\n`);
+    const board = new URL(`/t/${mock.team.id}/board`, base);
+    board.hostname = `campfire-${board.port}.localhost`;
+    console.log(`\nOpen ${board}`);
+    console.log(`Sign in as ${people[0].name} with password ${PASSWORD}`);
+    console.log("Ctrl+C stops Campfire and removes the sample data.\n");
     await closed;
   }
 } finally {

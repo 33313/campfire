@@ -76,10 +76,11 @@ async function card(name, title, text, images, hero = false) {
 async function filter(page, query) {
   await page.getByRole("button", { name: "</>" }).click();
   await page.getByRole("combobox").fill(query);
+  const filtered = page.waitForResponse("**/api/teams/*/board?*");
   await page.keyboard.press("Enter");
-  await page.waitForTimeout(300);
+  await filtered;
   await page.getByRole("button", { name: "</>" }).click();
-  await page.waitForTimeout(500);
+  await page.getByRole("combobox").waitFor({ state: "hidden" });
 }
 
 async function setTheme(selected) {
@@ -153,7 +154,7 @@ function cards({ team, item, shop }) {
       const changes = await crop("/log", { viewport: { width: 900, height: 860 }, from: "table", size: [676, 287], width: 676, height: 286,
         before: async (page) => {
           await page.getByRole("button", { name: "Agent", exact: true }).click();
-          await page.waitForTimeout(500);
+          await page.getByText("End of the log.").waitFor();
         } });
       await card("agents", "Work with an AI assistant", "It can create and update tickets through MCP or the API.",
         `<div class="prompt"><small>Message to your assistant</small>${agent.prompt}</div>${place(changes, 36, 216, 568)}`);
