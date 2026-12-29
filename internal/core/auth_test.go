@@ -1,9 +1,12 @@
 package core
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -229,12 +232,174 @@ func TestTOTPGatesSignIn(t *testing.T) {
 	if !res.TOTPRequired || res.Token != "" {
 		t.Fatal("a session was issued without the second factor")
 	}
+	next := f.Clock() + int64(30*time.Second/time.Microsecond)
+	f.Clock = func() int64 { return next }
 	res, err = f.SignIn(f.ctx, "root", "correct horse battery", totpNow(t, secret, f))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Token == "" {
 		t.Fatal("the correct code did not produce a session")
+	}
+}
+
+func TestSettingAPasswordEndsThatAccountsResetLinks(t *testing.T) {
+	f := newFixture(t)
+	marta, sam := f.user("marta"), f.user("sam")
+	reset := func(a Actor) string {
+		t.Helper()
+		link, err := f.CreatePasswordReset(f.ctx, f.admin, a.UserID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return link.Token
+	}
+	redeem := func(token, username, password string) error {
+		_, err := f.RedeemInvitation(f.ctx, token, username, password)
+		return err
+	}
+	invite, err := f.CreateInvitation(f.ctx, f.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	others := reset(sam)
+
+	used, unused := reset(marta), reset(marta)
+	if err := redeem(used, "", "a whole new passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, redeem(unused, "", "from an old link"), CodeNotFound)
+
+	unused = reset(marta)
+	if err := f.ChangePassword(f.ctx, marta, "a whole new passphrase", "yet another passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, redeem(unused, "", "from an old link"), CodeNotFound)
+	if _, err := f.SignIn(f.ctx, "marta", "yet another passphrase", ""); err != nil {
+		t.Fatalf("the last password set does not work: %v", err)
+	}
+
+	if err := redeem(others, "", "a whole new passphrase"); err != nil {
+		t.Fatalf("someone else's reset link ended too: %v", err)
+	}
+	if err := redeem(invite.Token, "jo", "a perfectly fine passphrase"); err != nil {
+		t.Fatalf("an invitation ended too: %v", err)
+	}
+}
+
+func TestA2FACodeWorksOnce(t *testing.T) {
+	const password, wrong, start = "correct horse battery", "wrong password here", int64(1_800_000_000)
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	var f *fixture
+	now := start
+	open := func() {
+		db, err := store.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f = &fixture{t: t, ctx: t.Context(), Service: New(db)}
+		f.Clock = func() int64 { return now * 1_000_000 }
+	}
+	open()
+	defer func() { f.DB.Close() }()
+	u, err := f.Bootstrap(f.ctx, "root", password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := Actor{UserID: u.ID}
+	secret, _, err := f.SetupTOTP(f.ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codeAt := func(at int64) string {
+		t.Helper()
+		code, err := auth.TOTPCode(secret, time.Unix(at, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return code
+	}
+	signIn := func(password, code string) error {
+		_, err := f.SignIn(f.ctx, "root", password, code)
+		return err
+	}
+
+	if err := f.EnableTOTP(f.ctx, root, secret, codeAt(start-30)); err != nil {
+		t.Fatalf("setting up with the previous code: %v", err)
+	}
+	requireCode(t, signIn(password, codeAt(start-30)), CodeUnauthenticated)
+	requireCode(t, f.EnableTOTP(f.ctx, root, secret, codeAt(start-30)), CodeInvalid)
+
+	unknown, usedUp := signIn(wrong, codeAt(start)), signIn(wrong, codeAt(start-30))
+	if unknown.Error() != usedUp.Error() {
+		t.Fatalf("without the password a used code answers %q and a fresh one %q", usedUp, unknown)
+	}
+	if err := signIn(password, codeAt(start)); err != nil {
+		t.Fatalf("a wrong password used up the code: %v", err)
+	}
+
+	f.DB.Close()
+	open()
+	requireCode(t, signIn(password, codeAt(start)), CodeUnauthenticated)
+
+	if err := signIn(password, codeAt(start+30)); err != nil {
+		t.Fatalf("the next code: %v", err)
+	}
+	for _, now = range []int64{start, start + 30, start + 60} {
+		requireCode(t, signIn(password, codeAt(start+30)), CodeUnauthenticated)
+	}
+	requireCode(t, signIn(password, codeAt(start)), CodeUnauthenticated)
+	if err := signIn(password, codeAt(start+60)); err != nil {
+		t.Fatalf("the code after the reused one: %v", err)
+	}
+}
+
+func TestOneCodeGivesOneSessionWhenUsedTwiceAtOnce(t *testing.T) {
+	f := newFixture(t)
+	secret, _, err := f.SetupTOTP(f.ctx, f.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Clock = func() int64 { return 1_800_000_000_000_000 }
+	if err := f.EnableTOTP(f.ctx, f.admin, secret, totpNow(t, secret, f)); err != nil {
+		t.Fatal(err)
+	}
+	f.Clock = func() int64 { return 1_800_000_030_000_000 }
+	code := totpNow(t, secret, f)
+	results := make(chan error, 4)
+	for range cap(results) {
+		go func() {
+			_, err := f.SignIn(f.ctx, "root", "correct horse battery", code)
+			results <- err
+		}()
+	}
+	sessions := 0
+	for range cap(results) {
+		if err := <-results; err == nil {
+			sessions++
+		} else {
+			requireCode(t, err, CodeUnauthenticated)
+		}
+	}
+	if sessions != 1 {
+		t.Fatalf("one code opened %d sessions", sessions)
+	}
+}
+
+func TestANew2FASecretStartsWithUnusedCodes(t *testing.T) {
+	f := newFixture(t)
+	f.Clock = func() int64 { return 1_800_000_000_000_000 }
+	for range 2 {
+		secret, _, err := f.SetupTOTP(f.ctx, f.admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.EnableTOTP(f.ctx, f.admin, secret, totpNow(t, secret, f)); err != nil {
+			t.Fatalf("setting up 2FA: %v", err)
+		}
+		if err := f.DisableTOTP(f.ctx, f.admin, "correct horse battery"); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

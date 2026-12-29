@@ -136,13 +136,37 @@ func CountUsers(ctx context.Context, q Q) (int, error) {
 }
 
 func SetPassword(ctx context.Context, q Q, userID int64, hash string) error {
-	_, err := q.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
+	if _, err := q.ExecContext(ctx,
+		`UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx,
+		`DELETE FROM one_time_links WHERE kind = 'reset' AND user_id = ?`, userID)
 	return err
 }
 
 func SetTOTPSecret(ctx context.Context, q Q, userID int64, secret string) error {
-	_, err := q.ExecContext(ctx, `UPDATE users SET totp_secret = ? WHERE id = ?`, null(secret), userID)
+	_, err := q.ExecContext(ctx, `
+		UPDATE users SET totp_secret = ?1,
+			totp_step = CASE WHEN totp_secret IS ?1 THEN totp_step ELSE 0 END
+		WHERE id = ?2`, null(secret), userID)
 	return err
+}
+
+func UseTOTPStep(ctx context.Context, q Q, userID, step int64) error {
+	res, err := q.ExecContext(ctx,
+		`UPDATE users SET totp_step = ?1 WHERE id = ?2 AND totp_step < ?1`, step, userID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func SetProfile(ctx context.Context, q Q, userID int64, email, avatar, bio string) error {

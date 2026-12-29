@@ -69,6 +69,18 @@ func requireUnchanged(ctx context.Context, t *wtx, was store.User) error {
 	return nil
 }
 
+func useCode(ctx context.Context, t *wtx, userID int64, secret, code string, refused Code) error {
+	step, ok := auth.MatchTOTP(secret, code, time.UnixMicro(t.now))
+	if !ok {
+		return errf(refused, "that code is not right")
+	}
+	err := store.UseTOTPStep(ctx, t.Tx, userID, step)
+	if errors.Is(err, store.ErrNotFound) {
+		return errf(refused, "a code works only once; wait for the next one")
+	}
+	return err
+}
+
 func (s *Service) SignIn(ctx context.Context, username, password, code string) (SignInResult, error) {
 	if len(username) > maxPassword || len(password) > maxPassword {
 		return SignInResult{}, errf(CodeUnauthenticated, "wrong username or password")
@@ -105,19 +117,19 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 	if err != nil || !ok || unknown {
 		return SignInResult{}, errf(CodeUnauthenticated, "wrong username or password")
 	}
-	if u.TOTPSecret != "" {
-		if strings.TrimSpace(code) == "" {
-			return SignInResult{TOTPRequired: true}, nil
-		}
-		if !auth.VerifyTOTP(u.TOTPSecret, code, time.UnixMicro(now)) {
-			return SignInResult{}, errf(CodeUnauthenticated, "that code is not right")
-		}
+	if u.TOTPSecret != "" && strings.TrimSpace(code) == "" {
+		return SignInResult{TOTPRequired: true}, nil
 	}
 
 	var out SignInResult
 	err = s.write(ctx, Actor{}, func(t *wtx) error {
 		if err := requireUnchanged(ctx, t, u); err != nil {
 			return err
+		}
+		if u.TOTPSecret != "" {
+			if err := useCode(ctx, t, u.ID, u.TOTPSecret, code, CodeUnauthenticated); err != nil {
+				return err
+			}
 		}
 		token, hash, err := auth.NewToken()
 		if err != nil {
@@ -254,11 +266,11 @@ func (s *Service) EnableTOTP(ctx context.Context, a Actor, secret, code string) 
 	if err := requireUser(a); err != nil {
 		return err
 	}
-	if !auth.VerifyTOTP(secret, code, time.UnixMicro(s.Clock())) {
-		return errf(CodeInvalid, "that code is not right")
-	}
 	return s.write(ctx, a, func(t *wtx) error {
 		if err := store.SetTOTPSecret(ctx, t.Tx, a.UserID, secret); err != nil {
+			return err
+		}
+		if err := useCode(ctx, t, a.UserID, secret, code, CodeInvalid); err != nil {
 			return err
 		}
 		return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",

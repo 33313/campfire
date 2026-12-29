@@ -294,7 +294,9 @@ Your role can differ from team to team.
 
 Click your name at the foot of the sidebar to open your profile: picture, email and bio. Its
 **Settings** opens *Account*: your password, 2FA (an authenticator app code at sign-in) and
-agent tokens.
+agent tokens. Each 2FA code works once. To sign in again right away, wait for the next one. Changing
+your password signs you out in other browsers and ends any unused password reset links. Agent
+tokens keep working.
 
 ### Team settings
 
