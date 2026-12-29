@@ -1,0 +1,3 @@
+kind: Fixed
+body: Deleting a bucket that still has tickets works. The tickets stay, without a bucket.
+time: 2026-12-29T22:43:37.735961159+01:00

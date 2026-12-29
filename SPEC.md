@@ -167,7 +167,7 @@ removal only. Record the change on the ticket.
 
 The client uses the ordinary state picker to reject a bucket, with `cancelled` preselected.
 Hard deletion is restricted to instance administrators. The client confirms deletion with counts
-of affected tickets and teams.
+of affected tickets and teams. Deleting a bucket keeps its tickets and removes them from it.
 
 ### 6.5 Cloning, splitting and bulk edits
 
