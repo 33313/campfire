@@ -41,7 +41,7 @@ async function request(method, path, body, signal, extra = "") {
     throw new ApiError(res.status, parsed);
   }
   const tag = res.headers.get("ETag");
-  if (tag && method === "GET" && !path.includes("&cursor=")) remember(path, { tag, text });
+  if (tag && method === "GET" && !/&(cursor|before)=(?!0)/.test(path)) remember(path, { tag, text });
   return parsed;
 }
 
@@ -80,6 +80,9 @@ function filterQuery(filter = {}, { cursor, limit } = {}) {
 }
 
 const loadedQuery = (loaded = []) => loaded.map((l) => `&loaded=${l}`).join("");
+
+const recent = (path, limit, { from, before }) =>
+  get(`${path}?limit=${limit}${before ? `&before=${before}` : ""}`, undefined, from ? `&from=${from}` : "");
 
 export const api = {
   getInstance: () => get("/api/instance"),
@@ -172,7 +175,8 @@ export const api = {
   removeLabel: (id, name) => del(`/api/items/${id}/labels/${encodeURIComponent(name)}`),
   addRelation: (id, toId, kind) => post(`/api/items/${id}/relations`, { toId, kind }),
   removeRelation: (id) => del(`/api/relations/${id}`),
-  listComments: (id, after = 0) => get(`/api/items/${id}/comments?after=${after}&limit=200`),
+  listComments: (id, span = {}) => recent(`/api/items/${id}/comments`, 200, span),
+  getItemHistory: (id, span = {}) => recent(`/api/items/${id}/history`, 100, span),
   addComment: (id, body) => post(`/api/items/${id}/comments`, body),
   updateComment: (id, body) => patch(`/api/comments/${id}`, body),
   deleteComment: (id) => del(`/api/comments/${id}?media=1`),

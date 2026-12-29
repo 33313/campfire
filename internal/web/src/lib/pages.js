@@ -46,8 +46,10 @@ export function createPager(reload) {
 
   async function during(load) {
     begun++;
-    const mine = (loading = load());
-    try { return await mine; } finally { if (loading === mine) loading = null; }
+    const mine = load();
+    const all = (loading = Promise.allSettled([loading, mine]));
+    all.then(() => { if (loading === all) loading = null; });
+    return mine;
   }
 
   async function next(fetch) {

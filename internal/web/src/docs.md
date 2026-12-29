@@ -57,6 +57,7 @@ use, then connecting your own tools.
 
 - **Comments** use Markdown. Anyone signed in can comment on any item.
 - **History** lists every change to the item: who, when, and the old and new value.
+- An item with many comments or changes opens with the newest. **Load older** brings in the rest.
 - **Relations** link two items: *blocks* or *blocked by*, *follows up* or *followed up by*,
   *duplicates* or *duplicated by*, and *relates to*. Each shows on both items, the right way round,
   and in the preview. They are for reference and don't block any move.

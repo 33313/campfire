@@ -1,12 +1,11 @@
 <script module>
   import { mediaWrites } from "../lib/uploads.svelte.js";
   import { api } from "../lib/api.js";
+  import { fetchActivity, older } from "../lib/activity.js";
 
-  export async function fetchPreview(id) {
-    const [item, comments, history] = await Promise.all([
-      api.getItem(id), api.listComments(id), api.getLog({ item: id, limit: 50 }),
-    ]);
-    return { item, comments: comments || [], history: history.events || [] };
+  export async function fetchPreview(id, shown) {
+    const [item, comments, history] = await Promise.all([api.getItem(id), ...fetchActivity(id, shown)]);
+    return { item, activity: { itemId: id, comments, history } };
   }
 </script>
 
@@ -32,8 +31,13 @@
   import RelationList from "./RelationList.svelte";
   import PullRequestList from "./PullRequestList.svelte";
   import MoveDialog from "../dialogs/MoveDialog.svelte";
+  import LoadOlder from "./LoadOlder.svelte";
+  import { holding } from "../lib/hold.js";
 
-  let { item: it, comments = [], history = [], onclose, onchange } = $props();
+  let { item: it, activity, onclose, onchange, onolder } = $props();
+
+  let commentList = $state();
+  const inPlace = holding(() => commentList?.querySelector(".aside-comment"));
 
   let tab = $state("comments");
   let newComment = $state("");
@@ -177,16 +181,19 @@
 
   <div class="tabs aside-tabs">
     <button class="tab" class:on={tab === "comments"} onclick={() => (tab = "comments")}>
-      <span>Comments</span><span class="count">{comments.length}</span>
+      <span>Comments</span><span class="count">{activity.comments.total}</span>
     </button>
     <button class="tab" class:on={tab === "history"} onclick={() => (tab = "history")}>
-      <span>History</span><span class="count">{history.length}</span>
+      <span>History</span><span class="count">{activity.history.total}</span>
     </button>
   </div>
 
   {#if tab === "comments"}
-    <div class="aside-activity">
-      {#each comments as c}
+    <div class="aside-activity" bind:this={commentList}>
+      {#if older(activity.comments) > 0}
+        <LoadOlder label="Load {older(activity.comments)} older" onclick={() => onolder("comments", inPlace)} />
+      {/if}
+      {#each activity.comments.entries as c (c.id)}
         <div class="aside-comment">
           <div class="comment-meta">
             <Avatar name={c.authorName} />
@@ -206,7 +213,7 @@
     </div>
   {:else}
     <div class="aside-activity">
-      {#each history as e}
+      {#each activity.history.entries as e (e.seq)}
         <div class="aside-event">
           <span class="field-label">{fieldName(e)}</span>
           <span class="aside-event-value">
@@ -217,6 +224,9 @@
       {:else}
         <div class="explain">No history.</div>
       {/each}
+      {#if older(activity.history) > 0}
+        <LoadOlder label="Load {older(activity.history)} older" onclick={() => onolder("history")} />
+      {/if}
     </div>
   {/if}
 </aside>

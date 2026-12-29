@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import { loadOlder } from "./activity.js";
 import { api, peek } from "./api.js";
 import { keepAfter, pick } from "./bulk.js";
 import { createItem } from "./create.js";
@@ -77,9 +78,20 @@ export function createListing({
     drawn = key;
     error = null;
     await shown(before, data);
-    if (focused) focused = await fetchPreview(focused.item.id).catch(() => null);
+    await reloadPreview();
     return { ok: true };
   }
+
+  let previews = 0;
+  async function reloadPreview() {
+    if (!focused) return;
+    const mine = ++previews;
+    const { item, activity } = focused;
+    const fresh = await fetchPreview(item.id, activity).catch(() => null);
+    if (mine === previews && focused?.item.id === item.id) focused = fresh;
+  }
+
+  const previewOlder = (name, place) => loadOlder(name, pager, () => focused?.activity, place).catch(failure);
 
   let trying = 0;
   let again = false;
@@ -126,7 +138,8 @@ export function createListing({
     set focused(item) { focused = item; },
     get menu() { return menu; },
     set menu(open) { menu = open; },
-    load, apply, refresh, preview, choose, afterChange, openMenu,
+    load, apply, refresh, preview, previewOlder, choose, afterChange, openMenu,
+    refreshPreview: () => pager.during(reloadPreview),
     page: (fetch) => pager.next(() => fetch(asked(applied))),
     create: () => createItem({ team, states, reload: () => load() }),
     carried: (id) => (selected.includes(id) ? order().filter((i) => selected.includes(i)) : [id]),

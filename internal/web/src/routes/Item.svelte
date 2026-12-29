@@ -13,6 +13,9 @@
   import { pictures } from "../lib/pictures.js";
   import MediaButton from "../components/MediaButton.svelte";
   import { cloneItem } from "../lib/create.js";
+  import { fetchActivity, loadOlder, older } from "../lib/activity.js";
+  import { createPager } from "../lib/pages.js";
+  import { holding } from "../lib/hold.js";
   import { NAV, PRIORITY } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -26,6 +29,7 @@
   import TitleField from "../components/TitleField.svelte";
   import DescriptionField from "../components/DescriptionField.svelte";
   import ErrorPanel from "../components/ErrorPanel.svelte";
+  import LoadOlder from "../components/LoadOlder.svelte";
   import MoveDialog from "../dialogs/MoveDialog.svelte";
   import SplitDialog from "../dialogs/SplitDialog.svelte";
   import PickDialog from "../dialogs/PickDialog.svelte";
@@ -42,8 +46,9 @@
 
   let item = $state(null);
   let canLinkPull = $derived(app.user?.isAdmin || app.teams.some((t) => t.teamId === item?.teamId));
-  let comments = $state([]);
-  let history = $state({ events: [] });
+  let activity = $state({
+    itemId: 0, comments: { entries: [], total: 0 }, history: { entries: [], total: 0 },
+  });
   let contents = $state(null);
   let error = $state(null);
   let tab = $state("comments");
@@ -51,30 +56,45 @@
   let labelDraft = $state("");
 
   const fetchItem = () => (bucketId ? api.getItem(bucketId) : api.lookupItem(identifier));
-  const fetchRest = (it) => [api.listComments(it.id), api.getLog({ item: it.id, limit: 100 }),
-    it.kind === "bucket" ? api.getBucketContents(it.id) : null];
+  const fetchRest = (it, shown) => [
+    it.kind === "bucket" ? api.getBucketContents(it.id) : null, ...fetchActivity(it.id, shown)];
 
-  async function load() {
+  function show(rest) {
+    let comments, history;
+    [contents, comments, history] = rest;
+    activity = { itemId: item.id, comments, history };
+  }
+
+  const pager = createPager(() => load());
+  const load = () => pager.during(reload);
+  let reloads = 0;
+
+  async function reload() {
+    const mine = ++reloads;
     try {
       const fresh = await fetchItem();
+      if (mine !== reloads) return;
       if (bucketId) { navigate(`/${fresh.identifier}`, true); return; }
       item = fresh;
-      [comments, history, contents] = await Promise.all(fetchRest(item));
-      comments ||= [];
+      const rest = await Promise.all(fetchRest(item, activity));
+      if (mine !== reloads) return;
+      show(rest);
       error = null;
     } catch (err) {
-      error = err;
+      if (mine === reloads) error = err;
     }
   }
+
+  let activityPart = $state();
+  const inPlace = holding(() => activityPart?.querySelector(".comment"));
+  const showOlder = (name, place) => loadOlder(name, pager, () => activity, place).catch(failure);
 
   {
     const was = peek(fetchItem);
     const rest = was && peek(() => fetchRest(was));
     if (rest && !rest.includes(undefined)) {
       item = was;
-      comments = rest[0] || [];
-      history = rest[1];
-      contents = rest[2];
+      show(rest);
     }
   }
 
@@ -348,18 +368,21 @@
           {/if}
         </section>
 
-        <section class="part">
+        <section class="part" bind:this={activityPart}>
           <div class="tabs">
             <button class="tab" class:on={tab === "comments"} onclick={() => (tab = "comments")}>
-              <span>Comments</span><span class="count">{comments.length}</span>
+              <span>Comments</span><span class="count">{activity.comments.total}</span>
             </button>
             <button class="tab" class:on={tab === "history"} onclick={() => (tab = "history")}>
-              <span>History</span><span class="count">{history.events.length}</span>
+              <span>History</span><span class="count">{activity.history.total}</span>
             </button>
           </div>
 
           {#if tab === "comments"}
-            {#each comments as c}
+            {#if older(activity.comments) > 0}
+              <LoadOlder label="Load {older(activity.comments)} older" onclick={() => showOlder("comments", inPlace)} />
+            {/if}
+            {#each activity.comments.entries as c (c.id)}
               <div class="comment">
                 <Avatar name={c.authorName} size="comment" />
                 <div>
@@ -398,7 +421,7 @@
               </div>
             </div>
           {:else}
-            {#each history.events as e}
+            {#each activity.history.entries as e (e.seq)}
               <div class="change">
                 {#if e.oldValue || e.newValue}<b>{fieldName(e)}</b> {eventChange(e)}
                 {:else}<b>{eventChange(e)}</b>{/if}
@@ -409,6 +432,9 @@
             {:else}
               <div class="part-empty">No history.</div>
             {/each}
+            {#if older(activity.history) > 0}
+              <LoadOlder label="Load {older(activity.history)} older" onclick={() => showOlder("history")} />
+            {/if}
           {/if}
         </section>
       </div>

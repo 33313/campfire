@@ -196,7 +196,19 @@ func (s *Server) listComments(w http.ResponseWriter, r *http.Request, a core.Act
 	if err != nil {
 		return nil, err
 	}
-	return s.svc.ListComments(r.Context(), a, id, queryInt(r, "after"), int(queryInt(r, "limit")))
+	return s.svc.RecentComments(r.Context(), a, id, windowFrom(r))
+}
+
+func (s *Server) itemHistory(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	return s.svc.ItemHistory(r.Context(), a, id, windowFrom(r))
+}
+
+func windowFrom(r *http.Request) core.Window {
+	return core.Window{Before: queryInt(r, "before"), From: queryInt(r, "from"), Limit: int(queryInt(r, "limit"))}
 }
 
 func (s *Server) addComment(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

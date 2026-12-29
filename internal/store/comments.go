@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
+	"slices"
 )
 
 type Comment struct {
@@ -49,11 +51,30 @@ func DeleteComment(ctx context.Context, q Q, id int64) error {
 	return err
 }
 
+func CountComments(ctx context.Context, q Q, itemID, fromID int64) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT count(*) FROM comments WHERE item_id = ? AND id >= ?`, itemID, fromID).Scan(&n)
+	return n, err
+}
+
 func ListComments(ctx context.Context, q Q, itemID, afterID int64, limit int) ([]Comment, error) {
+	return selectComments(ctx, q, `c.item_id = ? AND c.id > ? ORDER BY c.id LIMIT ?`, itemID, afterID, limit)
+}
+
+func NewestComments(ctx context.Context, q Q, itemID, beforeID int64, limit int) ([]Comment, error) {
+	if beforeID == 0 {
+		beforeID = math.MaxInt64
+	}
+	out, err := selectComments(ctx, q, `c.item_id = ? AND c.id < ? ORDER BY c.id DESC LIMIT ?`, itemID, beforeID, limit)
+	slices.Reverse(out)
+	return out, err
+}
+
+func selectComments(ctx context.Context, q Q, which string, args ...any) ([]Comment, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT c.id, c.item_id, c.author_id, u.username, c.body, c.created_at, c.updated_at
-		FROM comments c JOIN users u ON u.id = c.author_id
-		WHERE c.item_id = ? AND c.id > ? ORDER BY c.id LIMIT ?`, itemID, afterID, limit)
+		FROM comments c JOIN users u ON u.id = c.author_id WHERE `+which, args...)
 	if err != nil {
 		return nil, err
 	}

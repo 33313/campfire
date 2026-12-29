@@ -341,6 +341,10 @@ The [board and backlog](#72-board-and-backlog) support temporary multi-selection
 [bulk edits](#65-cloning-splitting-and-bulk-edits). Item details include comments and history.
 Bucket details also include contents and progress.
 
+Item details and previews open with the newest 200 comments, oldest first, and the newest 100
+history entries, newest first. Older ones load on request, without moving what the reader is looking
+at. The tabs show the total of each. A refresh keeps the entries already loaded.
+
 The bucket index defaults to participation: buckets the team owns or that contain its tickets.
 It can also show owned buckets or the whole instance. By default, exclude rejected buckets and
 those completed more than three days ago. The same exclusions apply to pickers and suggestions,
