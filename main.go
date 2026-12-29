@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -402,8 +403,12 @@ func serve(cfg config.Config, configPath string, last *api.RestoreResult) (chang
 		}
 	}()
 
-	log.Printf("campfire %s listening on http://%s (data: %s)", buildVersion(), cfg.Addr, cfg.Database)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return nil, err
+	}
+	log.Printf("campfire %s listening on http://%s (data: %s)", buildVersion(), listener.Addr(), cfg.Database)
+	if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return nil, err
 	}
 	<-stopped

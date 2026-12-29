@@ -71,6 +71,14 @@ func snapshotMedia(ctx context.Context, tx *sql.Tx, visit func(medium) error) er
 	}
 }
 
+func snapshotSource(path string) string {
+	if len(path) >= 3 && path[1:3] == ":/" {
+		path = "/" + path
+	}
+	src := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
+	return src.String()
+}
+
 func snapshotRecords(ctx context.Context, db *store.DB, dest string, previous []Snapshot) error {
 	out, err := sql.Open("sqlite", dest)
 	if err != nil {
@@ -87,8 +95,8 @@ func snapshotRecords(ctx context.Context, db *store.DB, dest string, previous []
 		return err
 	}
 	defer tx.Rollback()
-	src := url.URL{Scheme: "file", Path: filepath.ToSlash(db.Path), RawQuery: "mode=ro"}
-	if _, err := tx.ExecContext(ctx, `ATTACH DATABASE ? AS live`, src.String()); err != nil {
+	src := snapshotSource(filepath.ToSlash(db.Path))
+	if _, err := tx.ExecContext(ctx, `ATTACH DATABASE ? AS live`, src); err != nil {
 		return err
 	}
 	if err := copyRecords(ctx, tx); err != nil {
