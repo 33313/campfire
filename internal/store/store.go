@@ -222,6 +222,8 @@ CREATE TABLE media_refs (
 ) STRICT;
 CREATE INDEX media_refs_file ON media_refs (media_id);
 CREATE INDEX media_pending ON media (touched) WHERE status = 'pending';
+`, `
+ALTER TABLE work_states ADD COLUMN rank_epoch INTEGER NOT NULL DEFAULT 0;
 `}
 
 func Version() int { return 1 + len(migrations) }
@@ -297,6 +299,11 @@ func (d *DB) migrate(snapshot func(*DB, int) error) error {
 		if v == 7 {
 			if err := indexMedia(tx); err != nil {
 				return fmt.Errorf("indexing media: %w", err)
+			}
+		}
+		if v == 8 {
+			if err := respaceEveryState(context.Background(), tx); err != nil {
+				return fmt.Errorf("shortening ranks: %w", err)
 			}
 		}
 	}

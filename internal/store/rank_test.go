@@ -13,6 +13,12 @@ func TestRankBetweenOrders(t *testing.T) {
 		{"1", "11"},
 		{"zzzz", ""},
 		{"", "0001"},
+		{"", "00001"},
+		{"", "V0000V"},
+		{"zzzzz", ""},
+		{"zzzzzz", ""},
+		{"V", "V0001"},
+		{"V0001", "V0002"},
 	}
 	for _, c := range cases {
 		got, err := RankBetween(c.lo, c.hi)
@@ -28,6 +34,28 @@ func TestRankBetweenOrders(t *testing.T) {
 		if c.hi != "" && got >= c.hi {
 			t.Fatalf("RankBetween(%q, %q) = %q, not before hi", c.lo, c.hi, got)
 		}
+	}
+}
+
+func TestRanksStayShortAtEitherEnd(t *testing.T) {
+	first, err := RankBetween("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := first
+	for i := range 10000 {
+		above, err := RankBetween("", first)
+		if err != nil {
+			t.Fatal(err)
+		}
+		below, err := RankBetween(last, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if above >= first || below <= last || len(above) > rankWidth || len(below) > rankWidth {
+			t.Fatalf("item %d: %q above %q, %q below %q", i, above, first, below, last)
+		}
+		first, last = above, below
 	}
 }
 

@@ -96,6 +96,8 @@ func mapErr(err error) error {
 		return errNotFound
 	case errors.Is(err, store.ErrConflict):
 		return &Error{Code: CodeConflict, Message: store.ErrConflict.Error()}
+	case errors.Is(err, store.ErrStaleCursor):
+		return invalidField("cursor", "%s", store.ErrStaleCursor)
 	case store.IsUniqueViolation(err):
 		return errf(CodeConflict, "that value is already taken (%s)", store.ConstraintIndex(err))
 	}

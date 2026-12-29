@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -235,6 +236,68 @@ func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 		if col.Items[i].Rank <= col.Items[i-1].Rank {
 			t.Fatal("the column is no longer strictly ordered")
 		}
+	}
+}
+
+func TestRanksStayShortHoweverItemsAreMoved(t *testing.T) {
+	w := newWorld(t)
+	var order []int64
+	for range 12 {
+		order = append(order, w.ticket(w.sol, w.marta, "t").ID)
+	}
+	elsewhere := w.ticket(w.ter, w.sam, "elsewhere")
+	first, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, move := range []struct {
+		name string
+		take int
+		put  func(rest []int64) int
+	}{
+		{"to the end", 3, func(rest []int64) int { return len(rest) }},
+		{"to the start", 8, func([]int64) int { return 0 }},
+		{"below the third", 11, func([]int64) int { return 3 }},
+		{"above the last", 0, func(rest []int64) int { return len(rest) - 1 }},
+	} {
+		longest := 0
+		for range 250 {
+			id := order[move.take]
+			rest := slices.Delete(slices.Clone(order), move.take, move.take+1)
+			at := move.put(rest)
+			var after, before int64
+			if at > 0 {
+				after = rest[at-1]
+			}
+			if at < len(rest) {
+				before = rest[at]
+			}
+			moved, err := w.RankItem(w.ctx, w.marta, id, 0, after, before)
+			if err != nil {
+				t.Fatalf("%s: %v", move.name, err)
+			}
+			longest = max(longest, len(moved.Rank))
+			order = slices.Insert(rest, at, id)
+		}
+		col, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, it := range col.Items {
+			if it.ID != order[i] {
+				t.Fatalf("%s: item %d of the backlog is %d, want %d", move.name, i, it.ID, order[i])
+			}
+		}
+		if longest > store.MaxRank {
+			t.Fatalf("%s: a rank grew to %d characters", move.name, longest)
+		}
+	}
+
+	_, err = w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, first.Cursor, 5)
+	requireCode(t, err, CodeInvalid)
+	if it, err := w.GetItem(w.ctx, w.sam, elsewhere.ID); err != nil || it.Rank != elsewhere.Rank {
+		t.Fatalf("another team's rank changed: %+v %v", it, err)
 	}
 }
 

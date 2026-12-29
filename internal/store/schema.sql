@@ -94,7 +94,8 @@ CREATE TABLE work_states (
     name_folded TEXT    NOT NULL,
     role        TEXT    CHECK (role IN ('default', 'accepted', 'rejected', 'final')),
     position    INTEGER NOT NULL,
-    created_at  INTEGER NOT NULL
+    created_at  INTEGER NOT NULL,
+    rank_epoch  INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE UNIQUE INDEX work_states_team_role ON work_states (team_id, role) WHERE role IS NOT NULL;
