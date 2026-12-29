@@ -125,7 +125,8 @@ A long column on the board loads more cards as you scroll down.
   use the checkboxes.
 - The **selection bar** replaces the filter bar and changes every selected item at once: *Move to…*,
   *Reject…*, *Assignee*, *Priority* and *Bucket*. The selection stays once a change goes through,
-  minus any that left the screen, so the next change can follow. *Clear* ends it.
+  minus any that left the screen, so the next change can follow. To empty a field, choose
+  *Remove assignee* or *Remove from bucket*. *Clear* ends the selection.
 
 ### Card menu
 

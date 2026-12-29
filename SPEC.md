@@ -219,9 +219,11 @@ copies the source description, priority, assignee, bucket and labels, `follows u
 and `relates to` its siblings. The same transaction can reject the source as `cancelled`.
 
 A bulk edit applies one state, assignee, priority or bucket to at most 500 items. Assignee and
-bucket can be cleared. A rejection reason and note apply to the whole selection. Each edit uses
-the single-item operation, checks permissions independently and logs changes as that operation
-normally does. Report refusals individually and continue with the other items.
+bucket can be cleared. In the client, nothing is chosen when a bulk edit dialog opens, clearing is a
+choice of its own, and the edit can't be applied until a value is chosen. A rejection reason and note
+apply to the whole selection. Each edit uses the single-item operation, checks permissions
+independently and logs changes as that operation normally does. Report refusals individually and
+continue with the other items.
 
 ### 6.6 Media
 

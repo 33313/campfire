@@ -6,18 +6,39 @@
 
   let { field, count, options, close } = $props();
 
-  let value = $state(0);
+  const CLEARING = { Assignee: "Remove assignee", Bucket: "Remove from bucket" };
+  let named = $derived(options.map((o) =>
+    (o.value === 0 ? { ...o, label: CLEARING[field], title: CLEARING[field] } : o)));
+
+  let value = $state(null);
   let query = $state("");
+  let shown = $derived(field === "Bucket" ? ranked(named, query) : named);
+  let chosen = $derived(shown.some((o) => o.value === value));
+
+  function focusList(list) {
+    if (!list.querySelector("input")) list.focus();
+  }
+
+  function arrow(e) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const rows = [...e.currentTarget.querySelectorAll(".option-row")];
+    const at = rows.indexOf(document.activeElement);
+    rows.at(at < 0 && step < 0 ? -1 : (at + step) % rows.length)?.focus();
+  }
 </script>
 
 <Dialog title="{field} for {plural(count, 'item')}" {close}>
   {#snippet body()}
-    <div style="display:flex;flex-direction:column;gap:2px">
+    <div role="group" aria-label={field} tabindex="-1" use:focusList onkeydown={arrow}
+         style="display:flex;flex-direction:column;gap:2px;outline:none">
       {#if field === "Bucket"}
         <input class="input" aria-label="Find a bucket" placeholder="Find a bucket" bind:value={query} />
       {/if}
-      {#each field === "Bucket" ? ranked(options, query) : options as o}
-        <button class="option-row" class:on={value === o.value} onclick={() => (value = o.value)}>
+      {#each shown as o}
+        <button class="option-row" class:on={value === o.value} aria-pressed={value === o.value}
+                onclick={() => (value = o.value)}>
           <OptionIcon icon={o.icon} />
           <span>{o.label}</span>
           {#if o.note}<span class="note">{o.note}</span>{/if}
@@ -26,10 +47,10 @@
     </div>
   {/snippet}
   {#snippet footer()}
-    <span class="consequence">{plural(count, "event")}</span>
+    <span class="consequence">{chosen ? plural(count, "event") : "Nothing chosen"}</span>
     <div class="actions">
       <button class="btn" onclick={() => close(undefined)}>Cancel</button>
-      <button class="btn primary" onclick={() => close({ value })}>Apply</button>
+      <button class="btn primary" disabled={!chosen} onclick={() => close({ value })}>Apply</button>
     </div>
   {/snippet}
 </Dialog>
