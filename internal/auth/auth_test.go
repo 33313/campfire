@@ -6,23 +6,24 @@ import (
 )
 
 func TestPasswordRoundTrip(t *testing.T) {
-	hash, err := HashPassword("correct horse battery staple")
+	turn := new(Turn)
+	hash, err := turn.Hash("correct horse battery staple")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ok, err := VerifyPassword(hash, "correct horse battery staple")
+	ok, err := turn.Verify(hash, "correct horse battery staple")
 	if err != nil || !ok {
 		t.Fatalf("correct password rejected: ok=%v err=%v", ok, err)
 	}
-	ok, err = VerifyPassword(hash, "correct horse battery stapl")
+	ok, err = turn.Verify(hash, "correct horse battery stapl")
 	if err != nil || ok {
 		t.Fatalf("wrong password accepted: ok=%v err=%v", ok, err)
 	}
 }
 
 func TestPasswordHashesAreSalted(t *testing.T) {
-	a, _ := HashPassword("same")
-	b, _ := HashPassword("same")
+	a, _ := new(Turn).Hash("same")
+	b, _ := new(Turn).Hash("same")
 	if a == b {
 		t.Fatal("two hashes of one password are identical: the salt is not random")
 	}
@@ -30,8 +31,8 @@ func TestPasswordHashesAreSalted(t *testing.T) {
 
 func TestVerifyPasswordRejectsMalformedHash(t *testing.T) {
 	for _, bad := range []string{"", "plaintext", "$argon2id$v=19$m=1$salt"} {
-		if _, err := VerifyPassword(bad, "x"); err != ErrBadHash {
-			t.Fatalf("VerifyPassword(%q): err = %v, want ErrBadHash", bad, err)
+		if _, err := new(Turn).Verify(bad, "x"); err != ErrBadHash {
+			t.Fatalf("Verify(%q): err = %v, want ErrBadHash", bad, err)
 		}
 	}
 }

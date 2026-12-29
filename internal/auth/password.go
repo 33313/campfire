@@ -21,7 +21,17 @@ const (
 
 var ErrBadHash = errors.New("password hash is malformed")
 
-func HashPassword(password string) (string, error) {
+var DecoyHash = func() string {
+	hash, err := hashPassword("campfire-decoy")
+	if err != nil {
+		panic(err)
+	}
+	return hash
+}()
+
+func (*Turn) Hash(password string) (string, error) { return hashPassword(password) }
+
+func hashPassword(password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -33,7 +43,7 @@ func HashPassword(password string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
-func VerifyPassword(encoded, password string) (bool, error) {
+func (*Turn) Verify(encoded, password string) (bool, error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false, ErrBadHash

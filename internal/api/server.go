@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/forge"
 	"github.com/33313/campfire/internal/store"
@@ -75,6 +76,7 @@ func (s *Server) handle(pattern string, h handler) {
 			fail(w, err)
 			return
 		}
+		r = r.WithContext(auth.WithSource(r.Context(), source(r)))
 		body, err := h(w, r, a)
 		if err != nil {
 			fail(w, err)

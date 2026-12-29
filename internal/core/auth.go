@@ -14,6 +14,7 @@ import (
 const (
 	signInAttempts = 10
 	signInWindow   = int64(15 * time.Minute / time.Microsecond)
+	maxPassword    = 1024
 )
 
 type SignInResult struct {
@@ -40,7 +41,43 @@ func publicUser(u store.User) *User {
 		Bio: u.Bio, IsAdmin: u.IsAdmin, HasTOTP: u.TOTPSecret != ""}
 }
 
+func takeTurn(ctx context.Context) (*auth.Turn, error) {
+	turn, err := auth.TakeTurn(ctx)
+	if err != nil {
+		return nil, errf(CodeRateLimited, "the server is busy; try again in a few seconds")
+	}
+	return turn, nil
+}
+
+func hashPassword(ctx context.Context, password string) (string, error) {
+	turn, err := takeTurn(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer turn.Done()
+	return turn.Hash(password)
+}
+
+func requireUnchanged(ctx context.Context, t *wtx, was store.User) error {
+	u, err := store.UserByID(ctx, t.Tx, was.ID)
+	if err != nil {
+		return err
+	}
+	if u.PasswordHash != was.PasswordHash || u.TOTPSecret != was.TOTPSecret {
+		return errf(CodeConflict, "your password or 2FA was changed in the meantime; try again")
+	}
+	return nil
+}
+
 func (s *Service) SignIn(ctx context.Context, username, password, code string) (SignInResult, error) {
+	if len(username) > maxPassword || len(password) > maxPassword {
+		return SignInResult{}, errf(CodeUnauthenticated, "wrong username or password")
+	}
+	turn, err := takeTurn(ctx)
+	if err != nil {
+		return SignInResult{}, err
+	}
+	defer turn.Done()
 	now := s.Clock()
 	bucket := "signin:" + store.Fold(username)
 	var over bool
@@ -56,15 +93,16 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 	}
 
 	u, err := store.UserByUsername(ctx, s.DB.R, username)
-	if errors.Is(err, store.ErrNotFound) {
-		auth.VerifyPassword(decoyHash, password)
-		return SignInResult{}, errf(CodeUnauthenticated, "wrong username or password")
-	}
-	if err != nil {
+	unknown := errors.Is(err, store.ErrNotFound)
+	if err != nil && !unknown {
 		return SignInResult{}, mapErr(err)
 	}
-	ok, err := auth.VerifyPassword(u.PasswordHash, password)
-	if err != nil || !ok {
+	if unknown {
+		u.PasswordHash = auth.DecoyHash
+	}
+	ok, err := turn.Verify(u.PasswordHash, password)
+	turn.Done()
+	if err != nil || !ok || unknown {
 		return SignInResult{}, errf(CodeUnauthenticated, "wrong username or password")
 	}
 	if u.TOTPSecret != "" {
@@ -78,6 +116,9 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 
 	var out SignInResult
 	err = s.write(ctx, Actor{}, func(t *wtx) error {
+		if err := requireUnchanged(ctx, t, u); err != nil {
+			return err
+		}
 		token, hash, err := auth.NewToken()
 		if err != nil {
 			return err
@@ -100,14 +141,6 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 	})
 	return out, err
 }
-
-var decoyHash = func() string {
-	h, err := auth.HashPassword("campfire-decoy")
-	if err != nil {
-		panic(err)
-	}
-	return h
-}()
 
 func (s *Service) ResolveSession(ctx context.Context, token string) (Actor, error) {
 	if token == "" {
@@ -174,17 +207,25 @@ func (s *Service) ChangePassword(ctx context.Context, a Actor, current, next str
 	if err := validatePassword(next); err != nil {
 		return err
 	}
+	u, err := store.UserByID(ctx, s.DB.R, a.UserID)
+	if err != nil {
+		return mapErr(err)
+	}
+	turn, err := takeTurn(ctx)
+	if err != nil {
+		return err
+	}
+	defer turn.Done()
+	if ok, err := turn.Verify(u.PasswordHash, current); err != nil || !ok {
+		return errf(CodeUnauthenticated, "your current password is not right")
+	}
+	hash, err := turn.Hash(next)
+	if err != nil {
+		return err
+	}
+	turn.Done()
 	return s.write(ctx, a, func(t *wtx) error {
-		u, err := store.UserByID(ctx, t.Tx, a.UserID)
-		if err != nil {
-			return err
-		}
-		ok, err := auth.VerifyPassword(u.PasswordHash, current)
-		if err != nil || !ok {
-			return errf(CodeUnauthenticated, "your current password is not right")
-		}
-		hash, err := auth.HashPassword(next)
-		if err != nil {
+		if err := requireUnchanged(ctx, t, u); err != nil {
 			return err
 		}
 		if err := store.SetPassword(ctx, t.Tx, a.UserID, hash); err != nil {
@@ -229,14 +270,22 @@ func (s *Service) DisableTOTP(ctx context.Context, a Actor, password string) err
 	if err := requireUser(a); err != nil {
 		return err
 	}
+	u, err := store.UserByID(ctx, s.DB.R, a.UserID)
+	if err != nil {
+		return mapErr(err)
+	}
+	turn, err := takeTurn(ctx)
+	if err != nil {
+		return err
+	}
+	defer turn.Done()
+	if ok, err := turn.Verify(u.PasswordHash, password); err != nil || !ok {
+		return errf(CodeUnauthenticated, "your password is not right")
+	}
+	turn.Done()
 	return s.write(ctx, a, func(t *wtx) error {
-		u, err := store.UserByID(ctx, t.Tx, a.UserID)
-		if err != nil {
+		if err := requireUnchanged(ctx, t, u); err != nil {
 			return err
-		}
-		ok, err := auth.VerifyPassword(u.PasswordHash, password)
-		if err != nil || !ok {
-			return errf(CodeUnauthenticated, "your password is not right")
 		}
 		if err := store.SetTOTPSecret(ctx, t.Tx, a.UserID, ""); err != nil {
 			return err
@@ -250,7 +299,7 @@ func validatePassword(p string) error {
 	if len([]rune(p)) < 10 {
 		return invalidField("password", "a password needs at least 10 characters")
 	}
-	if len(p) > 1024 {
+	if len(p) > maxPassword {
 		return invalidField("password", "that password is too long")
 	}
 	return nil

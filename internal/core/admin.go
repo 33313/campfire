@@ -37,11 +37,16 @@ func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, e
 	if err := validatePassword(password); err != nil {
 		return nil, err
 	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return nil, err
+	}
 	var out *User
-	err := s.write(ctx, a, func(t *wtx) error {
-		hash, err := auth.HashPassword(password)
-		if err != nil {
+	err = s.write(ctx, a, func(t *wtx) error {
+		if by, err := store.UserByID(ctx, t.Tx, a.UserID); err != nil {
 			return err
+		} else if !by.IsAdmin {
+			return errForbidden
 		}
 		u := store.User{Username: strings.TrimSpace(username), PasswordHash: hash,
 			Email: strings.TrimSpace(email), IsAdmin: isAdmin, CreatedAt: t.now}
@@ -104,25 +109,39 @@ func (s *Service) oneTimeLink(ctx context.Context, a Actor, kind string, userID 
 	return out, err
 }
 
+func openLink(ctx context.Context, q store.Q, token string, now int64) (store.OneTimeLink, error) {
+	l, err := store.OneTimeLinkByToken(ctx, q, auth.HashToken(token), now)
+	if errors.Is(err, store.ErrNotFound) {
+		return l, errf(CodeNotFound, "that link is not valid any more")
+	}
+	return l, mapErr(err)
+}
+
 func (s *Service) RedeemInvitation(ctx context.Context, token, username, password string) (*User, error) {
 	if err := validatePassword(password); err != nil {
 		return nil, err
 	}
-	var out *User
-	err := s.write(ctx, Actor{}, func(t *wtx) error {
-		l, err := store.OneTimeLinkByToken(ctx, t.Tx, auth.HashToken(token), t.now)
-		if errors.Is(err, store.ErrNotFound) {
-			return errf(CodeNotFound, "that link is not valid any more")
+	link, err := openLink(ctx, s.DB.R, token, s.Clock())
+	if err != nil {
+		return nil, err
+	}
+	if link.Kind == "invite" {
+		if err := validateUsername(username); err != nil {
+			return nil, err
 		}
+	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return nil, err
+	}
+	var out *User
+	err = s.write(ctx, Actor{}, func(t *wtx) error {
+		l, err := openLink(ctx, t.Tx, token, t.now)
 		if err != nil {
 			return err
 		}
 		if err := store.UseOneTimeLink(ctx, t.Tx, l.ID, t.now); err != nil {
 			return errf(CodeConflict, "that link has already been used")
-		}
-		hash, err := auth.HashPassword(password)
-		if err != nil {
-			return err
 		}
 		if l.Kind == "reset" {
 			if err := store.SetPassword(ctx, t.Tx, l.UserID, hash); err != nil {
@@ -138,9 +157,6 @@ func (s *Service) RedeemInvitation(ctx context.Context, token, username, passwor
 			out = publicUser(u)
 			return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",
 				EntityID: l.UserID, Field: "password", NewValue: "reset"})
-		}
-		if err := validateUsername(username); err != nil {
-			return err
 		}
 		u := store.User{Username: strings.TrimSpace(username), PasswordHash: hash, CreatedAt: t.now}
 		id, err := store.CreateUser(ctx, t.Tx, u)
@@ -329,18 +345,23 @@ func (s *Service) Bootstrap(ctx context.Context, username, password string) (*Us
 	if err := validatePassword(password); err != nil {
 		return nil, err
 	}
+	if needed, err := s.NeedsBootstrap(ctx); err != nil {
+		return nil, err
+	} else if !needed {
+		return nil, errForbidden
+	}
+	hash, err := hashPassword(ctx, password)
+	if err != nil {
+		return nil, err
+	}
 	var out *User
-	err := s.write(ctx, Actor{}, func(t *wtx) error {
+	err = s.write(ctx, Actor{}, func(t *wtx) error {
 		n, err := store.CountUsers(ctx, t.Tx)
 		if err != nil {
 			return err
 		}
 		if n > 0 {
 			return errForbidden
-		}
-		hash, err := auth.HashPassword(password)
-		if err != nil {
-			return err
 		}
 		u := store.User{Username: strings.TrimSpace(username), PasswordHash: hash,
 			IsAdmin: true, CreatedAt: t.now}
