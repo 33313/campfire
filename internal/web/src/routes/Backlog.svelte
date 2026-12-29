@@ -2,18 +2,15 @@
 
   import { untrack, tick } from "svelte";
 
-  import { api, peek } from "../lib/api.js";
-  import { latest } from "../lib/latest.js";
-  import { app, viewsOn } from "../lib/state.svelte.js";
+  import { api } from "../lib/api.js";
+  import { createListing } from "../lib/listing.svelte.js";
+  import { createDrag, gapAt, grabs } from "../lib/drag.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
-  import { onNotify, touches } from "../lib/stream.svelte.js";
+  import { onNotify } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
-  import { press } from "../lib/press.js";
-  import { createItem } from "../lib/create.js";
-  import { keepAfter, clearAway, pick } from "../lib/bulk.js";
+  import { clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
-  import { conjoin, quote } from "../lib/csql.js";
   import { whenDay } from "../lib/format.js";
   import { NAV } from "../lib/icons.js";
 
@@ -27,194 +24,78 @@
   import BucketIcon from "../components/BucketIcon.svelte";
   import Avatar from "../components/Avatar.svelte";
   import LoadOlder from "../components/LoadOlder.svelte";
-  import ItemPreview, { fetchPreview } from "../components/ItemPreview.svelte";
+  import ItemPreview from "../components/ItemPreview.svelte";
   import ErrorPanel from "../components/ErrorPanel.svelte";
 
   let { teamId } = $props();
 
-  let team = $state(null);
-  let states = $state([]);
-  let column = $state(null);
-  let error = $state(null);
-  let selected = $state([]);
-  let focused = $state(null);
-  let menu = $state(null);
-  $effect(() => clearAway(() => (selected = [])));
   let stale = $state(false);
   let paged = $state(false);
 
   let key = $derived(`buckets:${teamId}:backlog`);
   let showBuckets = $state(untrack(() => !!pref(key)));
 
-  let applied = $state({ csql: "", text: "" });
-  const ask = latest();
-  const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  let drawn = "";
-  const asking = (filter) => JSON.stringify([filter, viewsOn().map((v) => [v.id, v.query]), showBuckets]);
-  const composed = (filter) => conjoin(filter.csql,
-    filter.text && `text ~ ${quote(filter.text)}`, !showBuckets && "kind = ticket");
-  const asked = (filter) => ({ csql: composed(filter).query, viewIds: viewsOn().map((v) => v.id), tz: TZ });
-
-  const fetchColumn = (filter, signal) => api.getBacklog(teamId, asked(filter), "", 100, signal);
-
-  let known = false;
-  {
-    const was = [peek(() => api.getTeam(teamId)), peek(() => api.listWorkStates(teamId)),
-      peek(() => fetchColumn(applied))];
-    if (was.every(Boolean)) {
-      team = was[0];
-      states = was[1];
-      column = was[2];
-    }
-  }
-
-  $effect(() => {
-    const now = asking(applied);
-    untrack(() => { if (now !== drawn) load(); });
+  const list = createListing({
+    teamId: untrack(() => teamId),
+    option: () => showBuckets,
+    kind: () => !showBuckets && "kind = ticket",
+    fetch: (filter, signal) => api.getBacklog(teamId, filter, "", 100, signal),
+    items: (data) => data.items || [],
+    shown: () => { paged = false; stale = false; },
   });
+  let column = $derived(list.data);
+  $effect(() => onNotify(() => (paged ? (stale = true) : list.refresh()),
+    (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item."))));
+  $effect(() => clearAway(() => (list.selected = [])));
 
-  async function load(filter = applied) {
-    const key = asking(filter);
-    const res = await ask(async (signal) => {
-      if (!known) [team, states] = await Promise.all([api.getTeam(teamId), api.listWorkStates(teamId)]);
-      known = true;
-      return fetchColumn(filter, signal);
-    });
-    if (res.superseded) return res;
-    if (res.error) {
-      if (res.error.field === "query") {
-        const { offset } = composed(filter);
-        res.error.span &&= res.error.span.map((n) => n - offset);
-        return res;
-      }
-      error = res.error;
-      return { failed: true };
-    }
-    column = res.value;
-    applied = filter;
-    drawn = key;
-    paged = false;
-    stale = false;
-    error = null;
-    if (focused) focused = await fetchPreview(focused.item.id).catch(() => null);
-    return { ok: true };
-  }
-
-  let onScreen = $derived(new Set((column?.items || []).flatMap((i) => [i.identifier, i.bucketIdentifier])));
-  $effect(() => onNotify(() => (paged ? (stale = true) : refresh()),
-    (n) => n.teamId === teamId || touches(n, onScreen, teamId) || (showBuckets && n.kind.startsWith("item."))));
-
-  async function focus(item) {
-    if (focused?.item.id === item.id) { focused = null; return; }
-    try { focused = await fetchPreview(item.id); } catch (err) { failure(err); }
-  }
-
-  let trying = 0;
-  let again = false;
-  async function apply(filter) {
-    trying++;
-    try { return await load(filter); } finally {
-      if (!--trying && again) { again = false; load(); }
-    }
-  }
-  const refresh = () => (trying ? (again = true) : load());
   function setShowBuckets(on) {
     showBuckets = on;
     setPref(key, on);
   }
-  let anchor = null;
-  function choose(id, range, box = false) {
-    const previewed = box ? null : focused?.item.id;
-    ({ selected, anchor } = pick({ selected, anchor, previewed, order: items.map((i) => i.id), id, range }));
-  }
+
   function clickRow(item, e) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) choose(item.id, e.shiftKey && !e.metaKey && !e.ctrlKey);
-    else focus(item);
+    if (e.metaKey || e.ctrlKey || e.shiftKey) list.choose(item.id, e.shiftKey && !e.metaKey && !e.ctrlKey);
+    else list.preview(item);
   }
 
-  let items = $derived(column?.items || []);
-  let allSelected = $derived(items.length > 0 && items.every((i) => selected.includes(i.id)));
-  let someSelected = $derived(items.some((i) => selected.includes(i.id)));
-  let older = $derived(column ? column.count - items.length : 0);
+  let allSelected = $derived(list.rows.length > 0 && list.rows.every((i) => list.selected.includes(i.id)));
+  let someSelected = $derived(list.rows.some((i) => list.selected.includes(i.id)));
+  let older = $derived(column ? column.count - list.rows.length : 0);
 
   function toggleAll() {
-    selected = allSelected ? [] : items.map((i) => i.id);
+    list.selected = allSelected ? [] : list.rows.map((i) => i.id);
   }
 
   async function loadOlder() {
     try {
-      const page = await api.getBacklog(teamId, asked(applied), column.cursor);
-      column.items = items.concat(page.items || []);
+      const page = await api.getBacklog(teamId, list.asked(), column.cursor);
+      column.items = list.rows.concat(page.items || []);
       column.cursor = page.cursor || "";
       paged = true;
     } catch (err) { failure(err); }
   }
 
-  const create = () => createItem({ team, states, reload: () => load() });
-
-  async function afterChange() {
-    await load();
-    selected = keepAfter(selected, new Set(items.map((i) => i.id)));
-  }
-
-  let drag = $state(null);
   let settling = $state([]);
-  let scrolling = 0, last = 0, pointerY = 0;
-  const EDGE = 48;
-  const EDGE_SPEED = 1100;
+  let dy = $state(0);
+  let from = { y: 0, scroll: 0 };
   const scroller = () => document.querySelector(".preview-layout > .body");
 
+  const drag = createDrag({
+    edges: () => [{ el: scroller(), axis: "y", beyond: true, rounded: true }],
+    aim: follow,
+    drop,
+  });
+
   function grab(item, e) {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest(".pick")) return;
-    const ids = selected.includes(item.id) ? items.map((i) => i.id).filter((id) => selected.includes(id)) : [item.id];
-    drag = { ids, y: e.clientY, scroll: scroller().scrollTop, dy: 0, live: false, target: null };
-    press(e, {
-      lift: () => { drag.live = true; },
-      move: (m) => {
-        pointerY = m.clientY;
-        follow();
-        if (!scrolling) scrolling = requestAnimationFrame(autoscroll);
-      },
-      end: (cancelled) => {
-        const { live, target } = drag;
-        drag = null;
-        if (live) drop(cancelled ? null : target, ids);
-      },
-    });
+    if (!grabs(e) || e.target.closest(".pick")) return;
+    from = { y: e.clientY, scroll: scroller().scrollTop };
+    drag.grab(e, list.carried(item.id));
   }
 
-  function follow() {
-    drag.dy = pointerY - drag.y + scroller().scrollTop - drag.scroll;
-    drag.target = targetAt(pointerY);
-  }
-
-  function autoscroll(now) {
-    if (!drag?.live) { scrolling = 0; last = 0; return; }
-    const dt = last ? Math.min(now - last, 50) / 1000 : 0;
-    last = now;
-    const body = scroller();
-    const r = body.getBoundingClientRect();
-    const zone = Math.min(EDGE, r.height / 4);
-    const y = pointerY;
-    const depth = y < r.top + zone ? (y - r.top - zone) / zone : y > r.bottom - zone ? (y - r.bottom + zone) / zone : 0;
-    const by = Math.round(Math.sign(depth) * Math.min(1, Math.abs(depth)) ** 2 * EDGE_SPEED * dt);
-    if (by) {
-      const was = body.scrollTop;
-      body.scrollTop += by;
-      if (body.scrollTop !== was) follow();
-    }
-    scrolling = requestAnimationFrame(autoscroll);
-  }
-
-  function targetAt(y) {
+  function follow({ y }, held) {
+    dy = y - from.y + scroller().scrollTop - from.scroll;
     const rows = document.querySelector(".backlog-rows");
-    let after = 0, before = 0, edge = null;
-    for (const el of rows.querySelectorAll("tbody tr[data-id]")) {
-      if (drag.ids.includes(+el.dataset.id)) continue;
-      const box = el.getBoundingClientRect();
-      if (y < box.top + box.height / 2) { before = +el.dataset.id; edge = box.top; break; }
-      after = +el.dataset.id; edge = box.bottom;
-    }
+    const { after, before, edge } = gapAt(rows.querySelectorAll("tbody tr[data-id]"), held, y);
     if (edge === null) return null;
     return { after, before, top: edge - rows.getBoundingClientRect().top - 1 };
   }
@@ -241,17 +122,17 @@
 
   async function drop(target, ids) {
     const was = rowTops();
-    const still = ids.filter((id) => items.some((i) => i.id === id));
+    const still = ids.filter((id) => list.rows.some((i) => i.id === id));
     if (!target || !still.length) { await settle(was, still); return; }
     let { after, before } = target;
-    const moving = items.filter((i) => still.includes(i.id));
-    const rest = items.filter((i) => !still.includes(i.id));
+    const moving = list.rows.filter((i) => still.includes(i.id));
+    const rest = list.rows.filter((i) => !still.includes(i.id));
     const at = after ? rest.findIndex((i) => i.id === after) + 1 : 0;
     column.items = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
     settle(was, still);
     try {
       if (!before && column.cursor) {
-        const next = await api.getBacklog(teamId, asked(applied), column.cursor, 1);
+        const next = await api.getBacklog(teamId, list.asked(), column.cursor, 1);
         before = next.items?.[0]?.id || 0;
       }
       for (const id of still) {
@@ -259,24 +140,23 @@
         after = id;
       }
     } catch (err) { failure(err); }
-    await load();
+    await list.load();
   }
 
   function openMenu(item, e) {
     e.preventDefault();
-    if (!selected.includes(item.id)) selected = [item.id];
-    menu = { item, ids: [...selected], x: e.clientX, y: e.clientY };
+    list.openMenu(item, e.clientX, e.clientY);
   }
 </script>
 
-{#if error}
-  <ErrorPanel {error} retry={() => load()} />
+{#if list.error}
+  <ErrorPanel error={list.error} retry={() => list.load()} />
 {:else if column}
-  <ScreenHeader title="Backlog" sub="{team.shortCode} · {column.count} items">
+  <ScreenHeader title="Backlog" sub="{list.team.shortCode} · {column.count} items">
     {#snippet right()}
-      <SearchBox value={applied.text} {teamId}
-                 onsearch={(t) => apply({ ...applied, text: t })} />
-      <button class="btn primary" onclick={create}>
+      <SearchBox value={list.applied.text} {teamId}
+                 onsearch={(t) => list.apply({ ...list.applied, text: t })} />
+      <button class="btn primary" onclick={list.create}>
         <Icon body={NAV.plus} size={13} />
         <span>Create</span>
       </button>
@@ -284,24 +164,24 @@
   </ScreenHeader>
 
   <div class="toolbar">
-    <div inert={selected.length > 0}>
-      <FilterBar {teamId} {applied} {apply} {showBuckets} {setShowBuckets} />
+    <div inert={list.selected.length > 0}>
+      <FilterBar {teamId} applied={list.applied} apply={list.apply} {showBuckets} {setShowBuckets} />
     </div>
-    {#if selected.length}
-      <SelectionBar ids={selected} {states}
-                    onapplied={afterChange}
-                    onclear={() => (selected = [])} />
+    {#if list.selected.length}
+      <SelectionBar ids={list.selected} states={list.states}
+                    onapplied={list.afterChange}
+                    onclear={() => (list.selected = [])} />
     {/if}
   </div>
 
   <div class="preview-layout">
     <div class="body">
       <div class="backlog-rows">
-        {#if drag?.target}
+        {#if drag.target}
           <i class="drop-line" style:top="{drag.target.top}px"></i>
         {/if}
         {#if stale}
-          <LoadOlder label="New activity — refresh" onclick={() => load()} />
+          <LoadOlder label="New activity — refresh" onclick={() => list.load()} />
         {/if}
         <table class="table backlog-table">
           <thead>
@@ -323,10 +203,11 @@
             </tr>
           </thead>
           <tbody>
-            {#each items as item (item.id)}
-              <tr class:selected={selected.includes(item.id)} class:focused={focused?.item.id === item.id}
-                  class:held={drag?.live && drag.ids.includes(item.id)} class:settling={settling.includes(item.id)}
-                  style:transform={drag?.live && drag.ids.includes(item.id) ? `translateY(${drag.dy}px)` : null}
+            {#each list.rows as item (item.id)}
+              {@const held = drag.carries(item.id)}
+              <tr class:selected={list.selected.includes(item.id)} class:focused={list.focused?.item.id === item.id}
+                  class:held class:settling={settling.includes(item.id)}
+                  style:transform={held ? `translateY(${dy}px)` : null}
                   data-id={item.id} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
                   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
                   onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
@@ -334,8 +215,8 @@
                 <td class="pick" onclick={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}>
                   <label>
                     <input class="check" type="checkbox" aria-label="Select {item.identifier}"
-                           checked={selected.includes(item.id)}
-                           onchange={() => choose(item.id, false, true)} />
+                           checked={list.selected.includes(item.id)}
+                           onchange={() => list.choose(item.id, false, true)} />
                   </label>
                 </td>
                 <td><PriorityGlyph level={item.priority} /></td>
@@ -378,15 +259,15 @@
       </div>
     </div>
 
-    {#if focused}
-      <ItemPreview item={focused.item} comments={focused.comments} history={focused.history}
-                   onclose={() => (focused = null)}
-                   onchange={() => load()} />
+    {#if list.focused}
+      <ItemPreview item={list.focused.item} comments={list.focused.comments} history={list.focused.history}
+                   onclose={() => (list.focused = null)}
+                   onchange={() => list.load()} />
     {/if}
   </div>
 
-  {#if menu}
-    <CardMenu ids={menu.ids} item={menu.item} {states} x={menu.x} y={menu.y}
-              onclose={() => (menu = null)} onapplied={afterChange} />
+  {#if list.menu}
+    <CardMenu ids={list.menu.ids} item={list.menu.item} states={list.states} x={list.menu.x} y={list.menu.y}
+              onclose={() => (list.menu = null)} onapplied={list.afterChange} />
   {/if}
 {/if}

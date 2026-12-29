@@ -1,0 +1,129 @@
+import { untrack } from "svelte";
+import { api, peek } from "./api.js";
+import { keepAfter, pick } from "./bulk.js";
+import { createItem } from "./create.js";
+import { conjoin, quote } from "./csql.js";
+import { latest } from "./latest.js";
+import { viewsOn } from "./state.svelte.js";
+import { touches } from "./stream.svelte.js";
+import { failure } from "./ui.svelte.js";
+import { fetchPreview } from "../components/ItemPreview.svelte";
+
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function createListing({ teamId, option, kind, fetch, items, merge = (shown, next) => next, shown }) {
+  let team = $state(null);
+  let states = $state([]);
+  let data = $state(null);
+  let error = $state(null);
+  let applied = $state({ csql: "", text: "" });
+  let selected = $state([]);
+  let focused = $state(null);
+  let menu = $state(null);
+  let anchor = null;
+
+  let rows = $derived(data ? items(data) : []);
+  let onScreen = $derived(new Set(rows.flatMap((i) => [i.identifier, i.bucketIdentifier])));
+
+  const ask = latest();
+  let drawn = "";
+  const asking = (filter) => JSON.stringify([filter, viewsOn().map((v) => [v.id, v.query]), option()]);
+  const composed = (filter) => conjoin(filter.csql, filter.text && `text ~ ${quote(filter.text)}`, kind());
+  const asked = (filter) => ({ csql: composed(filter).query, viewIds: viewsOn().map((v) => v.id), tz: TZ });
+
+  let known = false;
+  {
+    const was = [peek(() => api.getTeam(teamId)), peek(() => api.listWorkStates(teamId)),
+      peek(() => fetch(asked(applied)))];
+    if (was.every(Boolean)) {
+      team = was[0];
+      states = was[1];
+      data = was[2];
+    }
+  }
+
+  $effect(() => {
+    const now = asking(applied);
+    untrack(() => { if (now !== drawn) load(); });
+  });
+
+  async function load(filter = applied) {
+    const key = asking(filter);
+    const res = await ask(async (signal) => {
+      if (!known) [team, states] = await Promise.all([api.getTeam(teamId), api.listWorkStates(teamId)]);
+      known = true;
+      const next = await fetch(asked(filter), signal);
+      return data && key === drawn ? merge(data, next) : next;
+    });
+    if (res.superseded) return res;
+    if (res.error) {
+      if (res.error.field === "query") {
+        const { offset } = composed(filter);
+        res.error.span &&= res.error.span.map((n) => n - offset);
+        return res;
+      }
+      error = res.error;
+      return { failed: true };
+    }
+    const before = data;
+    data = res.value;
+    applied = filter;
+    drawn = key;
+    error = null;
+    await shown(before, data);
+    if (focused) focused = await fetchPreview(focused.item.id).catch(() => null);
+    return { ok: true };
+  }
+
+  let trying = 0;
+  let again = false;
+  async function apply(filter) {
+    trying++;
+    try { return await load(filter); } finally {
+      if (!--trying && again) { again = false; load(); }
+    }
+  }
+  const refresh = () => (trying ? (again = true) : load());
+
+  async function preview(item) {
+    if (focused?.item.id === item.id) { focused = null; return; }
+    try { focused = await fetchPreview(item.id); } catch (err) { failure(err); }
+  }
+
+  const order = () => rows.map((i) => i.id);
+
+  function choose(id, range, box = false) {
+    const previewed = box ? null : focused?.item.id;
+    ({ selected, anchor } = pick({ selected, anchor, previewed, order: order(), id, range }));
+  }
+
+  async function afterChange() {
+    await load();
+    selected = keepAfter(selected, new Set(order()));
+  }
+
+  function openMenu(item, x, y) {
+    if (!selected.includes(item.id)) selected = [item.id];
+    menu = { item, ids: [...selected], x, y };
+  }
+
+  return {
+    get team() { return team; },
+    get states() { return states; },
+    get data() { return data; },
+    get error() { return error; },
+    get applied() { return applied; },
+    get rows() { return rows; },
+    get selected() { return selected; },
+    set selected(ids) { selected = ids; },
+    get focused() { return focused; },
+    set focused(item) { focused = item; },
+    get menu() { return menu; },
+    set menu(open) { menu = open; },
+    load, apply, refresh, preview, choose, afterChange, openMenu,
+    asked: () => asked(applied),
+    create: () => createItem({ team, states, reload: () => load() }),
+    carried: (id) => (selected.includes(id) ? order().filter((i) => selected.includes(i)) : [id]),
+    touched: (n) => n.teamId === teamId || touches(n, onScreen, teamId),
+  };
+}
