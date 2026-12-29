@@ -94,6 +94,12 @@ Setting a password ends every outstanding reset link for that account in the sam
 A 2FA code MUST work only once. Accepting one also retires the codes before it. A code sent with a
 wrong password stays usable, and the answer doesn't say whether it was used.
 
+Using a reset link sets the password, ends the account's sessions and signs in, all in one
+transaction. With 2FA on it MUST also take a 2FA or recovery code. A missing or refused code changes
+nothing and leaves the link usable. Attempts with a code are limited per link, apart from sign-in.
+Until the reset is done, the link's holder learns only that it is a reset link and whether a code is
+needed, never the username. An invitation also signs in. Either replaces the session the browser had.
+
 Turning on 2FA issues ten recovery codes, shown once and stored hashed. Each works once at sign-in
 in place of a 2FA code, under the same attempt limit. The user can replace the set with their
 password. While 2FA is on, changing the secret, turning it off and replacing the codes MUST require

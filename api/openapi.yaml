@@ -250,16 +250,31 @@ paths:
         "200": { $ref: "#/components/responses/Ok" }
         "401": { $ref: "#/components/responses/Error" }
 
-  /api/auth/redeem:
+  /api/auth/link:
     post:
-      operationId: redeemLink
-      summary: Redeem an invitation or a password reset
+      operationId: checkLink
+      summary: Whether a one-time link still works, and whether it is an invitation or a password reset
       x-agent: false
       security: []
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:
         "200": { $ref: "#/components/responses/Ok" }
         "404": { $ref: "#/components/responses/Error" }
+
+  /api/auth/redeem:
+    post:
+      operationId: redeemLink
+      summary: Redeem an invitation or a password reset and sign in; a reset needs a 2FA or recovery code if the account has 2FA
+      x-agent: false
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/Json" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 
   /api/auth/password:
     post:
