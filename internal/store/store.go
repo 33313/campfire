@@ -383,6 +383,8 @@ func IsBusy(err error) bool {
 	return false
 }
 
+func IsInterrupted(err error) bool { return sqliteCode(err)&0xff == sqlite3.SQLITE_INTERRUPT }
+
 func IsUniqueViolation(err error) bool {
 	return sqliteCode(err) == sqlite3.SQLITE_CONSTRAINT_UNIQUE ||
 		sqliteCode(err) == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY

@@ -119,7 +119,7 @@ func (s *Service) SetTabIcon(ctx context.Context, a Actor, data []byte) (store.A
 		return store.Appearance{}, err
 	}
 	if len(data) > maxTabIcon {
-		return store.Appearance{}, invalidField("icon", "an icon is at most %s", size(maxTabIcon))
+		return store.Appearance{}, fileTooLarge("icon", "an icon", maxTabIcon)
 	}
 	kind := tabIconType(data)
 	if kind == "" {

@@ -65,21 +65,24 @@ type handler func(w http.ResponseWriter, r *http.Request, a core.Actor) (any, er
 
 func (s *Server) handle(pattern string, h handler) {
 	s.patterns = append(s.patterns, pattern)
+	h = recovering(h)
 	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		var a core.Actor
+		defer core.ReportPanic(r.Context(), pattern, &a)
 		if !sameOrigin(r) {
-			fail(w, &core.Error{Code: core.CodeForbidden,
+			fail(w, r, a, &core.Error{Code: core.CodeForbidden,
 				Message: "request blocked: it came from another site"})
 			return
 		}
 		a, err := s.actor(r)
 		if err != nil {
-			fail(w, err)
+			fail(w, r, a, err)
 			return
 		}
 		r = r.WithContext(auth.WithSource(r.Context(), source(r)))
 		body, err := h(w, r, a)
 		if err != nil {
-			fail(w, err)
+			fail(w, r, a, err)
 			return
 		}
 		if stream, ok := body.(http.HandlerFunc); ok {
@@ -91,7 +94,11 @@ func (s *Server) handle(pattern string, h handler) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-			http.ServeContent(w, r, "", time.Time{}, media.Reader)
+			content := &watchedReader{ReadSeeker: media.Reader}
+			http.ServeContent(w, r, "", time.Time{}, content)
+			if content.err != nil {
+				core.Report(r.Context(), pattern, a, content.err)
+			}
 			return
 		}
 		if f, ok := body.(file); ok {
@@ -102,8 +109,32 @@ func (s *Server) handle(pattern string, h handler) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		reply(w, r, body)
+		reply(w, r, a, body)
 	})
+}
+
+func recovering(h handler) handler {
+	return func(w http.ResponseWriter, r *http.Request, a core.Actor) (body any, err error) {
+		defer func() {
+			if p := recover(); p != nil {
+				err = core.Panicked(p)
+			}
+		}()
+		return h(w, r, a)
+	}
+}
+
+type watchedReader struct {
+	io.ReadSeeker
+	err error
+}
+
+func (c *watchedReader) Read(p []byte) (int, error) {
+	n, err := c.ReadSeeker.Read(p)
+	if err != nil && err != io.EOF {
+		c.err = err
+	}
+	return n, err
 }
 
 type file struct {
@@ -149,10 +180,10 @@ func respond(w http.ResponseWriter, code int, body any) {
 	}
 }
 
-func reply(w http.ResponseWriter, r *http.Request, body any) {
+func reply(w http.ResponseWriter, r *http.Request, a core.Actor, body any) {
 	buf, err := json.Marshal(body)
 	if err != nil {
-		fail(w, err)
+		fail(w, r, a, err)
 		return
 	}
 	h := w.Header()
@@ -198,27 +229,40 @@ func statusFor(code core.Code) int {
 		return http.StatusTooManyRequests
 	case core.CodeTooFarBehind:
 		return http.StatusGone
+	case core.CodeTooLarge:
+		return http.StatusRequestEntityTooLarge
 	}
 	return http.StatusInternalServerError
 }
 
-func fail(w http.ResponseWriter, err error) {
-	var e *core.Error
-	if errors.As(err, &e) {
-		respond(w, statusFor(e.Code), map[string]any{"error": e})
-		return
+func fail(w http.ResponseWriter, r *http.Request, a core.Actor, err error) {
+	e := core.Report(r.Context(), r.Pattern, a, err)
+	if e.Code == core.CodeTooLarge {
+		io.CopyN(io.Discard, r.Body, maxDiscard)
 	}
-	respond(w, http.StatusInternalServerError, map[string]any{
-		"error": &core.Error{Code: "internal", Message: "something went wrong"}})
+	respond(w, statusFor(e.Code), map[string]any{"error": e})
 }
 
+const (
+	maxJSON    = 1 << 20
+	maxDiscard = 64 << 20
+)
+
 func decode(r *http.Request, v any) error {
-	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, maxJSON))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return &core.Error{Code: core.CodeInvalid, Message: "the request body is not valid: " + err.Error()}
+		return bodyErr(err, "the request body is not valid: "+err.Error())
 	}
 	return nil
+}
+
+func bodyErr(err error, message string) error {
+	var big *http.MaxBytesError
+	if errors.As(err, &big) {
+		return core.TooLarge(big.Limit)
+	}
+	return &core.Error{Code: core.CodeInvalid, Message: message}
 }
 
 func pathID(r *http.Request, name string) (int64, error) {

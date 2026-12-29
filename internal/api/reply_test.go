@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/33313/campfire/internal/core"
 )
 
 func TestRepliesAreFingerprintedAndCompressed(t *testing.T) {
@@ -17,7 +19,7 @@ func TestRepliesAreFingerprintedAndCompressed(t *testing.T) {
 			r.Header.Set(header[i], header[i+1])
 		}
 		w := httptest.NewRecorder()
-		reply(w, r, body)
+		reply(w, r, core.Actor{}, body)
 		return w
 	}
 	board := map[string]any{"title": strings.Repeat("a card on a board, ", 200)}

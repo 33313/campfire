@@ -30,12 +30,15 @@ func (s *Server) PollForges(ctx context.Context) {
 func (s *Server) pollOnce(ctx context.Context, now time.Time) {
 	forges, err := s.svc.LoadForges(ctx)
 	if err != nil {
+		core.Report(ctx, "polling forges", core.Actor{}, err)
 		return
 	}
 	for _, f := range forges {
 		due := f.SyncedAt == 0 || now.Sub(time.UnixMicro(f.SyncedAt)) >= time.Duration(f.PollMinutes)*time.Minute
 		if f.Mode == "poll" && due {
-			s.svc.MarkSynced(ctx, f.ID, s.sync(ctx, f, now.Add(-syncWindow)))
+			if err := s.svc.MarkSynced(ctx, f.ID, s.sync(ctx, f, now.Add(-syncWindow))); err != nil {
+				core.Report(ctx, "polling forges", core.Actor{}, err)
+			}
 			s.Announce("forges")
 		}
 	}
@@ -138,7 +141,7 @@ func (s *Server) sync(ctx context.Context, f store.Forge, since time.Time) error
 	}
 	for _, pr := range prs {
 		if err := s.svc.ApplyPullRequest(ctx, f.ID, storePR(pr), forge.Identifiers(pr.Title)); err != nil {
-			return err
+			return core.Report(ctx, "syncing a forge", core.Actor{}, err)
 		}
 	}
 	return nil
@@ -149,14 +152,16 @@ func storePR(p forge.PullRequest) store.PullRequest {
 		State: p.State, Author: p.Author, UpdatedAt: p.UpdatedAt.UnixMicro()}
 }
 
+const maxDelivery = 5 << 20
+
 func (s *Server) forgeWebhook(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return nil, err
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 5<<20))
+	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxDelivery))
 	if err != nil {
-		return nil, err
+		return nil, bodyErr(err, "the delivery was incomplete")
 	}
 	f, err := s.svc.LoadForge(r.Context(), id)
 	if err != nil {

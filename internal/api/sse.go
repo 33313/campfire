@@ -29,14 +29,20 @@ func (s *Server) Announce(field string) {
 }
 
 func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
+	var a core.Actor
+	defer core.ReportPanic(r.Context(), r.Pattern, &a)
 	a, err := s.actor(r)
-	if err != nil || a.UserID == 0 {
-		fail(w, &core.Error{Code: core.CodeUnauthenticated, Message: "sign in first"})
+	if err != nil {
+		fail(w, r, a, err)
+		return
+	}
+	if a.UserID == 0 {
+		fail(w, r, a, &core.Error{Code: core.CodeUnauthenticated, Message: "sign in first"})
 		return
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		fail(w, &core.Error{Code: "internal", Message: "this server cannot stream"})
+		fail(w, r, a, core.Internal("this server cannot stream", nil))
 		return
 	}
 
@@ -53,6 +59,18 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	sent := int64(0)
 	canSee := s.svc.NotificationFilter(a)
+	send := func(id int64, n stream.Notification) bool {
+		visible, err := canSee(ctx, n.TeamID)
+		if err != nil {
+			core.Report(ctx, r.Pattern, a, err)
+			return false
+		}
+		if visible {
+			writeEvent(w, flusher, id, n)
+			sent = max(sent, id)
+		}
+		return true
+	}
 
 	cursor, _ := strconv.ParseInt(r.Header.Get("Last-Event-ID"), 10, 64)
 	if cursor == 0 {
@@ -61,26 +79,27 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 	if cursor > 0 {
 		events, tooFar, err := s.svc.StreamReplay(ctx, a, cursor)
 		if err != nil {
+			core.Report(ctx, r.Pattern, a, err)
 			return
 		}
 		if tooFar {
 			writeEvent(w, flusher, 0, stream.Notification{Kind: "reset"})
 		}
 		for _, e := range events {
-			if !canSee(ctx, e.TeamID) {
-				continue
+			if !send(e.Seq, notification(e)) {
+				return
 			}
-			writeEvent(w, flusher, e.Seq, notification(e))
-			sent = e.Seq
 		}
 	}
 
 	if sent == 0 {
 		latest, err := s.svc.LatestSeq(ctx)
-		if err == nil {
-			sent = latest
-			writeEvent(w, flusher, latest, stream.Notification{Seq: latest, Kind: "hello"})
+		if err != nil {
+			core.Report(ctx, r.Pattern, a, err)
+			return
 		}
+		sent = latest
+		writeEvent(w, flusher, latest, stream.Notification{Seq: latest, Kind: "hello"})
 	}
 
 	ticker := time.NewTicker(heartbeat)
@@ -100,11 +119,9 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 			if n.Seq != 0 && n.Seq <= sent {
 				continue
 			}
-			if !canSee(ctx, n.TeamID) {
-				continue
+			if !send(n.Seq, n) {
+				return
 			}
-			writeEvent(w, flusher, n.Seq, n)
-			sent = max(sent, n.Seq)
 		case <-ticker.C:
 			fmt.Fprint(w, ": heartbeat\n\n")
 			flusher.Flush()

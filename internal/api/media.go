@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -46,7 +47,7 @@ func (s *Server) reserveMedium(w http.ResponseWriter, r *http.Request, a core.Ac
 		return nil, err
 	}
 	u, err := s.svc.ReserveUpload(r.Context(), a, id, core.Upload{Name: in.Name, Key: in.Key})
-	return u, s.uploadError(err, a, 0)
+	return u, s.uploadError(r.Context(), err, a, 0)
 }
 
 func (s *Server) uploadMedium(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -59,10 +60,7 @@ func (s *Server) uploadMedium(w http.ResponseWriter, r *http.Request, a core.Act
 		upload = s.svc.ReplaceMedia
 	}
 	err = upload(r.Context(), a, id, r.Body, s.MaxImage, s.MaxVideo)
-	if r.Context().Err() != nil {
-		return nil, err
-	}
-	return nil, s.uploadError(err, a, id)
+	return nil, s.uploadError(r.Context(), err, a, id)
 }
 
 func (s *Server) deleteMedia(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -89,9 +87,9 @@ type uploadErrors struct {
 	recent []uploadFailure
 }
 
-func (s *Server) uploadError(err error, a core.Actor, id int64) error {
+func (s *Server) uploadError(ctx context.Context, err error, a core.Actor, id int64) error {
 	var problem *core.Error
-	if err == nil || errors.As(err, &problem) {
+	if err == nil || errors.As(err, &problem) || core.GaveUp(ctx, err) {
 		return err
 	}
 	msg := "Database write failed. Check storage permissions and database integrity."
@@ -104,7 +102,7 @@ func (s *Server) uploadError(err error, a core.Actor, id int64) error {
 	s.uploadErrors.recent = append([]uploadFailure{{now, now, a.Username, id, msg}}, s.uploadErrors.recent...)
 	s.uploadErrors.recent = s.uploadErrors.recent[:min(len(s.uploadErrors.recent), 30)]
 	s.Announce("uploads")
-	return &core.Error{Code: "internal", Message: fmt.Sprintf("Upload failed. Contact an instance administrator with reference U-%d.", now)}
+	return core.Unexpected(fmt.Sprintf("U-%d", now), "Upload failed.", err)
 }
 
 func (s *Server) listUploadErrors(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

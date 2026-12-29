@@ -55,7 +55,7 @@ func TestMediaReferencesAndPermissions(t *testing.T) {
 	requireCode(t, send(guest, file.ID, 1<<20), CodeForbidden)
 	interrupted := io.MultiReader(bytes.NewReader(data), iotest.ErrReader(io.ErrUnexpectedEOF))
 	requireCode(t, f.UploadMedia(f.ctx, editor, file.ID, interrupted, 1<<20, 0), CodeInvalid)
-	requireCode(t, send(editor, file.ID, store.MediaChunkSize), CodeInvalid)
+	requireCode(t, send(editor, file.ID, store.MediaChunkSize), CodeTooLarge)
 	var count int
 	if err := f.DB.R.QueryRow(`SELECT count(*) FROM media_chunks`).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("failed transfer left %d parts: %v", count, err)
@@ -178,7 +178,7 @@ func TestVideoUploadChecksBytesAndLimits(t *testing.T) {
 	}
 	requireCode(t, send("<html>", 1000), CodeInvalid)
 	requireCode(t, send(mp4, 0), CodeInvalid)
-	requireCode(t, send(mp4, 1), CodeInvalid)
+	requireCode(t, send(mp4, 1), CodeTooLarge)
 	if err := send(mp4, 1000); err != nil {
 		t.Fatal(err)
 	}

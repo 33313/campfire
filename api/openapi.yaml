@@ -17,6 +17,11 @@ info:
     item or comment, media.uploads adds id and url for each reserved file,
     and media.unused lists newly unreferenced files the caller can delete.
     Without media the original response shape is unchanged.
+
+    A JSON body is at most 1MB and a forge delivery at most 5MB. A body over
+    its limit is refused with 413, the code too_large and the limit.
+    An unexpected failure is a 500 whose message has a reference such as
+    E-1798582392959768, which is also in the server's log.
 servers:
   - url: /
 security:
@@ -1322,7 +1327,7 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid, unauthenticated, forbidden, not_found, conflict, rate_limited, too_far_behind, internal]
+              enum: [invalid, unauthenticated, forbidden, not_found, conflict, rate_limited, too_far_behind, too_large, internal]
             message: { type: string }
             field: { type: string }
             span:
