@@ -4,6 +4,7 @@
   import { app } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure, toast } from "../lib/ui.svelte.js";
+  import { copy } from "../lib/clipboard.js";
   import { newTeam } from "../lib/teams.js";
   import { when, ago, plural } from "../lib/format.js";
   import { NAV } from "../lib/icons.js";
@@ -101,7 +102,6 @@
   let syncing = $state({});
   const autoSynced = new Set();
   const hookOf = (f) => `${location.origin}/api/forges/${f.id}/webhook`;
-  const copy = (text) => { navigator.clipboard?.writeText(text); toast("Copied"); };
 
   async function addForge(e) {
     e.preventDefault();

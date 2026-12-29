@@ -6,6 +6,7 @@
   import { navigate } from "../lib/router.svelte.js";
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
+  import { copy } from "../lib/clipboard.js";
   import { assigneeOptions, priorityOptions } from "../lib/options.js";
   import { when, plural } from "../lib/format.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
@@ -271,10 +272,8 @@
             Created {when(item.createdAt)}, updated {when(item.updatedAt)}
           </span>
           <div class="item-actions">
-            <button class="btn quiet small" onclick={() => {
-              navigator.clipboard?.writeText(`${location.origin}/${item.identifier}`);
-              toast("Link copied");
-            }}>
+            <button class="btn quiet small"
+                    onclick={() => copy(`${location.origin}/${item.identifier}`, "Link copied")}>
               <Icon body={NAV.link} size={13} /><span>Copy link</span>
             </button>
             <MediaButton {item} quiet />
