@@ -79,6 +79,10 @@
       transfers.revision++;
     } catch (err) { failure(err); }
   }
+  function insertPicked(text) {
+    close();
+    insert(editor, text);
+  }
 </script>
 
 <Dialog title={item ? `Gallery · ${item.identifier}` : "Unassigned media"} width="880px" {close}>
@@ -141,7 +145,7 @@
               <button class="btn small" onclick={() => copy(location.origin + file.url)}>Copy link</button>
               <button class="btn small" onclick={() => copy(markdown(file))}>Copy Markdown</button>
               {#if editor?.isConnected}
-                <button class="btn small" onclick={() => { insert(editor, markdown(file)); close(); }}>Insert</button>
+                <button class="btn small" onclick={() => insertPicked(markdown(file))}>Insert</button>
               {/if}
             {/if}
             {#if app.user.isAdmin || app.user.id === file.uploaderId}

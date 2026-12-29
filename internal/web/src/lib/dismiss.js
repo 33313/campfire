@@ -1,4 +1,7 @@
+import { unfocused } from "./focus.js";
+
 export function dismiss(els, away, escape = away) {
+  const trigger = els().at(-1);
   const down = (e) => { if (!els().some((el) => el?.contains(e.target))) away(); };
   const key = (e) => {
     if (e.key !== "Escape") return;
@@ -11,6 +14,7 @@ export function dismiss(els, away, escape = away) {
   return () => {
     removeEventListener("pointerdown", down, true);
     removeEventListener("keydown", key, true);
+    if (unfocused()) (trigger.querySelector("button") || trigger).focus({ preventScroll: true });
   };
 }
 

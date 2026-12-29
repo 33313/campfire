@@ -55,7 +55,8 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 button, input, select, textarea { font: inherit; color: inherit; }
 
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+input:focus-visible, textarea:focus-visible, select:focus-visible,
+.dialog:focus-visible, .main:focus-visible { outline: none; }
 .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 :has(> .file-input) { position: relative; }
 :has(> .file-input:focus-visible) { outline: 1px solid var(--accent); outline-offset: 1px; }

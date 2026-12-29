@@ -7,6 +7,7 @@
   let { title, close, destructive = false, wide = false, width = null, dirty = false,
         body, footer = null } = $props();
 
+  const titleId = $props.id();
   let panel;
 
   const UNSAVED = "Unsaved changes. Esc discards them.";
@@ -30,15 +31,17 @@
 
   function focusFirst(panel) {
     panel.querySelector("input, textarea, select, button.primary")?.focus();
+    if (!panel.contains(document.activeElement)) panel.focus();
   }
 </script>
 
 <svelte:window on:keydown={onKey} />
 
 <div class="scrim" role="presentation" onclick={clickOff}>
-  <div class="dialog" bind:this={panel} class:destructive class:wide style:width={width} use:focusFirst role="dialog" aria-modal="true">
+  <div class="dialog" bind:this={panel} class:destructive class:wide style:width={width} use:focusFirst
+       role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
     <div class="dialog-title">
-      {title}
+      <span id={titleId}>{title}</span>
       <button class="btn quiet small" style="margin-left:auto" aria-label="Close"
               onclick={() => close(undefined)}>
         <Icon body={NAV.close} size={13} />

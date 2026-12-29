@@ -85,7 +85,6 @@
     if ((!e.ctrlKey && !e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k"
         || !booted || !app.user || modals.length) return;
     e.preventDefault();
-    const from = document.activeElement;
     const team = app.team;
     const pick = await openModal(QuickMenu, { team, admin: app.user.isAdmin, username: app.user.username });
     if (pick?.path) navigate(pick.path);
@@ -94,7 +93,6 @@
         await createItem({ team, states: await api.listWorkStates(team.id), kind: pick.kind, reload: () => {} });
       } catch (err) { failure(err); }
     }
-    if (!pick?.path && from?.isConnected) from.focus();
   }
 
   $effect(() => followTeam(+(route.path.match(/^\/t\/(\d+)\//)?.[1] || 0)));
@@ -143,7 +141,7 @@
 {:else}
   <Sidebar />
   <Uploads />
-  <div class="main">
+  <div class="main" inert={modals.length > 0}>
     {#if stream.status === "reconnecting"}
       <div class="banner">
         <span class="pip waiting"></span>

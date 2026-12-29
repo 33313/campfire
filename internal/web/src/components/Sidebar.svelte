@@ -8,7 +8,7 @@
   import { app, toggleView, refreshBacklogCount, reloadViews } from "../lib/state.svelte.js";
   import { stream, onNotify } from "../lib/stream.svelte.js";
   import { route, navigate } from "../lib/router.svelte.js";
-  import { failure } from "../lib/ui.svelte.js";
+  import { failure, modals } from "../lib/ui.svelte.js";
   import { api } from "../lib/api.js";
   import { useView, saveNewView, canEditView } from "../lib/views.js";
   import ViewMenu from "./ViewMenu.svelte";
@@ -67,7 +67,7 @@
 
 </script>
 
-<aside class="sidebar">
+<aside class="sidebar" inert={modals.length > 0}>
   <div class="sidebar-head">
     <div class="brand" title={stream.status === "live" ? "Live" : stream.status}>
       {#key stream.beat}
