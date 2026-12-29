@@ -88,6 +88,13 @@ const eventJoins = `
 	LEFT JOIN teams ot ON ot.id = i.origin_team_id
 	LEFT JOIN teams t ON t.id = e.team_id`
 
+func CountItemEvents(ctx context.Context, q Q, itemID, fromSeq int64) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT count(*) FROM events WHERE item_id = ? AND seq >= ?`, itemID, fromSeq).Scan(&n)
+	return n, err
+}
+
 func ListEvents(ctx context.Context, q Q, f EventFilter, beforeSeq int64, limit int) ([]Event, error) {
 	var where []string
 	var args []any

@@ -46,7 +46,12 @@
     shown: (before, after) => { paged = after.items.length > PAGE; stale = false; },
   });
   let column = $derived(list.data);
-  $effect(() => onNotify(() => (paged ? (stale = true) : list.refresh()),
+  function changed() {
+    if (!paged) return list.refresh();
+    stale = true;
+    list.refreshPreview();
+  }
+  $effect(() => onNotify(changed,
     (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item."))));
   $effect(() => clearAway(() => (list.selected = [])));
 
@@ -262,7 +267,7 @@
     </div>
 
     {#if list.focused}
-      <ItemPreview item={list.focused.item} comments={list.focused.comments} history={list.focused.history}
+      <ItemPreview item={list.focused.item} activity={list.focused.activity} onolder={list.previewOlder}
                    onclose={() => (list.focused = null)}
                    onchange={() => list.load()} />
     {/if}

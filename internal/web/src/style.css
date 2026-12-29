@@ -32,6 +32,7 @@
   text-transform: uppercase; color: var(--faint);
 }
 .load-older:hover { color: var(--muted); }
+.part .load-older, .aside-activity .load-older { border-top: 0; flex-shrink: 0; }
 
 .preview-layout { display: flex; flex: 1; min-height: 0; }
 .preview-layout > .body { min-width: 0; }

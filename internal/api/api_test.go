@@ -177,9 +177,25 @@ func TestEndToEndOverHTTP(t *testing.T) {
 	}
 
 	c.must("POST", fmt.Sprintf("/api/items/%d/comments", itemID), map[string]string{"body": "on it"})
-	comments := c.must("GET", fmt.Sprintf("/api/items/%d/comments", itemID), nil)["list"].([]any)
-	if len(comments) != 1 {
-		t.Fatalf("%d comments", len(comments))
+	comments := c.must("GET", fmt.Sprintf("/api/items/%d/comments", itemID), nil)
+	if len(comments["entries"].([]any)) != 1 || id(comments["total"]) != 1 {
+		t.Fatalf("comments: %v", comments)
+	}
+	historyPath := fmt.Sprintf("/api/items/%d/history?limit=1", itemID)
+	newest := c.must("GET", historyPath, nil)
+	entries := newest["entries"].([]any)
+	if len(entries) != 1 || id(newest["total"]) < 3 {
+		t.Fatalf("item history: %v", newest)
+	}
+	seq := id(entries[0].(map[string]any)["seq"])
+	older := c.must("GET", fmt.Sprintf("%s&before=%d", historyPath, seq), nil)["entries"].([]any)
+	olderSeq := id(older[0].(map[string]any)["seq"])
+	if olderSeq >= seq {
+		t.Fatalf("history before %d returned %d", seq, olderSeq)
+	}
+	held := c.must("GET", fmt.Sprintf("%s&from=%d", historyPath, olderSeq), nil)["entries"].([]any)
+	if len(held) != 2 {
+		t.Fatalf("history from %d returned %d entries", olderSeq, len(held))
 	}
 
 	looked := c.must("GET", "/api/lookup/SOL-1", nil)

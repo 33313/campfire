@@ -299,7 +299,7 @@
     </div>
 
     {#if list.focused}
-      <ItemPreview item={list.focused.item} comments={list.focused.comments} history={list.focused.history}
+      <ItemPreview item={list.focused.item} activity={list.focused.activity} onolder={list.previewOlder}
                    onclose={() => (list.focused = null)}
                    onchange={() => list.load()} />
     {/if}

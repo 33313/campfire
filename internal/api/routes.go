@@ -97,6 +97,7 @@ func (s *Server) routes() {
 	s.handle("DELETE /api/relations/{id}", s.removeRelation)
 	s.handle("GET /api/items/{id}/comments", s.listComments)
 	s.handle("POST /api/items/{id}/comments", s.addComment)
+	s.handle("GET /api/items/{id}/history", s.itemHistory)
 	s.handle("PATCH /api/comments/{id}", s.updateComment)
 	s.handle("DELETE /api/comments/{id}", s.deleteComment)
 	s.handle("POST /api/images", s.uploadImage)

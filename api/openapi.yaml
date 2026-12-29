@@ -855,11 +855,12 @@ paths:
   /api/items/{id}/comments:
     get:
       operationId: listComments
-      summary: An item's comments, oldest first
+      summary: The newest comments on an item, oldest first, and how many there are in total
       x-agent: true
       parameters:
         - { $ref: "#/components/parameters/Id" }
-        - { $ref: "#/components/parameters/After" }
+        - { $ref: "#/components/parameters/Before" }
+        - { $ref: "#/components/parameters/From" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
         "200": { $ref: "#/components/responses/Ok" }
@@ -869,6 +870,19 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody: { $ref: "#/components/requestBodies/Json" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  /api/items/{id}/history:
+    get:
+      operationId: getItemHistory
+      summary: The newest changes to an item, newest first, and how many there are in total
+      x-agent: false
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Before" }
+        - { $ref: "#/components/parameters/From" }
+        - { $ref: "#/components/parameters/Limit" }
       responses:
         "200": { $ref: "#/components/responses/Ok" }
 
@@ -1242,6 +1256,18 @@ components:
   parameters:
     Id: { name: id, in: path, required: true, schema: { type: integer } }
     After: { name: after, in: query, schema: { type: integer } }
+    Before:
+      name: before
+      in: query
+      description: The ID or sequence number to read older than.
+      schema: { type: integer }
+    From:
+      name: from
+      in: query
+      description: >-
+        The ID or sequence number of the oldest entry the reader already has. Everything from that one
+        on is returned, past the usual limit.
+      schema: { type: integer }
     Limit: { name: limit, in: query, schema: { type: integer, maximum: 200 } }
     Cursor: { name: cursor, in: query, schema: { type: string } }
     AllDone:
