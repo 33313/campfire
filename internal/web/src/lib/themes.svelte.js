@@ -21,10 +21,13 @@ export function choices(scope) {
   return [...presets, ...scoped("instance"), ...(scope === "personal" ? scoped("personal") : [])];
 }
 
-export async function loadThemes() {
-  const result = await api.getThemes();
+export function setThemes(result) {
   themeState.instance = result.instance;
   themeState.personal = result.personal;
+}
+
+export async function loadThemes() {
+  setThemes(await api.getThemes());
 }
 
 export function currentTheme() {

@@ -37,6 +37,15 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Ok" }
 
+  /api/instance/status:
+    get:
+      operationId: getInstanceStatus
+      summary: Counts of accounts, teams, agent tokens and forges, and whether snapshots and the replica are on
+      x-agent: false
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Error" }
+
   /api/instance/updates:
     get:
       operationId: getUpdates

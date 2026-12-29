@@ -425,6 +425,8 @@ Client paths below are relative to [internal/web/src](internal/web/src).
 - `App.svelte` boots the session and selects a screen in `routes/`. Navigation and team context
   live in `lib/router.svelte.js` and `lib/state.svelte.js`. For live refreshes follow
   `lib/stream.svelte.js` to `onNotify` subscribers and `lib/catalog.svelte.js`.
+- Each Administration tab in `routes/admin/` loads its own data with `liveData` and lists the
+  changes that refresh it. Tabs stay mounted while closed, so drafts are component state.
 - `lib/api.js` handles HTTP and caching. For item and comment writes use `mediaWrites` in
   `lib/uploads.svelte.js` so drafts, retries and unused files are handled.
 - The board and backlog share loading, filtering and selection in `lib/listing.svelte.js`, paging in

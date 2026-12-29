@@ -15,7 +15,7 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-func startSnapshots(cfg config.Config, db *store.DB) func() {
+func startSnapshots(cfg config.Config, db *store.DB, taken func()) func() {
 	if !cfg.Snapshots.Enabled {
 		log.Print("scheduled snapshots are off; turn them on in the configuration file")
 		return func() {}
@@ -30,6 +30,7 @@ func startSnapshots(cfg config.Config, db *store.DB) func() {
 		if _, err := takeSnapshot(ctx, cfg, db); err != nil {
 			log.Printf("snapshot failed: %v", err)
 		}
+		taken()
 	})
 }
 

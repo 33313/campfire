@@ -24,10 +24,14 @@ func TestCheckingForUpdatesOnRequest(t *testing.T) {
 	if before["latest"] != nil || before["check"] != false {
 		t.Fatalf("before a check: %v", before)
 	}
+	frames := c.listen()
 	after := c.must("POST", "/api/instance/updates/check", nil)
 	latest, _ := after["latest"].(map[string]any)
 	if latest["version"] != "v9.0.0" || after["newer"] != true || after["check"] != false {
 		t.Fatalf("after a check with the periodic check off: %v", after)
+	}
+	if n := next(t, frames); n.Kind != "instance.status" || n.Field != "updates" {
+		t.Fatalf("a check pushed %+v", n)
 	}
 
 	c.must("POST", "/api/users", map[string]any{"username": "marta", "password": "correct horse battery"})

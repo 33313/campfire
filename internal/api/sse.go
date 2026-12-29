@@ -8,10 +8,25 @@ import (
 	"time"
 
 	"github.com/33313/campfire/internal/core"
+	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/stream"
 )
 
 const heartbeat = 20 * time.Second
+
+func notification(e store.Event) stream.Notification {
+	n := stream.Notification{Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID}
+	if e.Kind == store.EvInstance {
+		n.Field = e.Field
+	}
+	return n
+}
+
+func (s *Server) Publish(e store.Event) { s.bus.Publish(notification(e)) }
+
+func (s *Server) Announce(field string) {
+	s.bus.Publish(stream.Notification{Kind: "instance.status", Field: field})
+}
 
 func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 	a, err := s.actor(r)
@@ -55,8 +70,7 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 			if !canSee(ctx, e.TeamID) {
 				continue
 			}
-			writeEvent(w, flusher, e.Seq, stream.Notification{
-				Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID})
+			writeEvent(w, flusher, e.Seq, notification(e))
 			sent = e.Seq
 		}
 	}

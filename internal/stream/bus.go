@@ -5,6 +5,7 @@ import "sync"
 type Notification struct {
 	Seq        int64  `json:"seq"`
 	Kind       string `json:"kind"`
+	Field      string `json:"field,omitempty"`
 	Identifier string `json:"identifier,omitempty"`
 	TeamID     int64  `json:"teamId,omitempty"`
 }

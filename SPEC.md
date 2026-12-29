@@ -468,6 +468,10 @@ administrator status at most once per second per connection.
 Pull request changes are live notifications with no sequence number. They are omitted from replay
 and appear on the next fetch of the affected items if a client missed the notification.
 
+Instance events also name the setting that changed. Snapshots, update checks, forge syncs, upload
+errors and instance themes are announced to administrators as `instance.status`, with no sequence
+number. Clients refresh this data after reconnecting.
+
 ### 12.4 Client refresh
 
 - Screens MUST work without the stream. Fetch state through the HTTP API.

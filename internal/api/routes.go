@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/updates"
@@ -14,6 +15,7 @@ import (
 func (s *Server) routes() {
 	s.handle("GET /api/instance", s.getInstance)
 	s.handle("POST /api/instance/bootstrap", s.bootstrap)
+	s.handle("GET /api/instance/status", s.getInstanceStatus)
 	s.handle("GET /api/instance/updates", s.getUpdates)
 	s.handle("POST /api/instance/updates", s.installUpdate)
 	s.handle("PUT /api/instance/updates", s.setUpdates)
@@ -176,7 +178,14 @@ func (s *Server) setThemes(w http.ResponseWriter, r *http.Request, a core.Actor)
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return nil, s.svc.SetThemeSettings(r.Context(), a, r.PathValue("scope"), in)
+	scope := r.PathValue("scope")
+	if err := s.svc.SetThemeSettings(r.Context(), a, scope, in); err != nil {
+		return nil, err
+	}
+	if scope == "instance" {
+		s.Announce("themes")
+	}
+	return nil, nil
 }
 
 func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -235,6 +244,31 @@ func (s *Server) deleteIconSet(w http.ResponseWriter, r *http.Request, a core.Ac
 	return nil, s.svc.DeleteIconSet(r.Context(), a, id)
 }
 
+func (s *Server) getInstanceStatus(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	counts, err := s.svc.InstanceCounts(r.Context(), a)
+	if err != nil {
+		return nil, err
+	}
+	c := s.Snapshots.Snapshots
+	out := struct {
+		store.InstanceCounts
+		SnapshotsEnabled bool       `json:"snapshotsEnabled"`
+		SnapshotInterval string     `json:"snapshotInterval"`
+		LastSnapshot     *time.Time `json:"lastSnapshot,omitempty"`
+		Replica          bool       `json:"replica"`
+	}{InstanceCounts: counts, SnapshotsEnabled: c.Enabled, SnapshotInterval: c.Interval, Replica: c.Replica != ""}
+	snaps, err := backup.List(c.Dir)
+	if err != nil {
+		return nil, backupErr(err)
+	}
+	for _, snap := range snaps {
+		if out.LastSnapshot == nil || snap.Taken.After(*out.LastSnapshot) {
+			out.LastSnapshot = &snap.Taken
+		}
+	}
+	return out, nil
+}
+
 func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -281,6 +315,7 @@ func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request, a core.Act
 	}
 	if s.Updates != nil {
 		s.Updates.Check(context.WithoutCancel(r.Context()))
+		s.Announce("updates")
 	}
 	return s.getUpdates(w, r, a)
 }

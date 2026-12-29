@@ -1,9 +1,9 @@
 <script>
-  import Section from "./Section.svelte";
-  import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
-  import { api } from "../lib/api.js";
-  import { failure, openModal, toast } from "../lib/ui.svelte.js";
-  import { plural } from "../lib/format.js";
+  import Section from "../../components/Section.svelte";
+  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
+  import { api } from "../../lib/api.js";
+  import { failure, openModal, toast } from "../../lib/ui.svelte.js";
+  import { plural } from "../../lib/format.js";
 
   let { snapshots, reload, restoring = $bindable("") } = $props();
   let checks = $state({});

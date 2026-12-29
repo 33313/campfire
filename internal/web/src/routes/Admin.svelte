@@ -1,26 +1,15 @@
 <script>
-
   import { api } from "../lib/api.js";
-  import { app } from "../lib/state.svelte.js";
-  import { onNotify } from "../lib/stream.svelte.js";
-  import { openModal, failure, toast } from "../lib/ui.svelte.js";
-  import { copy } from "../lib/clipboard.js";
-  import { newTeam } from "../lib/teams.js";
-  import { when, ago, plural } from "../lib/format.js";
-  import { NAV } from "../lib/icons.js";
-
-  import Icon from "../components/Icon.svelte";
-  import Avatar from "../components/Avatar.svelte";
-  import TeamMark from "../components/TeamMark.svelte";
-  import Snapshots from "../components/Snapshots.svelte";
-  import Section from "../components/Section.svelte";
+  import { liveData } from "../lib/live.svelte.js";
+  import { failure } from "../lib/ui.svelte.js";
+  import { when } from "../lib/format.js";
   import SettingsRail from "../components/SettingsRail.svelte";
   import ScreenHeader from "../components/ScreenHeader.svelte";
-  import ErrorPanel from "../components/ErrorPanel.svelte";
-  import FormDialog from "../dialogs/FormDialog.svelte";
-  import ShowOnceDialog from "../dialogs/ShowOnceDialog.svelte";
-  import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
-  import AppearanceSettings from "../components/AppearanceSettings.svelte";
+  import InstanceTab from "./admin/InstanceTab.svelte";
+  import PeopleTab from "./admin/PeopleTab.svelte";
+  import AppearanceTab from "./admin/AppearanceTab.svelte";
+  import BackupTab from "./admin/BackupTab.svelte";
+  import IntegrationsTab from "./admin/IntegrationsTab.svelte";
 
   const SECTIONS = [
     { id: "instance", label: "Instance" },
@@ -34,644 +23,59 @@
   const query = new URLSearchParams(location.search);
   let tab = $state(MOVED[query.get("tab")] || query.get("tab") || "instance");
   if (query.size) history.replaceState(history.state, "", location.pathname);
-  let users = $state([]);
-  let teams = $state([]);
-  let snapshots = $state(null);
-  let uploadErrors = $state([]);
-  let tokens = $state([]);
-  let updates = $state(null);
-  let forges = $state(null);
-  let data = $state(null);
-  let error = $state(null);
-  let loaded = $state(false);
+
   let restoring = $state("");
+  let updates = $state(null);
+  let uploadErrors = $state([]);
 
-  async function load() {
-    if (restoring) return;
-    try {
-      const results = await Promise.all([
-        api.listUsers(), api.listTeams(true),
-        api.listSnapshots().catch(() => null),
-        api.listAgentTokens(0).catch(() => []),
-        api.getUpdates().catch(() => null),
-        api.listForges().catch(() => null),
-        api.getData().catch(() => null),
-        api.uploadErrors().catch(() => []),
-      ]);
-      if (restoring) return;
-      [users, teams, snapshots, tokens, updates, forges, data, uploadErrors] = results;
-      loaded = true;
-      for (const f of forges || []) {
-        if (!f.syncedAt && !autoSynced.has(f.id)) { autoSynced.add(f.id); sync(f); }
-      }
-      error = null;
-    } catch (err) {
-      if (!restoring) error = err;
-    }
+  const releases = liveData({
+    paused: () => !!restoring,
+    fetch: api.getUpdates,
+    apply: (v) => { updates = v; },
+    changes: { fields: ["automatic_updates", "updates"] },
+  });
+  const uploads = liveData({
+    paused: () => !!restoring,
+    fetch: api.uploadErrors,
+    apply: (v) => { uploadErrors = v; },
+    changes: { fields: ["uploads"] },
+  });
+
+  async function dismiss(issue) {
+    try { await api.dismissUploadError(issue.id); await uploads.refresh(); } catch (err) { failure(err); }
   }
 
-  load();
-  $effect(() => onNotify(load));
-
-  const guard = async (fn) => {
-    try { await fn(); await load(); } catch (err) { failure(err); }
-  };
-
-  const FORGES = {
-    github: { name: "GitHub", token: "Token scope: pull requests read (classic: repo).",
-      hook: "Add the webhook to an organisation or repository (Settings → Webhooks), with Pull requests events. Personal GitHub accounts have no webhooks; use polling." },
-    forgejo: { name: "Forgejo", token: "Token scopes: read:repository, read:user.",
-      hook: "Add the webhook under Settings → Webhooks on your profile, an organisation or a repository, with Pull request events." },
-    gitlab: { name: "GitLab", token: "Token scope: read_api.",
-      hook: "Add the webhook to a project or group (Settings → Webhooks), with Merge request events." },
-  };
-  const CHOICES = [
-    { id: "github", kind: "github", name: "GitHub", hosted: true },
-    { id: "gitlab", kind: "gitlab", name: "GitLab", hosted: true },
-    { id: "codeberg", kind: "forgejo", name: "Codeberg", hosted: true },
-    { id: "forgejo", kind: "forgejo", name: "Forgejo or Gitea" },
-    { id: "gitlab-own", kind: "gitlab", name: "GitLab, self-hosted" },
-    { id: "github-own", kind: "github", name: "GitHub Enterprise" },
-  ];
-  const pollable = (kind) => kind !== "forgejo";
-  let choice = $state(CHOICES[0]);
-  let forgeURL = $state("");
-  let forgeToken = $state("");
-  let mode = $state("poll");
-  let pollMinutes = $state(5);
-  let syncing = $state({});
-  const autoSynced = new Set();
-  const hookOf = (f) => `${location.origin}/api/forges/${f.id}/webhook`;
-
-  async function addForge(e) {
-    e.preventDefault();
-    try {
-      const how = pollable(choice.kind) ? mode : "webhook";
-      const f = await api.addForge({ kind: choice.kind, mode: how, url: choice.hosted ? "" : forgeURL,
-        token: forgeToken, pollMinutes: how === "poll" ? pollMinutes : 0 });
-      forgeToken = "";
-      await load();
-      if (f.webhookSecret) showSecret(f, f.webhookSecret);
-    } catch (err) { failure(err); }
-  }
-
-  function showSecret(f, secret) {
-    return openModal(ShowOnceDialog, {
-      title: "Webhook secret",
-      explain: `Shown once. Use it with ${hookOf(f)}.`,
-      value: secret,
-    });
-  }
-
-  async function rotate(f) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `New secret for ${f.url}`,
-      lines: ["The current secret stops working. Put the new one in the forge's webhook."],
-      consequence: "Deliveries fail until you do", action: "Rotate",
-    });
-    if (!ok) return;
-    try { showSecret(f, (await api.rotateForgeSecret(f.id)).webhookSecret); } catch (err) { failure(err); }
-  }
-
-  async function sync(f) {
-    syncing[f.id] = true;
-    try { await api.syncForge(f.id); await load(); } catch (err) { failure(err); }
-    delete syncing[f.id];
-  }
-
-  async function newToken(f) {
-    const res = await openModal(FormDialog, {
-      title: `New token for ${f.url}`, action: "Replace",
-      fields: [{ name: "token", label: "Access token", type: "password", explain: FORGES[f.kind].token }],
-    });
-    if (res) guard(() => api.setForgeToken(f.id, res.token));
-  }
-
-  async function removeForge(f) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `Remove ${f.url}`,
-      lines: ["New pull requests stop arriving; listed ones stay.",
-        "Delete its webhook and revoke the token on the forge."],
-      consequence: "Adding it again makes a new webhook", action: "Remove",
-    });
-    if (ok) guard(() => api.deleteForge(f.id));
-  }
-
-  const micros = (t) => Date.parse(t) * 1000;
-  const at = (t) => when(micros(t), true);
-
-  let status = $derived([
-    { label: "Snapshots", on: !!snapshots?.enabled, tab: "backup",
-      note: !snapshots?.enabled ? "off" : `every ${snapshots.interval}` + (snapshots.snapshots?.length
-        ? ` · last ${ago(Math.max(...snapshots.snapshots.map((s) => micros(s.taken))))}` : "") },
-    { label: "Point-in-time recovery", on: !!snapshots?.replica, tab: "backup",
-      note: snapshots?.replica ? "on" : "off" },
-    { label: "Agent tokens", on: tokens.length > 0, tab: "integrations",
-      note: `${tokens.length} active` },
-    { label: "Pull requests", on: !!forges?.length, tab: "integrations",
-      note: forges?.length ? plural(forges.length, "forge") : "no forge" },
-    { label: "Accounts", on: true, tab: "people",
-      note: `${users.length} · ${plural(teams.length, "team")}` },
-  ]);
-
-  const usernameOf = (id) => users.find((u) => u.id === id)?.username || `user ${id}`;
-
-  async function newAccount() {
-    const res = await openModal(FormDialog, {
-      title: "New account", action: "Create",
-      fields: [
-        { name: "username", label: "Username" },
-        { name: "password", label: "Password", type: "password" },
-        { name: "email", label: "Email — optional", type: "email" },
-        { name: "isAdmin", label: "Instance administrator", type: "checkbox", value: false },
-      ],
-    });
-    if (res) guard(() => api.createUser(res));
-  }
-
-  async function resetTotp(u) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `Reset 2FA for ${u.username}`,
-      lines: [`Turns off 2FA and ends the recovery codes, so ${u.username} signs in with only the password. They can set up 2FA again afterwards.`,
-        "If they forgot the password too, send a reset link after this. Earlier links stop working."],
-      consequence: "Signs them out everywhere", action: "Reset 2FA",
-    });
-    if (ok) guard(() => api.resetTotp(u.id));
-  }
-
-  function showLink(title, invitation) {
-    return openModal(ShowOnceDialog, {
-      title,
-      explain: "Shown once. Expires in seven days.",
-      value: `${location.origin}/invite/${invitation.token}`,
-    });
-  }
-
-  let updating = $state(false);
-  async function installUpdate() {
-    const current = updates.current;
-    const version = updates.latest.version;
-    const ok = await openModal(ConfirmDialog, {
-      title: `Update to ${version}`,
-      lines: ["Downloads and verifies the release, then restarts Campfire."],
-      consequence: "Everyone is disconnected during the restart", action: "Update",
-    });
-    if (!ok) return;
-    updating = true;
-    try {
-      await api.installUpdate();
-      for (let i = 0; i < 120; i++) {
-        await new Promise((r) => setTimeout(r, 1000));
-        const now = await api.getUpdates().catch(() => null);
-        if (now?.current && now.current !== current) {
-          location.reload();
-          return;
-        }
-      }
-      failure("The new version did not start. Check the server log.");
-    } catch (err) { failure(err); }
-    finally { updating = false; }
-  }
-
-  let checking = $state(false);
-  async function checkNow() {
-    checking = true;
-    try {
-      updates = await api.checkUpdates();
-      if (!updates.error) toast(updates.newer ? `Campfire ${updates.latest.version} is out` : "Campfire is up to date");
-    } catch (err) { failure(err); }
-    finally { checking = false; }
-  }
-
-  async function setAutomatic(on) {
-    try { updates = await api.setAutomaticUpdates(on); } catch (err) { failure(err); }
-  }
-
-  let moveTo = $state("");
-  let moving = $state(false);
-  async function moveData(e) {
-    e.preventDefault();
-    const to = moveTo.trim();
-    const ok = await openModal(ConfirmDialog, {
-      title: `Move the data to ${to}`,
-      lines: [`Moves the database${data.movesSnapshots ? " and its snapshots" : ""} and restarts the server.`,
-        `The old files in ${data.directory} are kept. Delete them once everything works.`],
-      consequence: "Everyone is disconnected for a moment", action: "Move",
-    });
-    if (!ok) return;
-    try { await api.moveData(to); } catch (err) { failure(err); return; }
-    moving = true;
-    const was = data.directory;
-    for (let i = 0; i < 120; i++) {
-      await new Promise((r) => setTimeout(r, 1000));
-      const now = await api.getData().catch(() => null);
-      if (!now) continue;
-      moving = false;
-      await load();
-      if (now.directory === was) failure("The data was not moved. See the server log.");
-      else { moveTo = ""; toast(`Data moved to ${now.directory}`); }
-      return;
-    }
-    moving = false;
-    failure("The server has not come back. Check its log.");
-  }
-
-  let moment = $state("");
-  const local = (t) => {
-    const d = new Date(t);
-    return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
-  };
-
-  async function restoreMoment() {
-    const out = await api.restoreAt(new Date(moment).toISOString()).catch(failure);
-    if (out) await openModal(ShowOnceDialog, {
-      title: "Restore from a shell", explain: out.note, value: out.command,
-    });
+  function pick(id) {
+    if (!restoring) tab = id;
   }
 </script>
 
-{#if error}
-  <ErrorPanel {error} retry={load} />
-{:else if loaded}
-  <ScreenHeader title="Administration" sub={location.host} badge="Instance administrator" />
-  {#if uploadErrors?.length}
-    <div style="max-height:160px;overflow:auto">
-      {#each uploadErrors as issue}
-        <div class="banner">
-          <span class="grow">Upload error U-{issue.id} · {issue.user} · {when(issue.at, true)} · {issue.message}</span>
-          <button class="btn small" onclick={() => guard(() => api.dismissUploadError(issue.id))}>Dismiss</button>
-        </div>
-      {/each}
-    </div>
-  {/if}
-  {#if updates?.newer}
-    <div class="banner">
-      <span class="grow">Campfire {updates.latest.version} is out. This instance runs {updates.current}.</span>
-      <a class="btn small" href={updates.latest.url} target="_blank" rel="noopener">Release notes</a>
-    </div>
-  {/if}
-
-  <div class="body">
-    <SettingsRail sections={SECTIONS} active={tab} onpick={(t) => { if (!restoring) tab = t; }} manage>
-      {#snippet children()}
-        <AppearanceSettings active={tab === "appearance"} />
-        {#if tab === "instance"}
-          <div class="split">
-            <div>
-              <Section title="Version" sub={updates?.check ? "checking every 3 hours" : "not checking"}>
-                {#snippet children()}
-                  <dl class="facts">
-                      <dt class="field-label">Current</dt><dd>{updates?.current || "unknown"}</dd>
-                    {#if updates?.latest}
-                      <dt class="field-label">Latest</dt>
-                      <dd>{updates.latest.version}{updates.newer ? "" : " · up to date"}</dd>
-                      <dt class="field-label">Last checked</dt>
-                      <dd>{at(updates.latest.checked)}</dd>
-                    {/if}
-                      <dt class="field-label">Automatic updates</dt>
-                      <dd>
-                        <button class="toggle" class:on={updates?.automatic} aria-label="Automatic updates"
-                                aria-pressed={!!updates?.automatic} disabled={!updates?.automatic && (!updates?.check || !!updates.unavailable)}
-                                onclick={() => setAutomatic(!updates.automatic)}><i></i></button>
-                      </dd>
-                  </dl>
-                  {#if !updates?.check}
-                    <p class="explain">
-                      Set <code>updates.check</code> to true and restart to check every 3 hours.
-                    </p>
-                  {/if}
-                  {#if updates?.error}
-                    <p class="explain">Check failed: {updates.error}.</p>
-                  {:else if updates?.check && !updates.latest}
-                    <p class="explain">Checking GitHub…</p>
-                  {/if}
-                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
-                    <button class="btn small" disabled={checking} onclick={checkNow}>
-                      {checking ? "Checking…" : "Check now"}
-                    </button>
-                    {#if updates?.newer}
-                      <a class="btn small" href={updates.latest.url}
-                         target="_blank" rel="noopener">Release notes for {updates.latest.version}</a>
-                      {#if !updates.unavailable && !updates.error}
-                        <button class="btn primary small" disabled={updating} onclick={installUpdate}>
-                          {updating ? "Updating…" : "Update now"}
-                        </button>
-                      {/if}
-                    {/if}
-                  </div>
-                  {#if updates?.unavailable}
-                    <p class="explain">{updates.unavailable}.</p>
-                  {/if}
-                {/snippet}
-              </Section>
-
-              <Section title="Data directory">
-                {#snippet children()}
-                  {#if !data}
-                    <p class="explain">The data directory is unavailable.</p>
-                  {:else}
-                    <dl class="facts">
-                      <dt class="field-label">Directory</dt><dd>{data.directory}</dd>
-                      {#if !data.movesSnapshots}
-                        <dt class="field-label">Snapshots</dt><dd>{data.snapshots}</dd>
-                      {/if}
-                      <dt class="field-label">Configuration</dt><dd>{data.config}</dd>
-                    </dl>
-                    {#if data.fixed}
-                      <p class="explain">
-                        In the container image the data is in the volume mounted at <code>/data</code>.
-                        To move it, mount a different volume.
-                      </p>
-                    {:else}
-                      <form style="display:flex;gap:8px;align-items:center" onsubmit={moveData}>
-                        <input class="input" style="flex:1" aria-label="New data directory" placeholder="/path/to/directory"
-                               disabled={moving} bind:value={moveTo} />
-                        <button class="btn primary small" disabled={moving || !moveTo.trim()}>
-                          {moving ? "Moving…" : "Move"}
-                        </button>
-                      </form>
-                      <p class="explain" style="margin-top:8px">
-                        Moves the database{data.movesSnapshots ? " and its snapshots" : ""} and restarts the
-                        server. A full path on a local disk: network shares and synced folders (Dropbox,
-                        iCloud Drive, OneDrive) corrupt the database.
-                      </p>
-                    {/if}
-                  {/if}
-                {/snippet}
-              </Section>
-            </div>
-
-            <Section title="Status">
-              {#snippet children()}
-                {#each status as s (s.label)}
-                  <button class="status-row" onclick={() => (tab = s.tab)}>
-                    <span class="pip" class:final={s.on}></span>
-                    <span style="flex:1">{s.label}</span>
-                    <span class="ident">{s.note}</span>
-                  </button>
-                {/each}
-              {/snippet}
-            </Section>
-          </div>
-
-        {:else if tab === "people"}
-          <Section title="Users" sub="{users.length} accounts">
-            {#snippet children()}
-              <div style="display:flex;gap:8px;margin:10px 0">
-                <button class="btn primary small" onclick={newAccount}>New account</button>
-                <button class="btn small"
-                        onclick={() => guard(async () => showLink("Invitation", await api.createInvitation()))}>
-                  Invitation link
-                </button>
-              </div>
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Username</th>
-                    <th style="width:180px">Email</th>
-                    <th style="width:140px">Instance role</th>
-                    <th style="width:200px">Teams</th>
-                    <th style="width:70px">2FA</th>
-                    <th style="width:100px">Last login</th>
-                    <th style="width:130px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each users as u (u.id)}
-                    <tr>
-                      <td>
-                        <span style="display:flex;align-items:center;gap:8px">
-                          <Avatar name={u.username} /><span>{u.username}</span>
-                        </span>
-                      </td>
-                      <td class="explain">{u.email || "no email"}</td>
-                      <td>
-                        <select class="input" style="height:26px" aria-label="Role for {u.username}"
-                                onchange={(e) => guard(() => api.updateUser(u.id, e.currentTarget.value === "admin"))}>
-                          <option value="member" selected={!u.isAdmin}>Member</option>
-                          <option value="admin" selected={u.isAdmin}>Administrator</option>
-                        </select>
-                      </td>
-                      <td class="explain">
-                        {(u.teams || []).length
-                          ? u.teams.map((t) => `${t.shortCode} ${t.role}`).join(", ")
-                          : "no teams"}
-                      </td>
-                      <td>
-                        {#if u.hasTotp}
-                          <span style="display:flex;align-items:center;gap:6px">
-                            <span class="pip final"></span><span class="explain">on</span>
-                          </span>
-                        {:else}
-                          <span class="field-label">off</span>
-                        {/if}
-                      </td>
-                      <td class="num" class:dash={!u.lastLoginAt}>{ago(u.lastLoginAt)}</td>
-                      <td>
-                        <button class="btn quiet small"
-                                onclick={() => guard(async () =>
-                                  showLink(`Reset for ${u.username}`, await api.createPasswordReset(u.id)))}>
-                          Reset password
-                        </button>
-                        {#if u.hasTotp && u.id !== app.user.id}
-                          <button class="btn quiet small" onclick={() => resetTotp(u)}>Reset 2FA</button>
-                        {/if}
-                      </td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            {/snippet}
-          </Section>
-          <Section title="Teams" sub="{teams.length} teams">
-            {#snippet children()}
-              <button class="btn primary small" style="margin-bottom:10px"
-                      onclick={() => guard(newTeam)}>New team</button>
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th style="width:70px">Code</th><th>Name</th>
-                    <th style="width:120px">Status</th><th style="width:120px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each teams as t (t.id)}
-                    <tr>
-                      <td><TeamMark team={t} /></td>
-                      <td>{t.name}</td>
-                      <td class="explain">{t.archivedAt ? "archived" : "active"}</td>
-                      <td><a class="btn quiet small" href="/t/{t.id}/settings">Settings</a></td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            {/snippet}
-          </Section>
-
-        {:else if tab === "backup"}
-          {#if !snapshots}
-            <Section title="Backup and restore">
-              {#snippet children()}<p class="explain">Snapshots are unavailable.</p>{/snippet}
-            </Section>
-          {:else}
-            <Snapshots {snapshots} reload={load} bind:restoring />
-            {#if !restoring}
-              {@const replica = snapshots.replica}
-              <Section title="Point-in-time recovery" sub={replica ? "On" : "Off"}>
-                {#snippet children()}
-                  {#if !replica}
-                    <details>
-                      <summary style="cursor:pointer">How to recover changes between snapshots</summary>
-                      <p>Set <code>snapshots.replica</code> in Campfire’s configuration to a folder on a separate disk
-                        and restart Campfire. Recovery starts when the replica begins recording changes.</p>
-                    </details>
-                  {:else if !replica.from}
-                    <p>Preparing the replica in <code>{replica.directory}</code>. Recovery times will appear here once it’s ready.</p>
-                  {:else}
-                    <p>Choose a time between {at(replica.from)} and {at(replica.to)} to recover from the replica.</p>
-                    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
-                      <input class="input" type="datetime-local" aria-label="Moment to restore to"
-                             min={local(replica.from)} max={local(replica.to)} bind:value={moment} />
-                      <button class="btn" disabled={!moment} onclick={restoreMoment}>Get restore command</button>
-                    </div>
-                    <details style="margin-top:10px">
-                      <summary style="cursor:pointer">Replica folder</summary>
-                      <code>{replica.directory}</code>
-                    </details>
-                  {/if}
-                {/snippet}
-              </Section>
-            {/if}
-          {/if}
-
-        {:else if tab === "integrations"}
-          <Section title="Pull requests" sub={forges?.length ? plural(forges.length, "forge") : "off"}>
-            {#snippet children()}
-              {#if !forges}
-                <p class="explain">Forges are unavailable.</p>
-              {:else}
-                <p class="explain">
-                  A pull request links to a ticket when its title starts or ends with the identifier, as in
-                  <code>DEV-12: fix it</code>.
-                </p>
-
-                {#each forges as f (f.id)}
-                  <div style="display:flex;align-items:center;gap:8px;margin:18px 0 6px">
-                    <a href={f.url} target="_blank" rel="noopener">{f.url}</a>
-                    <span class="explain" title={f.syncError || ""}>
-                      {FORGES[f.kind].name} · as {f.account} · {f.mode === "poll" ? `polled every ${f.pollMinutes} min` : "webhook"} ·
-                      {syncing[f.id] ? "syncing…" : f.syncError ? `sync failed: ${f.syncError}` : f.syncedAt ? `synced ${ago(f.syncedAt)}` : "not synced yet"}
-                    </span>
-                    <span style="margin-left:auto"></span>
-                    <button class="btn quiet small" disabled={syncing[f.id]} onclick={() => sync(f)}>Sync</button>
-                    <button class="btn quiet small" onclick={() => newToken(f)}>New token</button>
-                    <button class="btn quiet small" onclick={() => removeForge(f)}>Remove</button>
-                  </div>
-                  {#if f.mode === "webhook"}
-                    <table class="table">
-                      <tbody>
-                        <tr>
-                          <td class="explain" style="width:120px">Webhook</td>
-                          <td><code>{hookOf(f)}</code></td>
-                          <td style="width:80px"><button class="btn quiet small" onclick={() => copy(hookOf(f))}>Copy</button></td>
-                        </tr>
-                        <tr>
-                          <td class="explain">Secret</td>
-                          <td class="explain">shown once</td>
-                          <td><button class="btn quiet small" onclick={() => rotate(f)}>Rotate</button></td>
-                        </tr>
-                      </tbody>
-                    </table>
-                    <p class="explain" style="margin-top:6px">{FORGES[f.kind].hook}</p>
-                  {/if}
-                {/each}
-
-                <form style="margin-top:22px" onsubmit={addForge}>
-                  <span class="field-label">{forges.length ? "Add another forge" : "Add a forge"}</span>
-                  <div style="display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap">
-                    <select class="input" style="width:200px" aria-label="Kind of forge"
-                            value={choice.id} onchange={(e) => (choice = CHOICES.find((c) => c.id === e.currentTarget.value))}>
-                      <optgroup label="Hosted">
-                        {#each CHOICES.filter((c) => c.hosted) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-                      </optgroup>
-                      <optgroup label="Self-hosted">
-                        {#each CHOICES.filter((c) => !c.hosted) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-                      </optgroup>
-                    </select>
-                    {#if !choice.hosted}
-                      <input class="input" style="width:240px" aria-label="Address" placeholder="https://git.example.com"
-                             bind:value={forgeURL} />
-                    {/if}
-                    <input class="input" style="width:240px" type="password" aria-label="Access token"
-                           placeholder="Access token" autocomplete="off" bind:value={forgeToken} />
-                    <button class="btn primary small" disabled={!(choice.hosted || forgeURL) || !forgeToken}>Add</button>
-                  </div>
-                  {#if pollable(choice.kind)}
-                    <div class="explain" style="display:flex;gap:6px;align-items:center;margin-top:8px">
-                      Updates by
-                      <select class="input" style="width:120px" aria-label="How it updates" bind:value={mode}>
-                        <option value="poll">Polling</option>
-                        <option value="webhook">Webhook</option>
-                      </select>
-                      {#if mode === "poll"}
-                        every
-                        <input class="input" style="width:64px" type="number" min="1" max="1440"
-                               aria-label="Minutes between checks" bind:value={pollMinutes} />
-                        minutes
-                      {:else if choice.kind === "github"}
-                        — for organisations and repositories; personal GitHub accounts have no webhooks.
-                      {/if}
-                    </div>
-                  {/if}
-                  <p class="explain" style="margin-top:8px">{FORGES[choice.kind].token}</p>
-                </form>
-              {/if}
-            {/snippet}
-          </Section>
-
-          <Section title="Agent access" sub="{tokens.length} active tokens">
-            {#snippet children()}
-              <p class="explain">
-                A token has its user's current permissions. Revoking takes effect immediately.
-              </p>
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Token</th><th style="width:180px">Acts as</th>
-                    <th style="width:160px">Last used</th><th style="width:100px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each tokens as t (t.id)}
-                    <tr>
-                      <td>
-                        <span style="display:flex;align-items:center;gap:8px">
-                          <Icon body={NAV.agent} size={13} color="var(--accent)" />
-                          <span>{t.name}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span style="display:flex;align-items:center;gap:8px">
-                          <Avatar name={usernameOf(t.userId)} /><span>{usernameOf(t.userId)}</span>
-                        </span>
-                      </td>
-                      <td class="explain">{t.lastUsedAt ? when(t.lastUsedAt, true) : "never"}</td>
-                      <td>
-                        <button class="btn quiet small"
-                                onclick={() => guard(() => api.revokeAgentToken(t.id))}>Revoke</button>
-                      </td>
-                    </tr>
-                  {:else}
-                    <tr>
-                      <td colspan="4"><div class="empty-note">No agent tokens have been issued.</div></td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            {/snippet}
-          </Section>
-        {/if}
-      {/snippet}
-    </SettingsRail>
+<ScreenHeader title="Administration" sub={location.host} badge="Instance administrator" />
+{#if uploadErrors?.length}
+  <div style="max-height:160px;overflow:auto">
+    {#each uploadErrors as issue}
+      <div class="banner">
+        <span class="grow">Upload error U-{issue.id} · {issue.user} · {when(issue.at, true)} · {issue.message}</span>
+        <button class="btn small" onclick={() => dismiss(issue)}>Dismiss</button>
+      </div>
+    {/each}
   </div>
 {/if}
+{#if updates?.newer}
+  <div class="banner">
+    <span class="grow">Campfire {updates.latest.version} is out. This instance runs {updates.current}.</span>
+    <a class="btn small" href={updates.latest.url} target="_blank" rel="noopener">Release notes</a>
+  </div>
+{/if}
+
+<div class="body">
+  <SettingsRail sections={SECTIONS} active={tab} onpick={pick} manage>
+    {#snippet children()}
+      <InstanceTab active={tab === "instance"} ready={releases.settled} bind:updates onpick={pick} />
+      <PeopleTab active={tab === "people"} />
+      <AppearanceTab active={tab === "appearance"} />
+      <BackupTab active={tab === "backup"} bind:restoring />
+      <IntegrationsTab active={tab === "integrations"} />
+    {/snippet}
+  </SettingsRail>
+</div>

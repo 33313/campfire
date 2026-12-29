@@ -21,6 +21,11 @@
     finally { busy = false; }
   }
 
+  async function choose(select) {
+    await save(select.value, settings.themes);
+    select.value = selected;
+  }
+
   async function edit(theme) {
     let result;
     try { result = await openModal(ThemeDialog, { theme }); }
@@ -49,7 +54,7 @@
       <label class="field">
         <span class="field-label">{scope === "instance" ? "Instance default" : "Your theme"}</span>
         <select class="input" value={selected} disabled={busy}
-                onchange={(e) => save(e.currentTarget.value, settings.themes)}>
+                onchange={(e) => choose(e.currentTarget)}>
           {#if scope === "personal"}<option value="">Use instance default</option>{/if}
           {#each options as t (t.key)}<option value={t.key}>{t.name}</option>{/each}
         </select>
