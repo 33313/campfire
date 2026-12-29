@@ -107,6 +107,9 @@ export const api = {
   setupTotp: () => post("/api/auth/totp/setup"),
   enableTotp: (secret, code) => post("/api/auth/totp/enable", { secret, code }),
   disableTotp: (password) => post("/api/auth/totp/disable", { password }),
+  countRecoveryCodes: () => get("/api/auth/totp/recovery-codes"),
+  createRecoveryCodes: (password) => post("/api/auth/totp/recovery-codes", { password }),
+  resetTotp: (userId) => del(`/api/users/${userId}/totp`),
 
   listUsers: (after = 0, limit = 200) => get(`/api/users?after=${after}&limit=${limit}`),
   createUser: (body) => post("/api/users", body),

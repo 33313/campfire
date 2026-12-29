@@ -152,11 +152,27 @@ campfire snapshot             # take a snapshot now, print its path and exit
 campfire restore <snapshot>   # restore records and media from a snapshot
 campfire restore -allow-missing-media <snapshot>   # restore records and all available media
 campfire restore -at <time>   # rebuild the database as it was at a moment, from the replica
+campfire reset-account <username>   # for someone locked out: set a new password, print it, turn 2FA off
 campfire version              # print the version and exit
 ```
 
 `-data <dir>` sets the data directory, which holds the configuration file, the database and the
 snapshots. `-config <path>` points at a configuration file elsewhere.
+
+### Locked out
+
+`campfire reset-account <username>` gives an account a new password and turns its 2FA off, with the
+server running or stopped. It also works for the only administrator. The password is printed on a line
+of its own. The account's browser sessions and password reset links end, and the audit log records the
+reset. For the service or container above:
+
+```
+sudo -u campfire campfire reset-account -data /var/lib/campfire <username>
+docker exec <container> campfire reset-account -config /home/campfire/campfire.json <username>
+```
+
+Recovery codes and resets by an administrator are covered under *Locked out* in the
+[docs](internal/web/src/docs.md).
 
 ## Configuration
 

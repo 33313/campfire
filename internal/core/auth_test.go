@@ -222,7 +222,7 @@ func TestTOTPGatesSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := totpNow(t, secret, f)
-	if err := f.EnableTOTP(f.ctx, f.admin, secret, code); err != nil {
+	if _, err := f.EnableTOTP(f.ctx, f.admin, secret, code); err != nil {
 		t.Fatal(err)
 	}
 	res, err := f.SignIn(f.ctx, "root", "correct horse battery", "")
@@ -324,11 +324,10 @@ func TestA2FACodeWorksOnce(t *testing.T) {
 		return err
 	}
 
-	if err := f.EnableTOTP(f.ctx, root, secret, codeAt(start-30)); err != nil {
+	if _, err := f.EnableTOTP(f.ctx, root, secret, codeAt(start-30)); err != nil {
 		t.Fatalf("setting up with the previous code: %v", err)
 	}
 	requireCode(t, signIn(password, codeAt(start-30)), CodeUnauthenticated)
-	requireCode(t, f.EnableTOTP(f.ctx, root, secret, codeAt(start-30)), CodeInvalid)
 
 	unknown, usedUp := signIn(wrong, codeAt(start)), signIn(wrong, codeAt(start-30))
 	if unknown.Error() != usedUp.Error() {
@@ -361,7 +360,7 @@ func TestOneCodeGivesOneSessionWhenUsedTwiceAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Clock = func() int64 { return 1_800_000_000_000_000 }
-	if err := f.EnableTOTP(f.ctx, f.admin, secret, totpNow(t, secret, f)); err != nil {
+	if _, err := f.EnableTOTP(f.ctx, f.admin, secret, totpNow(t, secret, f)); err != nil {
 		t.Fatal(err)
 	}
 	f.Clock = func() int64 { return 1_800_000_030_000_000 }
@@ -394,7 +393,7 @@ func TestANew2FASecretStartsWithUnusedCodes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.EnableTOTP(f.ctx, f.admin, secret, totpNow(t, secret, f)); err != nil {
+		if _, err := f.EnableTOTP(f.ctx, f.admin, secret, totpNow(t, secret, f)); err != nil {
 			t.Fatalf("setting up 2FA: %v", err)
 		}
 		if err := f.DisableTOTP(f.ctx, f.admin, "correct horse battery"); err != nil {

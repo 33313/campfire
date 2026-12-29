@@ -1,5 +1,6 @@
 <script>
   import { api } from "../lib/api.js";
+  import { toast } from "../lib/ui.svelte.js";
   import Mark from "../components/Mark.svelte";
   import Wordmark from "../components/Wordmark.svelte";
 
@@ -29,6 +30,11 @@
         return;
       }
       await onsignedin();
+      if (res.recoveryCodesLeft !== undefined) {
+        toast(res.recoveryCodesLeft
+          ? `Recovery code used. ${res.recoveryCodesLeft} left.`
+          : "That was your last recovery code. Create new ones in Settings.");
+      }
     } catch (err) {
       error = err.message;
     }
@@ -69,9 +75,11 @@
     {#if needsCode}
       <label class="field">
         <span class="field-label">2FA code</span>
-        <input class="input" inputmode="numeric" autocomplete="one-time-code"
-               placeholder="000000" maxlength="6" bind:value={code} />
-        <span class="explain">Six digits from your authenticator app.</span>
+        <input class="input" autocomplete="one-time-code" placeholder="000000" bind:value={code} />
+        <span class="explain">
+          Six digits from your authenticator app, or a recovery code. If you have lost both, ask an
+          instance administrator to reset your 2FA.
+        </span>
       </label>
     {/if}
 

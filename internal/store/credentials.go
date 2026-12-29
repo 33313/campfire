@@ -195,6 +195,49 @@ func UseOneTimeLink(ctx context.Context, q Q, id, now int64) error {
 	return nil
 }
 
+func DeleteResetLinks(ctx context.Context, q Q, userID int64) error {
+	_, err := q.ExecContext(ctx,
+		`DELETE FROM one_time_links WHERE kind = 'reset' AND user_id = ?`, userID)
+	return err
+}
+
+func SetRecoveryCodes(ctx context.Context, q Q, userID int64, hashes []string) error {
+	if _, err := q.ExecContext(ctx,
+		`DELETE FROM recovery_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	for _, hash := range hashes {
+		if _, err := q.ExecContext(ctx,
+			`INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)`, userID, hash); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func UseRecoveryCode(ctx context.Context, q Q, userID int64, hash string) error {
+	res, err := q.ExecContext(ctx,
+		`DELETE FROM recovery_codes WHERE user_id = ? AND code_hash = ?`, userID, hash)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func CountRecoveryCodes(ctx context.Context, q Q, userID int64) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT count(*) FROM recovery_codes WHERE user_id = ?`, userID).Scan(&n)
+	return n, err
+}
+
 func ReapOneTimeLinks(ctx context.Context, q Q, now int64) error {
 	_, err := q.ExecContext(ctx,
 		`DELETE FROM one_time_links WHERE expires_at <= ? OR used_at IS NOT NULL`, now)

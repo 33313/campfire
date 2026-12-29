@@ -140,17 +140,15 @@ func SetPassword(ctx context.Context, q Q, userID int64, hash string) error {
 		`UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx,
-		`DELETE FROM one_time_links WHERE kind = 'reset' AND user_id = ?`, userID)
-	return err
+	return DeleteResetLinks(ctx, q, userID)
 }
 
 func SetTOTPSecret(ctx context.Context, q Q, userID int64, secret string) error {
-	_, err := q.ExecContext(ctx, `
-		UPDATE users SET totp_secret = ?1,
-			totp_step = CASE WHEN totp_secret IS ?1 THEN totp_step ELSE 0 END
-		WHERE id = ?2`, null(secret), userID)
-	return err
+	if _, err := q.ExecContext(ctx,
+		`UPDATE users SET totp_secret = ?, totp_step = 0 WHERE id = ?`, null(secret), userID); err != nil {
+		return err
+	}
+	return SetRecoveryCodes(ctx, q, userID, nil)
 }
 
 func UseTOTPStep(ctx context.Context, q Q, userID, step int64) error {

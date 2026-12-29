@@ -18,10 +18,13 @@ const (
 )
 
 type SignInResult struct {
-	Token        string `json:"token,omitempty"`
-	TOTPRequired bool   `json:"totpRequired,omitempty"`
-	User         *User  `json:"user,omitempty"`
+	Token             string `json:"token,omitempty"`
+	TOTPRequired      bool   `json:"totpRequired,omitempty"`
+	User              *User  `json:"user,omitempty"`
+	RecoveryCodesLeft *int   `json:"recoveryCodesLeft,omitempty"`
 }
+
+func signInBucket(username string) string { return "signin:" + store.Fold(username) }
 
 type User struct {
 	ID          int64             `json:"id"`
@@ -91,7 +94,7 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 	}
 	defer turn.Done()
 	now := s.Clock()
-	bucket := "signin:" + store.Fold(username)
+	bucket := signInBucket(username)
 	var over bool
 	if err := s.DB.Write(ctx, func(tx *sql.Tx) error {
 		var err error
@@ -122,12 +125,14 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 	}
 
 	var out SignInResult
-	err = s.write(ctx, Actor{}, func(t *wtx) error {
+	err = s.write(ctx, Actor{UserID: u.ID}, func(t *wtx) error {
 		if err := requireUnchanged(ctx, t, u); err != nil {
 			return err
 		}
+		var codesLeft *int
 		if u.TOTPSecret != "" {
-			if err := useCode(ctx, t, u.ID, u.TOTPSecret, code, CodeUnauthenticated); err != nil {
+			var err error
+			if codesLeft, err = useSecondFactor(ctx, t, u, code); err != nil {
 				return err
 			}
 		}
@@ -148,7 +153,7 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 		if err := store.ClearRateLimit(ctx, t.Tx, bucket); err != nil {
 			return err
 		}
-		out = SignInResult{Token: token, User: publicUser(u)}
+		out = SignInResult{Token: token, User: publicUser(u), RecoveryCodesLeft: codesLeft}
 		return nil
 	})
 	return out, err
@@ -262,39 +267,58 @@ func (s *Service) SetupTOTP(ctx context.Context, a Actor) (secret, uri string, e
 	return secret, auth.TOTPURI("Campfire", a.Username, secret), nil
 }
 
-func (s *Service) EnableTOTP(ctx context.Context, a Actor, secret, code string) error {
+func (s *Service) EnableTOTP(ctx context.Context, a Actor, secret, code string) ([]string, error) {
 	if err := requireUser(a); err != nil {
-		return err
+		return nil, err
 	}
-	return s.write(ctx, a, func(t *wtx) error {
+	var codes []string
+	err := s.write(ctx, a, func(t *wtx) error {
+		u, err := store.UserByID(ctx, t.Tx, a.UserID)
+		if err != nil {
+			return err
+		}
+		if u.TOTPSecret != "" {
+			return errf(CodeConflict, "2FA is already on; turn it off first to set it up again")
+		}
 		if err := store.SetTOTPSecret(ctx, t.Tx, a.UserID, secret); err != nil {
 			return err
 		}
 		if err := useCode(ctx, t, a.UserID, secret, code, CodeInvalid); err != nil {
 			return err
 		}
+		if codes, err = newRecoveryCodes(ctx, t, a.UserID); err != nil {
+			return err
+		}
 		return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",
 			EntityID: a.UserID, Field: "totp", NewValue: "enabled"})
 	})
+	return codes, err
 }
 
-func (s *Service) DisableTOTP(ctx context.Context, a Actor, password string) error {
+func (s *Service) confirmPassword(ctx context.Context, a Actor, password string) (store.User, error) {
 	if err := requireUser(a); err != nil {
-		return err
+		return store.User{}, err
 	}
 	u, err := store.UserByID(ctx, s.DB.R, a.UserID)
 	if err != nil {
-		return mapErr(err)
+		return u, mapErr(err)
 	}
 	turn, err := takeTurn(ctx)
 	if err != nil {
-		return err
+		return u, err
 	}
 	defer turn.Done()
 	if ok, err := turn.Verify(u.PasswordHash, password); err != nil || !ok {
-		return errf(CodeUnauthenticated, "your password is not right")
+		return u, errf(CodeUnauthenticated, "your password is not right")
 	}
-	turn.Done()
+	return u, nil
+}
+
+func (s *Service) DisableTOTP(ctx context.Context, a Actor, password string) error {
+	u, err := s.confirmPassword(ctx, a, password)
+	if err != nil {
+		return err
+	}
 	return s.write(ctx, a, func(t *wtx) error {
 		if err := requireUnchanged(ctx, t, u); err != nil {
 			return err

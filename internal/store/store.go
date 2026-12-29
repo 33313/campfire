@@ -226,6 +226,12 @@ CREATE INDEX media_pending ON media (touched) WHERE status = 'pending';
 ALTER TABLE work_states ADD COLUMN rank_epoch INTEGER NOT NULL DEFAULT 0;
 `, `
 ALTER TABLE users ADD COLUMN totp_step INTEGER NOT NULL DEFAULT 0;
+`, `
+CREATE TABLE recovery_codes (
+    user_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    code_hash TEXT    NOT NULL,
+    PRIMARY KEY (user_id, code_hash)
+) STRICT, WITHOUT ROWID;
 `}
 
 func Version() int { return 1 + len(migrations) }

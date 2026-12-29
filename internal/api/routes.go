@@ -37,12 +37,15 @@ func (s *Server) routes() {
 	s.handle("POST /api/auth/totp/setup", s.setupTOTP)
 	s.handle("POST /api/auth/totp/enable", s.enableTOTP)
 	s.handle("POST /api/auth/totp/disable", s.disableTOTP)
+	s.handle("GET /api/auth/totp/recovery-codes", s.countRecoveryCodes)
+	s.handle("POST /api/auth/totp/recovery-codes", s.createRecoveryCodes)
 
 	s.handle("GET /api/users", s.listUsers)
 	s.handle("GET /api/users/{username}/profile", s.profile)
 	s.handle("POST /api/users", s.createUser)
 	s.handle("PATCH /api/users/{id}", s.updateUser)
 	s.handle("POST /api/users/{id}/reset", s.createReset)
+	s.handle("DELETE /api/users/{id}/totp", s.resetTOTP)
 	s.handle("PATCH /api/profile", s.updateProfile)
 	s.handle("POST /api/invitations", s.createInvitation)
 	s.handle("GET /api/agent-tokens", s.listAgentTokens)
@@ -379,7 +382,39 @@ func (s *Server) enableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return nil, s.svc.EnableTOTP(r.Context(), a, in.Secret, in.Code)
+	codes, err := s.svc.EnableTOTP(r.Context(), a, in.Secret, in.Code)
+	if err != nil {
+		return nil, err
+	}
+	return map[string][]string{"recoveryCodes": codes}, nil
+}
+
+func (s *Server) countRecoveryCodes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	left, err := s.svc.RecoveryCodesLeft(r.Context(), a)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"left": left}, nil
+}
+
+func (s *Server) createRecoveryCodes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	var in struct{ Password string }
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	codes, err := s.svc.CreateRecoveryCodes(r.Context(), a, in.Password)
+	if err != nil {
+		return nil, err
+	}
+	return map[string][]string{"recoveryCodes": codes}, nil
+}
+
+func (s *Server) resetTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	return nil, s.svc.ResetTOTP(r.Context(), a, id)
 }
 
 func (s *Server) disableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
