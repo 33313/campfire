@@ -9,8 +9,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  plan:
     if: ${{ !startsWith(github.event.head_commit.message, 'Release v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.pending.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Could there be a release?
+        id: pending
+        run: |
+          if compgen -G '.changes/unreleased/*.yaml' >/dev/null ||
+             [[ "$(git log -1 --format=%s)" == "Release v"* ]]; then
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.sha
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    env:
+      GOFLAGS: -trimpath
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          check-latest: true
+      - name: Test
+        run: go test ./...
+
+  release:
+    needs: [plan, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -21,22 +64,31 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
+          fetch-depth: 2
           ssh-key: ${{ secrets.GH_DK }}
 
       - name: Anything to release?
         id: plan
+        env:
+          TESTED: ${{ needs.plan.outputs.sha }}
         run: |
-          if compgen -G '.changes/unreleased/*.yaml' >/dev/null; then
+          head=$(git rev-parse HEAD)
+          if [ "$head" = "$TESTED" ] && compgen -G '.changes/unreleased/*.yaml' >/dev/null; then
             echo "cut=1" >> "$GITHUB_OUTPUT"
             echo "go=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           v=$(ls .changes | sed -n 's/^\(v.*\)\.md$/\1/p' | sort -V | tail -1)
           if [ -n "$v" ] && [ "$(git log -1 --format=%s)" = "Release $v" ] &&
+             { [ "$head" = "$TESTED" ] || [ "$(git rev-parse HEAD^)" = "$TESTED" ]; } &&
              [ "$(gh release view "$v" --json isDraft -q .isDraft 2>/dev/null)" != false ]; then
             echo "Finishing $v: tagged, not published."
             echo "VERSION=$v" >> "$GITHUB_ENV"
             echo "go=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$head" != "$TESTED" ]; then
+            echo "::notice title=Main moved on::The tests ran on $TESTED. The run for the newer push releases it."
             exit 0
           fi
           echo "Nothing to release."

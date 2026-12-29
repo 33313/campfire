@@ -74,9 +74,11 @@ summary previews the release.
 
 The `skip-ci` label skips the `ci` workflow's jobs on a pull request. Changing labels starts a new run,
 so adding or removing `skip-ci` takes effect without a push. Tests on Windows and macOS run only on pushes
-to main.
+to main: in the `release` workflow if there is something to release, otherwise in `ci`.
 
-On the merge, [`release.yaml`](.github/workflows/release.yaml) writes `CHANGELOG.md`, commits and
-tags `Release vX.Y.Z` with the deploy key in the `GH_DK` secret, pushes the image to ghcr.io, and
-publishes the GitHub release with the binaries and `SHA256SUMS`. If it fails after the tag is
-pushed, rerun it: it finishes a release that has no published GitHub release.
+On the merge, [`release.yaml`](.github/workflows/release.yaml) runs the Go tests on Linux, Windows and
+macOS. Only if all three pass does it write `CHANGELOG.md`, commit and tag `Release vX.Y.Z` with the
+deploy key in the `GH_DK` secret, push the image to ghcr.io, and publish the GitHub release with the
+binaries and `SHA256SUMS`. If a runner was unavailable or a later step failed, rerun it: it also
+finishes a release that was tagged but not published. If main moves while the tests run, the run for
+the newer push releases both changes together.
