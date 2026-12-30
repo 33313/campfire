@@ -4,6 +4,7 @@
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
+  import { openTotpSetup } from "../lib/lazy.js";
   import { when, plural } from "../lib/format.js";
 
   import Section from "../components/Section.svelte";
@@ -12,7 +13,6 @@
   import ErrorPanel from "../components/ErrorPanel.svelte";
   import FormDialog from "../dialogs/FormDialog.svelte";
   import ShowOnceDialog from "../dialogs/ShowOnceDialog.svelte";
-  import TotpDialog from "../dialogs/TotpDialog.svelte";
 
   let tokens = $state([]);
   let me = $state(null);
@@ -74,7 +74,7 @@
   async function enableTotp() {
     try {
       const setup = await api.setupTotp();
-      const code = await openModal(TotpDialog, { setup });
+      const code = await openTotpSetup({ setup });
       if (!code) return;
       const { recoveryCodes } = await api.enableTotp(setup.secret, code);
       toast("2FA on");

@@ -434,7 +434,7 @@ out of snapshots.
 | `internal/api` | The HTTP interface described by [`api/openapi.yaml`](api/openapi.yaml), plus the event stream. |
 | `internal/mcp` | The agent interface: a second interface over the same operations. |
 | `internal/forge` | Pull requests read from GitHub, GitLab, Forgejo and Gitea. |
-| `internal/web` | The client: Svelte, built by Vite into `app/`, embedded and served by the server. |
+| `internal/web` | The client: Svelte, built by Vite into `app/`, embedded and served by the server. Each build empties `app/` and copies `static/` into it. |
 | `internal/auth`, `internal/backup`, `internal/config`, `internal/stream`, `internal/updates` | Credentials, snapshots and the replica, the configuration file, the live-update hub, and the release check. |
 | `e2e` | The Playwright suite. It runs the real binary against a throwaway data directory. |
 | `lint`, `sgconfig.yml` | The ast-grep rules `npm run lint` checks, and their configuration. |
@@ -466,6 +466,8 @@ Client paths below are relative to [internal/web/src](internal/web/src).
   on the board and backlog, then `style.css` for other screens, animations and overrides.
   Theme colours are in `internal/core/themes.json`, which the server and the client share, and the
   server writes the reader's into the page. The in-app guide is `docs.md`.
+- `lib/lazy.js` loads parts that most visits don't need: the guide, Administration, the gallery and
+  2FA setup. It also handles a tab left open over an update, whose parts are gone from the server.
 - Run one unit file with `node --test internal/web/src/lib/api.test.js`. For a browser flow
   use a title from `e2e/campfire.spec.js`, e.g. `npx playwright test -g 'a new ticket lands'`.
 

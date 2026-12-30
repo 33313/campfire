@@ -1,10 +1,10 @@
 <script>
   import { markdown } from "../lib/markdown.js";
   import { api } from "../lib/api.js";
-  import { failure, openModal } from "../lib/ui.svelte.js";
+  import { failure } from "../lib/ui.svelte.js";
   import { activeEditor, transfers } from "../lib/uploads.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
-  import Gallery from "../dialogs/Gallery.svelte";
+  import { openGallery } from "../lib/lazy.js";
 
   let { text, item = null, anchors = false, class: cls = "", ...rest } = $props();
   let version = $state(0);
@@ -38,7 +38,7 @@
       const editor = activeEditor();
       try {
         const galleryItem = owner === "api" || owner === item?.identifier ? item : await api.lookupItem(owner);
-        if (el.isConnected) openModal(Gallery, { item: galleryItem, editor, initialURL: url });
+        if (el.isConnected) openGallery({ item: galleryItem, editor, initialURL: url });
       } catch (err) { failure(err); }
     };
     el.addEventListener("error", missing, true);
