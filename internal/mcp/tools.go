@@ -218,20 +218,23 @@ func (s *Server) toolset() []tool {
 		},
 		{
 			Name: "get_log", Operation: "getLog",
-			Description: "The audit log, newest first, keyset-paginated by sequence number. " +
-				"This is how to find what changed: read from your last seq. Scope it to an " +
-				"item or a team; the unfiltered global log needs an instance administrator.",
+			Description: "The audit log. To find what changed, give after the highest seq you " +
+				"have seen: events come oldest first, and a cursor in the result means there are " +
+				"more, so pass it back as after. Without after they come newest first; pass the " +
+				"cursor back as before for older ones. Scope it to an item or a team; the " +
+				"unfiltered global log needs an instance administrator.",
 			Schema: obj(map[string]any{
 				"itemId": pInt, "teamId": pInt, "actorId": pInt,
-				"agentOnly": pBool, "before": pInt, "limit": pInt,
+				"agentOnly": pBool, "before": pInt, "after": pInt, "limit": pInt,
 			}),
 			Call: call(func(ctx context.Context, a core.Actor, in struct {
 				ItemID, TeamID, ActorID, Before int64
+				After                           *int64
 				AgentOnly                       bool
 				Limit                           int
 			}) (any, error) {
 				return svc.Log(ctx, a, store.EventFilter{ItemID: in.ItemID, TeamID: in.TeamID,
-					ActorID: in.ActorID, AgentOnly: in.AgentOnly}, in.Before, in.Limit)
+					ActorID: in.ActorID, AgentOnly: in.AgentOnly, After: in.After}, in.Before, in.Limit)
 			}),
 		},
 
@@ -261,11 +264,15 @@ func (s *Server) toolset() []tool {
 		{
 			Name: "update_item", Operation: "updateItem",
 			Description: "Edit an item. Omit a field to leave it alone; send zero or an empty " +
-				"string to clear it. The reporter and the owning team are not editable.",
+				"string to clear it. The reporter and the owning team are not editable. Give the " +
+				"version you read, so that an edit made since then is refused as a conflict " +
+				"instead of overwritten; then read the item again.",
 			Schema: obj(map[string]any{
 				"itemId": pInt, "title": pString, "description": pString,
 				"assigneeId": pInt, "priority": pInt, "icon": pString, "color": pString,
 				"bucketId": pInt, "plannedEnd": pString,
+				"version": map[string]any{"type": "integer",
+					"description": "The item's version when you read it. Without it, the edit always applies."},
 			}, "itemId"),
 			Call: call(func(ctx context.Context, a core.Actor, in struct {
 				ItemID int64 `json:"itemId"`
@@ -387,7 +394,10 @@ func (s *Server) toolset() []tool {
 			Description: "Remove a relation by its id, as shown on either item.",
 			Schema:      obj(map[string]any{"relationId": pInt}, "relationId"),
 			Call: call(func(ctx context.Context, a core.Actor, in struct{ RelationID int64 }) (any, error) {
-				return nil, svc.RemoveRelation(ctx, a, in.RelationID)
+				if err := svc.RemoveRelation(ctx, a, in.RelationID); err != nil {
+					return nil, err
+				}
+				return map[string]any{"relationId": in.RelationID, "removed": true}, nil
 			}),
 		},
 		{
@@ -452,7 +462,10 @@ func (s *Server) toolset() []tool {
 			Description: "Delete a saved view. It holds no work, and what it used to be is in the log.",
 			Schema:      obj(map[string]any{"viewId": pInt}, "viewId"),
 			Call: call(func(ctx context.Context, a core.Actor, in struct{ ViewID int64 }) (any, error) {
-				return nil, svc.DeleteSavedView(ctx, a, in.ViewID)
+				if err := svc.DeleteSavedView(ctx, a, in.ViewID); err != nil {
+					return nil, err
+				}
+				return map[string]any{"viewId": in.ViewID, "deleted": true}, nil
 			}),
 		},
 	}

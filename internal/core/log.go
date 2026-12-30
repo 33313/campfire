@@ -20,6 +20,9 @@ func (s *Service) Log(ctx context.Context, a Actor, f store.EventFilter, beforeS
 	if f.ItemID == 0 && f.TeamID == 0 && !a.IsAdmin {
 		return nil, errForbidden
 	}
+	if f.After != nil && beforeSeq != 0 {
+		return nil, invalidField("after", "give before or after, not both")
+	}
 	limit = clampLimit(limit)
 	events, err := store.ListEvents(ctx, s.DB.R, f, beforeSeq, limit)
 	if err != nil {

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/33313/campfire/internal/store"
@@ -297,6 +298,13 @@ type TeamGroup struct {
 func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64, descriptions bool) ([]TeamGroup, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
+	}
+	bucket, err := store.ItemByID(ctx, s.DB.R, bucketID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && bucket.Kind != store.KindBucket {
+		return nil, errf(CodeNotFound, "there is no bucket with that id")
+	}
+	if err != nil {
+		return nil, mapErr(err)
 	}
 	items, _, err := store.ListItems(ctx, s.DB.R,
 		store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions}, "", 500)
