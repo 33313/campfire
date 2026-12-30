@@ -25,8 +25,8 @@
       .filter((set) => !set.hidden || set.icons.some((i) => i.key === icon))
       .map((set) => ({ id: `set-${set.id}`, name: set.name, keys: set.icons.map((i) => i.key) })),
   ]);
-  const colours = $derived(looks.colourMode === "off" ? [] : Object.entries(BUCKET_COLOURS)
-    .filter(([name]) => !looks.hiddenColours.includes(name) || name === color));
+  const colours = $derived(looks.colorMode === "off" ? [] : Object.entries(BUCKET_COLOURS)
+    .filter(([name]) => !looks.hiddenColors.includes(name) || name === color));
   const own = $derived(color?.startsWith("#") ? color : "");
 
   const typed = $derived(colourOf(hex.trim().toLowerCase()));
@@ -56,7 +56,7 @@
         aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? (open = false) : show())}>
   <BucketIcon name={icon} size={16} {color} />
   <span>{icon}</span>
-  {#if color || looks.colourMode !== "off"}
+  {#if color || looks.colorMode !== "off"}
     <span class="icon-field-colour">· {color || "no colour"}</span>
   {/if}
   <span style="margin-left:auto;display:flex"><Icon body={NAV.chevron} size={11} color="var(--faint)" /></span>
@@ -78,7 +78,7 @@
         </div>
       {/each}
     </div>
-    {#if looks.colourMode !== "off"}
+    {#if looks.colorMode !== "off"}
       <div class="icon-colours">
         <button class="swatch" class:on={!color} title="No colour" aria-label="No colour"
                 onclick={() => onpick({ color: "" })}></button>
@@ -90,7 +90,7 @@
           <button class="swatch on" title={own} aria-label={own}
                   style="background:{own};border-color:{own}"></button>
         {/if}
-        {#if looks.colourMode === "hex"}
+        {#if looks.colorMode === "hex"}
           <form class="icon-hex" onsubmit={(e) => { e.preventDefault(); onpick({ color: hex.trim().toLowerCase() }); }}>
             <input type="color" class:empty={!typed} aria-label="Pick a colour" value={typed || "#000000"}
                    oninput={(e) => (hex = e.currentTarget.value)}

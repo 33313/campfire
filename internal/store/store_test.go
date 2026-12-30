@@ -179,7 +179,7 @@ func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{schemaAt(t, 3), migrations[3], `PRAGMA user_version = 4`,
-		`INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, title) VALUES (1, 'palette', '', '', 'Worldchan')`} {
+		`INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, title) VALUES (1, 'hex', 'work', 'rose slate', 'Worldchan')`} {
 		if _, err := old.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -194,8 +194,9 @@ func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 	if shape(t, db) != shape(t, Testing(t)) {
 		t.Fatal("the migrated file's schema is not a new file's")
 	}
-	if ap, err := GetAppearance(t.Context(), db.R); err != nil || ap.Title != "Worldchan" {
-		t.Fatalf("the tab title is %q after migrating: %v", ap.Title, err)
+	ap, err := GetAppearance(t.Context(), db.R)
+	if err != nil || ap.Title != "Worldchan" || ap.ColorMode != "hex" || !slices.Equal(ap.HiddenColors, []string{"rose", "slate"}) {
+		t.Fatalf("the appearance is %+v after migrating: %v", ap, err)
 	}
 }
 
