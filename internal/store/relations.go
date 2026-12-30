@@ -50,14 +50,13 @@ type Relation struct {
 	CreatedAt  int64  `json:"createdAt"`
 }
 
-func AddRelation(ctx context.Context, q Q, from, to int64, kind string, by, now int64) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+func AddRelation(ctx context.Context, q Q, from, to int64, kind string, by, now int64) (added bool, err error) {
+	return changed(q.ExecContext(ctx, `
 		INSERT INTO relations (from_item_id, to_item_id, kind, created_by, created_at)
-		VALUES (?, ?, ?, ?, ?)`, from, to, kind, by, now)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM relations WHERE kind = ?3
+			AND (from_item_id = ?1 AND to_item_id = ?2
+			  OR from_item_id = ?2 AND to_item_id = ?1 AND kind = 'relates_to'))`,
+		from, to, kind, by, now))
 }
 
 func RelationByID(ctx context.Context, q Q, id int64) (from, to int64, kind string, err error) {

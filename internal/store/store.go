@@ -269,6 +269,10 @@ CREATE TABLE recovery_codes (
     code_hash TEXT    NOT NULL,
     PRIMARY KEY (user_id, code_hash)
 ) STRICT, WITHOUT ROWID;
+`, `
+DELETE FROM relations WHERE kind = 'relates_to' AND EXISTS (
+    SELECT 1 FROM relations r WHERE r.kind = 'relates_to' AND r.id < relations.id
+       AND r.from_item_id = relations.to_item_id AND r.to_item_id = relations.from_item_id);
 `}
 
 func Version() int { return 1 + len(migrations) }
