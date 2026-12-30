@@ -211,13 +211,14 @@
     {/snippet}
   </Section>
 
-  <Section title="Agent access" sub={access.error ? null : `${tokens.length} active tokens`}>
+  <Section title="Access tokens" sub={access.error ? null : `${tokens.length} active`}>
     {#snippet children()}
       <p class="explain">
-        A token has its user's current permissions. Revoking takes effect immediately.
+        For agents and scripts. A token has its user's current permissions. Revoking takes effect
+        immediately.
       </p>
       {#if access.error}
-        <p class="explain">Agent tokens are unavailable.</p>
+        <p class="explain">Access tokens are unavailable.</p>
       {:else}
         <table class="table">
           <thead>
@@ -248,7 +249,7 @@
               </tr>
             {:else}
               <tr>
-                <td colspan="4"><div class="empty-note">No agent tokens have been issued.</div></td>
+                <td colspan="4"><div class="empty-note">No access tokens have been issued.</div></td>
               </tr>
             {/each}
           </tbody>

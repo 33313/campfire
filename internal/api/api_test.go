@@ -12,10 +12,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	openapi "github.com/33313/campfire/api"
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/stream"
@@ -328,28 +330,66 @@ func TestAResetLinkReplacesTheSessionInTheBrowser(t *testing.T) {
 	}
 }
 
-func TestAgentTokensDoNotAuthenticateTheHTTPAPI(t *testing.T) {
-	c, svc, _ := newTestServer(t)
+func TestAnAccessTokenDoesWhatAgentsCanAndNothingElse(t *testing.T) {
+	c, svc, server := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
 		"username": "root", "password": "correct horse battery"})
 	c.must("POST", "/api/auth/signin", map[string]string{
 		"username": "root", "password": "correct horse battery"})
-	issued := c.must("POST", "/api/agent-tokens", map[string]string{"name": "laptop"})
-	token := issued["token"].(string)
+	team := id(c.must("POST", "/api/teams", map[string]string{"name": "Solar", "shortCode": "SOL"})["id"])
+	issued := c.must("POST", "/api/agent-tokens", map[string]string{"name": "nightly"})
+	tokenID := id(issued["meta"].(map[string]any)["id"])
 
-	req, _ := http.NewRequest("GET", c.base+"/api/teams", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	res, err := (&http.Client{}).Do(req)
-	if err != nil {
-		t.Fatal(err)
+	send := func(client *http.Client, authorization, method, path, body string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(method, c.base+path, strings.NewReader(body))
+		req.Header.Set("Authorization", authorization)
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		answer, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(answer)
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("an agent token authenticated the HTTP API (%d)", res.StatusCode)
+	script, browser := &http.Client{}, c.http
+	bearer := "Bearer " + issued["token"].(string)
+
+	code, made := send(script, bearer, "POST", "/api/items",
+		fmt.Sprintf(`{"kind":"ticket","teamId":%d,"title":"From a script"}`, team))
+	if code != http.StatusOK {
+		t.Fatalf("creating a ticket with a token: %d %s", code, made)
 	}
-	a, err := svc.ResolveAgentToken(context.Background(), token)
-	if err != nil || a.UserID == 0 {
-		t.Fatal("the token does not resolve at all")
+	page, err := svc.Log(t.Context(), core.Actor{UserID: 1, IsAdmin: true}, store.EventFilter{AgentOnly: true}, 0, 10)
+	if err != nil || len(page.Events) == 0 || page.Events[0].AgentTokenID != tokenID || page.Events[0].ActorID != 1 {
+		t.Fatalf("the log has %+v, %v", page, err)
+	}
+
+	for _, pattern := range server.Patterns() {
+		method, path, _ := strings.Cut(pattern, " ")
+		if openapi.TokenPatterns()[pattern] {
+			continue
+		}
+		path = regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, "1")
+		for name, client := range map[string]*http.Client{"alone": script, "with a session cookie": browser} {
+			if code, answer := send(client, bearer, method, path, "{}"); code != http.StatusForbidden {
+				t.Errorf("%s with a token %s: %d %s", pattern, name, code, answer)
+			}
+		}
+	}
+	if code, _ := send(script, bearer, "GET", "/api/stream", ""); code != http.StatusForbidden {
+		t.Errorf("the live stream with a token: %d", code)
+	}
+
+	if code, _ := send(browser, "Bearer something.a-proxy.added", "GET", "/api/auth/session", ""); code != http.StatusOK {
+		t.Errorf("a session behind a proxy that adds its own bearer token: %d", code)
+	}
+
+	c.must("DELETE", fmt.Sprintf("/api/agent-tokens/%d", tokenID), nil)
+	for name, client := range map[string]*http.Client{"alone": script, "with a session cookie": browser} {
+		if code, _ := send(client, bearer, "GET", "/api/teams", ""); code != http.StatusUnauthorized {
+			t.Errorf("a revoked token %s: %d", name, code)
+		}
 	}
 }
 

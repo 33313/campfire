@@ -7,8 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"sort"
-	"strings"
 
+	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/core"
 )
 
@@ -87,7 +87,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer core.ReportPanic(r.Context(), endpoint, &a)
 	a, err := s.actor(r)
 	if err != nil || a.UserID == 0 {
-		message := "an agent token is required"
+		message := "an access token is required"
 		if err != nil {
 			message = core.Report(r.Context(), endpoint, a, err).Message
 		}
@@ -121,11 +121,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) actor(r *http.Request) (core.Actor, error) {
-	header := r.Header.Get("Authorization")
-	if !strings.HasPrefix(header, "Bearer ") {
-		return core.Actor{}, nil
-	}
-	return s.svc.ResolveAgentToken(r.Context(), strings.TrimSpace(header[len("Bearer "):]))
+	return s.svc.ResolveAgentToken(r.Context(), auth.Bearer(r))
 }
 
 func (s *Server) dispatch(ctx context.Context, a core.Actor, req request) (any, *rpcError) {

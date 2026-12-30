@@ -12,7 +12,7 @@ export function actorName(e) {
 
 export function fieldName(e) {
   if (e.field === "totp") return "2FA";
-  if (e.field) return e.field.replaceAll("_", " ");
+  if (e.field) return e.field.replace("agent_token", "access_token").replaceAll("_", " ");
   const [entity, verb] = (e.kind || "").split(".");
   if (entity === "comment") return "comment";
   if (verb === "created" || verb === "deleted") return verb;

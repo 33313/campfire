@@ -286,7 +286,7 @@ rotated out.
   the old database beside the new one as `campfire.db.replaced-<time>`. These copies are outside
   snapshot rotation. Remove them when no longer needed.
   Everyone signs in again with their credentials from the snapshot. Browser restore invalidates
-  agent tokens, invitations and password reset links. Create fresh ones as needed.
+  access tokens, invitations and password reset links. Create fresh ones as needed.
 - **Restore from the command line** if the server is down or you need a point in time from
   the replica. Stop the server, run `campfire restore <snapshot>` or
   `campfire restore -at "2026-10-03 14:05"` (`-at latest` for the newest), then start it.
@@ -317,16 +317,17 @@ one keeps databases, snapshots, the configuration file, command line, MCP tools 
 ## Agents (MCP)
 
 The server includes an MCP server at `/mcp`, on the same address as the app. It is off by default;
-while off, `/mcp` is not served and agent tokens authenticate nothing.
+while off, `/mcp` is not served. Access tokens also work for the HTTP API, whether MCP is on or off.
 
 1. Set `"mcp": { "enabled": true }` and restart. The log says
-   `agent interface (MCP) on /mcp, authenticated by agent token`.
-2. Each person issues a token under their profile's *Settings → Agent tokens*. The dialog shows the
+   `agent interface (MCP) on /mcp, authenticated by access token`.
+2. Each person issues a token under their profile's *Settings → Access tokens*. The dialog shows the
    command that adds it to Claude Code.
 
 An agent acts as the person who issued the token, with their permissions. Tokens can be revoked
 there at any time, and an administrator can revoke any token. Connecting other clients, and what
 an agent can and can't do: the *Agents (MCP)* section of the [docs](internal/web/src/docs.md).
+Scripts have the same limits; the docs' *HTTP API* section has examples.
 
 ## Pull requests
 
