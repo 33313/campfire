@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/33313/campfire/internal/auth"
+	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/forge"
 	"github.com/33313/campfire/internal/store"
@@ -31,6 +32,7 @@ type Server struct {
 	patterns          []string
 	HiddenTabGrace    time.Duration
 	Snapshots         Snapshots
+	snapshotChecks    *backup.Checks
 	Data              Data
 	MaxImage          int64
 	MaxVideo          int64
@@ -42,7 +44,7 @@ type Server struct {
 }
 
 func New(svc *core.Service, bus *stream.Bus) *Server {
-	s := &Server{svc: svc, bus: bus, mux: http.NewServeMux(), Forges: forge.New()}
+	s := &Server{svc: svc, bus: bus, mux: http.NewServeMux(), Forges: forge.New(), snapshotChecks: backup.NewChecks()}
 	s.routes()
 	return s
 }

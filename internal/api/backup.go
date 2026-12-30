@@ -60,6 +60,10 @@ func (s *Server) applySnapshot(w http.ResponseWriter, r *http.Request, a core.Ac
 	return nil, &core.Error{Code: core.CodeNotFound, Message: "that snapshot is no longer available"}
 }
 
+func (s *Server) CheckSnapshots(ctx context.Context) {
+	s.snapshotChecks.Run(ctx, s.Snapshots.Dir, func() { s.Announce("snapshots") })
+}
+
 func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -68,13 +72,7 @@ func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Ac
 	if err != nil {
 		return nil, backupErr(err)
 	}
-	for i := range snaps {
-		v, err := backup.Inspect(snaps[i].Path)
-		snaps[i].Verified, snaps[i].Version = err == nil, v
-		if err != nil && v != 0 {
-			snaps[i].Missing, _ = backup.MissingMedia(r.Context(), snaps[i].Path, false)
-		}
-	}
+	s.snapshotChecks.Fill(snaps)
 	c := s.Snapshots.Snapshots
 	out := map[string]any{"snapshots": snaps, "directory": c.Dir, "enabled": c.Enabled,
 		"keep": c.Keep, "interval": c.Interval, "version": store.Version()}
@@ -97,6 +95,9 @@ func (s *Server) createSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 		return nil, err
 	}
 	snap, err := s.Snapshots.Take(r.Context())
+	if err == nil {
+		s.snapshotChecks.Remember(snap)
+	}
 	s.Announce("snapshots")
 	if err != nil {
 		return nil, backupErr(err)
@@ -139,7 +140,7 @@ func (s *Server) restoreSnapshot(w http.ResponseWriter, r *http.Request, a core.
 		return s.restoreAt(r, in.At)
 	}
 	path := filepath.Join(s.Snapshots.Dir, filepath.Base(in.Path))
-	version, verifyErr := backup.Inspect(path)
+	version, verifyErr := backup.Inspect(r.Context(), path)
 	if version == 0 && verifyErr != nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "path", Message: "that snapshot did not verify: " + verifyErr.Error()}
 	}
@@ -223,6 +224,7 @@ func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.A
 	if err != nil {
 		return nil, stopped("Import", err)
 	}
+	s.snapshotChecks.Remember(snap)
 	s.Announce("snapshots")
 	return snap, nil
 }

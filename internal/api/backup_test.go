@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
@@ -85,10 +86,32 @@ func TestSnapshotListCarriesSchemaVersions(t *testing.T) {
 		db.Close()
 	}
 
-	out := c.must("GET", "/api/snapshots", nil)
-	snaps, _ := out["snapshots"].([]any)
-	if len(snaps) != 2 {
-		t.Fatalf("snapshots %v", out["snapshots"])
+	changes, _, cancel := api.bus.Subscribe()
+	defer cancel()
+	list := func() (map[string]any, []any) {
+		t.Helper()
+		out := c.must("GET", "/api/snapshots", nil)
+		snaps, _ := out["snapshots"].([]any)
+		if len(snaps) != 2 {
+			t.Fatalf("snapshots %v", out["snapshots"])
+		}
+		return out, snaps
+	}
+	if _, snaps := list(); snaps[0].(map[string]any)["checking"] != true || snaps[0].(map[string]any)["verified"] != false {
+		t.Fatalf("before the check ran: %v", snaps[0])
+	}
+	go api.CheckSnapshots(t.Context())
+	select {
+	case n := <-changes:
+		if n.Field != "snapshots" {
+			t.Fatalf("announced %+v", n)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the snapshots were never checked")
+	}
+	out, snaps := list()
+	if first := snaps[0].(map[string]any); first["checking"] != nil || first["verified"] != true {
+		t.Fatalf("after the check ran: %v", first)
 	}
 	newest, oldest := id(snaps[0].(map[string]any)["version"]), id(snaps[1].(map[string]any)["version"])
 	if newest != int64(store.Version()) || id(out["version"]) != int64(store.Version()) || oldest != 1 {

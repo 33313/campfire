@@ -26,6 +26,7 @@ type Snapshot struct {
 	Path     string    `json:"path"`
 	Taken    time.Time `json:"taken"`
 	Size     int64     `json:"size"`
+	Checking bool      `json:"checking,omitempty"`
 	Verified bool      `json:"verified"`
 	Version  int       `json:"version,omitempty"`
 	Missing  []int64   `json:"missing,omitempty"`
@@ -104,7 +105,8 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 		return Snapshot{}, err
 	}
 	snap := Snapshot{Path: path, Taken: info.ModTime(), Size: info.Size()}
-	if err := Verify(tmp); err != nil && !errors.Is(err, errMediaUnavailable) {
+	snap.Version, err = Inspect(ctx, tmp)
+	if err != nil && !errors.Is(err, errMediaUnavailable) {
 		return snap, fmt.Errorf("snapshot %s did not verify: %w", path, err)
 	} else if err != nil {
 		snap.Missing, err = MissingMedia(ctx, tmp, false)
@@ -127,27 +129,27 @@ func take(ctx context.Context, db *store.DB, dir, prefix string) (Snapshot, erro
 }
 
 func Verify(path string) error {
-	_, err := Inspect(path)
+	_, err := Inspect(context.Background(), path)
 	return err
 }
 
-func Inspect(path string) (version int, err error) {
+func Inspect(ctx context.Context, path string) (version int, err error) {
 	db, err := sql.Open("sqlite", store.FileURI(path, "mode=ro&_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return 0, err
 	}
 	defer db.Close()
 	var result string
-	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&result); err != nil {
 		return 0, err
 	}
 	if result != "ok" {
 		return 0, errors.New(result)
 	}
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
 		return 0, err
 	}
-	missing, err := checkMedia(context.Background(), db, path, false)
+	missing, err := checkMedia(ctx, db, path, false)
 	if err != nil {
 		return version, err
 	}

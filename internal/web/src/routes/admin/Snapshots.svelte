@@ -142,7 +142,7 @@
         {@const tooNew = s.version > snapshots.version}
         {@const checked = checks[s.path]}
         {@const missing = s.missing || checked}
-        {@const blocked = tooNew || (!s.verified && !s.missing)}
+        {@const blocked = tooNew || (!s.checking && !s.verified && !s.missing)}
         <div class="entry">
           <div class="snapshot">
             <div class="heading">
@@ -153,6 +153,7 @@
                 {:else if busy === s.path}Verifying records and files…
                 {:else if missing?.length}{plural(missing.length, "file")} missing or damaged
                 {:else if checked}Records and files verified
+                {:else if s.checking}Checking records…
                 {:else}Records checked{/if}
               </span>
             </div>
