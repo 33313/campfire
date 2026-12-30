@@ -322,6 +322,7 @@ keep them somewhere you can reach without your authenticator app. *Account* show
 | Your authenticator app | Enter a recovery code instead of the 2FA code. Then turn 2FA off under *Account* and set it up again. |
 | The app and the recovery codes | Ask an instance administrator to select **Reset 2FA** next to your name in *Administration → People*. You then sign in with only your password. |
 | Your password | Ask an instance administrator for a reset link. It sets a new password and signs you in. With 2FA on, you also need a 2FA code or a recovery code. If you have lost those too, they reset 2FA first and then send the link. |
+| Nothing, but sign-in says *too many attempts* | Wait 15 minutes, or use a browser you have signed in with before: other people's wrong guesses don't block it. A reset link also gets you in. |
 | Access to the only administrator account | On the machine Campfire runs on, run `campfire reset-account <username>`. It prints a new password and turns 2FA off. |
 
 **Reset 2FA** and `reset-account` sign the person out everywhere and end their unused password reset

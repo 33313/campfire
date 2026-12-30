@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/store"
@@ -348,7 +349,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, a core.Actor) (a
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	res, err := s.svc.SignIn(r.Context(), in.Username, in.Password, in.Code)
+	res, err := s.svc.SignIn(withBrowser(r), in.Username, in.Password, in.Code)
 	if err != nil {
 		return nil, err
 	}
@@ -367,6 +368,27 @@ func (s *Server) setSession(w http.ResponseWriter, r *http.Request, res core.Sig
 	return res
 }
 
+func withBrowser(r *http.Request) context.Context {
+	c, err := r.Cookie(browserCookie)
+	if err != nil {
+		return r.Context()
+	}
+	return auth.WithBrowser(r.Context(), c.Value)
+}
+
+func (s *Server) rememberBrowser(w http.ResponseWriter, r *http.Request, a core.Actor) error {
+	mark, err := s.svc.BrowserMark(withBrowser(r), a)
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: browserCookie, Value: mark, Path: "/api/auth",
+		HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode,
+		Expires: time.Now().Add(365 * 24 * time.Hour),
+	})
+	return nil
+}
+
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := s.svc.SignOut(r.Context(), a); err != nil {
 		return nil, err
@@ -382,6 +404,9 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	}
 	teams, err := s.svc.MyTeams(r.Context(), a)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.rememberBrowser(w, r, a); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -422,7 +447,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, a core.A
 	if err := s.svc.ChangePassword(r.Context(), a, in.Current, in.Next); err != nil {
 		return nil, err
 	}
-	return nil, nil
+	return nil, s.rememberBrowser(w, r, a)
 }
 
 func (s *Server) setupTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

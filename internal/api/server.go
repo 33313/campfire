@@ -23,7 +23,10 @@ import (
 	"github.com/33313/campfire/internal/updates"
 )
 
-const sessionCookie = "campfire_session"
+const (
+	sessionCookie = "campfire_session"
+	browserCookie = "campfire_browser"
+)
 
 type Server struct {
 	svc               *core.Service

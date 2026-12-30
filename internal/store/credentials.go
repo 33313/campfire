@@ -244,27 +244,29 @@ func ReapOneTimeLinks(ctx context.Context, q Q, now int64) error {
 	return err
 }
 
-func RateLimit(ctx context.Context, q Q, bucket string, limit int, now, window int64) (bool, error) {
-	_, err := q.ExecContext(ctx, `
-		INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1)
-		ON CONFLICT (bucket) DO UPDATE SET
-			window_start = CASE WHEN excluded.window_start - rate_limits.window_start >= ?
-			                    THEN excluded.window_start ELSE rate_limits.window_start END,
-			count        = CASE WHEN excluded.window_start - rate_limits.window_start >= ?
-			                    THEN 1 ELSE rate_limits.count + 1 END`,
-		bucket, now, window, window)
-	if err != nil {
-		return false, err
-	}
+func CountAttempt(ctx context.Context, q Q, bucket string, now int64) (int, error) {
 	var count int
-	if err := q.QueryRowContext(ctx,
-		`SELECT count FROM rate_limits WHERE bucket = ?`, bucket).Scan(&count); err != nil {
-		return false, err
-	}
-	return count > limit, nil
+	err := q.QueryRowContext(ctx, `
+		INSERT INTO rate_limits (bucket, window_start, count) VALUES (?, ?, 1)
+		ON CONFLICT (bucket) DO UPDATE SET count = count + 1
+		RETURNING count`, bucket, now).Scan(&count)
+	return count, err
 }
 
-func ClearRateLimit(ctx context.Context, q Q, bucket string) error {
+func ReapAttempts(ctx context.Context, q Q, startedBy int64) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM rate_limits WHERE window_start <= ?`, startedBy)
+	return err
+}
+
+func ClearAttempts(ctx context.Context, q Q, bucket string) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM rate_limits WHERE bucket = ?`, bucket)
+	return err
+}
+
+func SignInBucket(where, foldedName string) string { return "signin " + where + " " + foldedName }
+
+func ClearSignInAttempts(ctx context.Context, q Q, username string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM rate_limits
+		WHERE bucket LIKE 'signin %' AND substr(bucket, -length(?1)) = ?1`, " "+Fold(username))
 	return err
 }

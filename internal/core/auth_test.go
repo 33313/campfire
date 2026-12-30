@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -92,6 +93,94 @@ func TestSignInThrottlesRepeatedFailures(t *testing.T) {
 	requireCode(t, last, CodeRateLimited)
 	_, err := f.SignIn(f.ctx, "root", "correct horse battery", "")
 	requireCode(t, err, CodeRateLimited)
+}
+
+func (f *fixture) guess(times int, username, address, browser string) error {
+	ctx := auth.WithBrowser(auth.WithSource(f.ctx, address), browser)
+	var last error
+	for range times {
+		_, last = f.SignIn(ctx, username, "wrong password here", "")
+	}
+	return last
+}
+
+func (f *fixture) attemptRows() (n int) {
+	f.t.Helper()
+	if err := f.DB.R.QueryRow(`SELECT count(*) FROM rate_limits`).Scan(&n); err != nil {
+		f.t.Fatal(err)
+	}
+	return n
+}
+
+func TestAStrangerCannotLockOutAUser(t *testing.T) {
+	f := newFixture(t)
+	f.later(0)
+	mark, err := f.BrowserMark(f.ctx, f.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, f.guess(200, "root", "203.0.113.7", ""), CodeRateLimited)
+	if _, err := f.SignIn(auth.WithSource(f.ctx, "198.51.100.1"), "root", passphrase, ""); err != nil {
+		t.Fatalf("guesses from one address blocked another: %v", err)
+	}
+
+	for i := range accountSignInAttempts / signInAttempts {
+		requireCode(t, f.guess(signInAttempts, "root", fmt.Sprint("203.0.113.", i+1), ""), CodeUnauthenticated)
+	}
+	requireCode(t, f.guess(1, "root", "192.0.2.1", ""), CodeRateLimited)
+
+	known := auth.WithBrowser(auth.WithSource(f.ctx, "203.0.113.1"), mark)
+	if _, err := f.SignIn(known, "root", passphrase, ""); err != nil {
+		t.Fatalf("a browser the user signed in with before: %v", err)
+	}
+	f.guess(signInAttempts, "root", "203.0.113.1", mark)
+	_, err = f.SignIn(known, "root", passphrase, "")
+	requireCode(t, err, CodeRateLimited)
+}
+
+func TestABrowserIsKnownOnlyForItsUserAndPassword(t *testing.T) {
+	f := newFixture(t)
+	marta := f.user("marta")
+	mark, err := f.BrowserMark(f.ctx, marta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forged, err := auth.NewBrowserMark(auth.DecoyHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for username, browser := range map[string]string{"root": mark, "nobody": forged} {
+		f.guess(signInAttempts, username, "203.0.113.7", "")
+		requireCode(t, f.guess(1, username, "203.0.113.7", browser), CodeRateLimited)
+	}
+	if err := f.ChangePassword(f.ctx, marta, passphrase, "a whole new passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	f.guess(signInAttempts, "marta", "203.0.113.7", "")
+	requireCode(t, f.guess(1, "marta", "203.0.113.7", mark), CodeRateLimited)
+}
+
+func TestFailedSignInsAreForgottenAfterTheirWindow(t *testing.T) {
+	f := newFixture(t)
+	f.later(0)
+	_, codes := f.turnOn2FA(f.admin)
+	if _, err := f.redeem(f.resetLink(f.admin), "", passphrase, "000000"); err == nil {
+		t.Fatal("a wrong code was accepted")
+	}
+	for i := range 20 {
+		f.guess(1, fmt.Sprint("made-up-", i), "203.0.113.7", "")
+	}
+	f.later(time.Duration(signInWindow) * time.Microsecond)
+	f.guess(1, "root", "203.0.113.7", "")
+	if n := f.attemptRows(); n != 2 {
+		t.Fatalf("%d records of failed attempts are left, want the last guess's two", n)
+	}
+	if _, err := f.SignIn(auth.WithSource(f.ctx, "203.0.113.7"), "root", passphrase, codes[0]); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.attemptRows(); n != 0 {
+		t.Fatalf("%d records are left after signing in", n)
+	}
 }
 
 func TestSignOutInvalidatesTheSession(t *testing.T) {
