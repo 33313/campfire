@@ -117,7 +117,7 @@
   });
 
   async function editState(existing) {
-    const res = await openModal(FormDialog, {
+    const done = await openModal(FormDialog, {
       title: existing ? `Edit ${existing.name}` : "Add a work state",
       fields: [
         { name: "name", label: "Name", value: existing?.name || "" },
@@ -125,11 +125,11 @@
           options: ROLES.map((r) => ({ value: r, label: r || "intermediate" })) },
       ],
       explain: "Each role belongs to exactly one state. Assigning it here takes it from the state that has it now.",
+      submit: ({ name, role }) => existing
+        ? api.updateWorkState(existing.id, { name, role, position: 0 })
+        : api.createWorkState(teamId, name, role),
     });
-    if (!res) return;
-    guard(() => existing
-      ? api.updateWorkState(existing.id, { name: res.name, role: res.role, position: 0 })
-      : api.createWorkState(teamId, res.name, res.role));
+    if (done) load();
   }
 
   async function addMember() {

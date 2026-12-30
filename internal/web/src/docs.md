@@ -265,6 +265,8 @@ or starts a new item in the current team. Use the arrow keys to choose a result 
 | Where | Input | Does |
 |---|---|---|
 | Anywhere | Escape | Closes the top dialog, menu or list; cancels a drag |
+| A dialog | Enter in a single-line box | Presses the main button |
+| A dialog | A click outside | Closes it, unless you changed something |
 | A card or backlog row | Click, or Enter | Opens it in the preview, or closes it |
 | A card, backlog row or work state | Alt+↑ / Alt+↓ | Moves it one place up or down |
 | A card | Ctrl-click / ⌘-click | Adds it to or removes it from the selection |

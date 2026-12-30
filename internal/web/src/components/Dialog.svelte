@@ -4,7 +4,7 @@
   import { toast, toasts } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
 
-  let { title, close, destructive = false, wide = false, width = null, dirty = false,
+  let { title, close, destructive = false, wide = false, width = null, dirty = false, lookup = false,
         body, footer = null } = $props();
 
   const titleId = $props.id();
@@ -17,13 +17,34 @@
     if (i >= 0) toasts.splice(i, 1);
   });
 
+  const KEPT = "input:not([role=combobox]), textarea, select";
+  const SUBMITS = "input:not([type=color], [type=file])";
+  const COMPOSING = 229;
+
+  const untouched = new Map();
+  const content = (field) => (field.type === "checkbox" ? field.checked : field.value);
+  function remember({ target }) {
+    if (target.matches(KEPT) && !untouched.has(target)) untouched.set(target, content(target));
+  }
+  const edited = () => dirty || (!lookup
+    && [...untouched].some(([field, was]) => field.isConnected && content(field) !== was));
+
   function onKey(e) {
+    if (e.isComposing || e.keyCode === COMPOSING) return;
     if (e.key === "Escape" && panel === [...document.querySelectorAll(".dialog")].at(-1)) close(undefined);
   }
 
+  function submitOnEnter(e) {
+    if (e.key !== "Enter" || e.repeat || e.isComposing || e.keyCode === COMPOSING || e.defaultPrevented) return;
+    if (!e.target.matches(SUBMITS) || e.target.readOnly || e.target.closest("form")) return;
+    e.preventDefault();
+    panel.querySelector(".dialog-foot :is(.primary, .destructive)")?.click();
+  }
+
+  let pressedOff = false;
   function clickOff(e) {
-    if (e.target !== e.currentTarget) return;
-    if (!dirty) { close(undefined); return; }
+    if (e.target !== e.currentTarget || !pressedOff) return;
+    if (!edited()) { close(undefined); return; }
     panel.animate([{ translate: "0" }, { translate: "-6px 0" }, { translate: "5px 0" },
       { translate: "-3px 0" }, { translate: "0" }], { duration: ms(GLIDE), easing: "ease-out" });
     if (!toasts.some((t) => t.id === warned)) warned = toast(UNSAVED);
@@ -37,8 +58,10 @@
 
 <svelte:window on:keydown={onKey} />
 
-<div class="scrim" role="presentation" onclick={clickOff}>
-  <div class="dialog" bind:this={panel} class:destructive class:wide style:width={width} use:focusFirst
+<div class="scrim" role="presentation" onclick={clickOff}
+     onpointerdown={(e) => { pressedOff = e.target === e.currentTarget; }}>
+  <div class="dialog" bind:this={panel} class:destructive class:wide style:width={width}
+       onfocusin={remember} onkeydown={submitOnEnter} use:focusFirst
        role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1">
     <div class="dialog-title">
       <span id={titleId}>{title}</span>

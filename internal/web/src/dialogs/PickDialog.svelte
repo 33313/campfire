@@ -9,11 +9,13 @@
   let shown = $derived(ranked(options, query));
 
   function pickFirst(e) {
-    if (e.key === "Enter" && query.trim() && shown.length) close(shown[0].value);
+    if (e.key !== "Enter" || e.isComposing || !query.trim() || !shown.length) return;
+    e.preventDefault();
+    close(shown[0].value);
   }
 </script>
 
-<Dialog {title} {close}>
+<Dialog {title} lookup {close}>
   {#snippet body()}
     {#if explain}<p class="explain">{explain}</p>{/if}
     {#if find}

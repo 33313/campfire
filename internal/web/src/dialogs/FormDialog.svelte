@@ -12,9 +12,9 @@
   async function save() {
     if (busy) return;
     busy = true;
+    error = "";
     try {
-      if (submit) await submit({ ...values });
-      close({ ...values });
+      close(submit ? await submit({ ...values }) ?? true : { ...values });
     } catch (err) {
       error = err.message;
     } finally { busy = false; }

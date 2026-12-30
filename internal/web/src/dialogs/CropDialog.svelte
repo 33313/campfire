@@ -10,8 +10,9 @@
   const base = VIEW / Math.min(naturalWidth, naturalHeight);
 
   let zoom = $state(1);
-  let x = $state((VIEW - naturalWidth * base) / 2);
-  let y = $state((VIEW - naturalHeight * base) / 2);
+  const centre = { x: (VIEW - naturalWidth * base) / 2, y: (VIEW - naturalHeight * base) / 2 };
+  let x = $state(centre.x);
+  let y = $state(centre.y);
   let scale = $derived(base * zoom);
 
   function clamp() {
@@ -49,7 +50,7 @@
   const done = () => close({ x: -x / scale, y: -y / scale, side: VIEW / scale });
 </script>
 
-<Dialog title="Crop the picture" {close}>
+<Dialog title="Crop the picture" dirty={zoom !== 1 || x !== centre.x || y !== centre.y} {close}>
   {#snippet body()}
     <p class="explain">Drag the picture to place it; zoom with the slider or the wheel.</p>
     <div class="crop" style:width="{VIEW}px" style:height="{VIEW}px" role="presentation" bind:this={view}

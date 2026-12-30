@@ -16,8 +16,8 @@ export async function applyToAll(ids, field, value, reason, note) {
   }
 }
 
-export async function moveMany(ids, states, only) {
-  const res = await openModal(MoveDialog, { states: states.filter(only), count: ids.length });
+export async function moveMany(ids, states, only, identifiers) {
+  const res = await openModal(MoveDialog, { states: states.filter(only), count: ids.length, identifiers });
   return res ? applyToAll(ids, "state", res.stateId, res.reason, res.note) : false;
 }
 

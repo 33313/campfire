@@ -52,34 +52,32 @@
   }
 
   async function issueToken() {
-    const res = await openModal(FormDialog, {
+    const issued = await openModal(FormDialog, {
       title: "Issue an access token", action: "Issue",
       fields: [{ name: "name", label: "Name", placeholder: "laptop" }],
       explain: "Changes made with the token are logged under this name.",
+      submit: ({ name }) => api.issueAgentToken(name),
     });
-    if (!res) return;
-    guard(async () => {
-      const issued = await api.issueAgentToken(res.name);
-      await openModal(ShowOnceDialog, {
-        title: "Your new token",
-        explain: "Shown once. Only its hash is stored.",
-        value: issued.token,
-        copyLabel: "Copy token",
-        install: `claude mcp add --scope user --transport http campfire ${location.origin}/mcp` +
-          ` --header "Authorization: Bearer ${issued.token}"`,
-      });
+    if (!issued) return;
+    load();
+    await openModal(ShowOnceDialog, {
+      title: "Your new token",
+      explain: "Shown once. Only its hash is stored.",
+      value: issued.token,
+      copyLabel: "Copy token",
+      install: `claude mcp add --scope user --transport http campfire ${location.origin}/mcp` +
+        ` --header "Authorization: Bearer ${issued.token}"`,
     });
   }
 
   async function enableTotp() {
     try {
       const setup = await api.setupTotp();
-      const code = await openTotpSetup({ setup });
-      if (!code) return;
-      const { recoveryCodes } = await api.enableTotp(setup.secret, code);
+      const enabled = await openTotpSetup({ setup });
+      if (!enabled) return;
       toast("2FA on");
       await load();
-      await showRecoveryCodes(recoveryCodes);
+      await showRecoveryCodes(enabled.recoveryCodes);
     } catch (err) { failure(err); }
   }
 
@@ -94,26 +92,26 @@
   }
 
   async function createRecoveryCodes() {
-    let codes;
-    const res = await openModal(FormDialog, {
+    const created = await openModal(FormDialog, {
       title: "New recovery codes", action: "Create",
       fields: [{ name: "password", label: "Password", type: "password" }],
       explain: codesLeft ? "The recovery codes you have now stop working." : "Enter your password to confirm.",
-      submit: async ({ password }) => { codes = (await api.createRecoveryCodes(password)).recoveryCodes; },
+      submit: ({ password }) => api.createRecoveryCodes(password),
     });
-    if (!res) return;
+    if (!created) return;
     load();
-    await showRecoveryCodes(codes);
+    await showRecoveryCodes(created.recoveryCodes);
   }
 
   async function disableTotp() {
-    const res = await openModal(FormDialog, {
+    const done = await openModal(FormDialog, {
       title: "Turn off 2FA",
       destructive: true, action: "Turn off",
       fields: [{ name: "password", label: "Password", type: "password" }],
       explain: "Enter your password to confirm.",
+      submit: ({ password }) => api.disableTotp(password),
     });
-    if (res) guard(() => api.disableTotp(res.password));
+    if (done) load();
   }
 </script>
 

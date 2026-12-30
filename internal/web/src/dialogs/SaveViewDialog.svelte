@@ -8,8 +8,9 @@
 
   const from = untrack(() => view);
   let name = $state(from?.name ?? "");
-  let query = $state(from ? from.query : untrack(() => start));
-  let draft = $state("");
+  const opened = from ? from.query : untrack(() => start);
+  let query = $state(opened);
+  let draft = $state(opened);
   let pinBoard = $state(from ? from.pinBoard : true);
   let pinBacklog = $state(from ? from.pinBacklog : false);
   let error = $state(null);
@@ -28,7 +29,7 @@
   }
 </script>
 
-<Dialog title={view ? "Edit view" : "Save as view"} {close} wide>
+<Dialog title={view ? "Edit view" : "Save as view"} dirty={draft !== opened} {close} wide>
   {#snippet body()}
     <p class="explain">
       {view ? "Changes apply to everyone."

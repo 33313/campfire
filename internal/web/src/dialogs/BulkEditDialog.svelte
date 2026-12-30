@@ -14,7 +14,13 @@
   let value = $state(null);
   let query = $state("");
   let shown = $derived(ranked(named, query));
-  let chosen = $derived(shown.some((o) => o.value === value));
+  let chosen = $derived(shown.find((o) => o.value === value));
+  let outcome = $derived.by(() => {
+    if (!chosen) return "Nothing chosen";
+    const items = plural(count, "item");
+    return value === 0 ? `Clears the ${field.toLowerCase()} of ${items}`
+      : `Sets ${items} to ${chosen.identifier || chosen.label}`;
+  });
 
   function focusList(list) {
     if (!list.querySelector("input")) list.focus();
@@ -30,7 +36,7 @@
   }
 </script>
 
-<Dialog title="{field} for {plural(count, 'item')}" {close}>
+<Dialog title="{field} for {plural(count, 'item')}" lookup {close}>
   {#snippet body()}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div role="group" aria-label={field} tabindex="-1" use:focusList onkeydown={arrow}
@@ -49,7 +55,7 @@
     </div>
   {/snippet}
   {#snippet footer()}
-    <span class="consequence">{chosen ? plural(count, "event") : "Nothing chosen"}</span>
+    <span class="consequence">{outcome}</span>
     <div class="actions">
       <button class="btn" onclick={() => close(undefined)}>Cancel</button>
       <button class="btn primary" disabled={!chosen} onclick={() => close({ value })}>Apply</button>
