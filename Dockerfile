@@ -3,6 +3,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY internal/web ./internal/web
+COPY internal/core/themes.json ./internal/core/
 COPY vite.config.js ./
 RUN npm run build
 

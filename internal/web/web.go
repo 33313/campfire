@@ -28,9 +28,10 @@ func Handler() *Client {
 type Tab struct{ Title, Icon string }
 
 type Client struct {
+	Colors func(*http.Request) map[string]string
 	assets map[string]*asset
 	page   *template.Template
-	shell  atomic.Pointer[asset]
+	tab    atomic.Pointer[Tab]
 }
 
 type asset struct {
@@ -69,39 +70,49 @@ func handler(sub fs.FS) *Client {
 }
 
 func (c *Client) SetTab(t Tab) {
-	if c.page == nil {
-		return
-	}
 	if t.Title == "" {
 		t.Title = "Campfire"
 	}
 	if t.Icon == "" {
 		t.Icon = "/mark.svg"
 	}
+	c.tab.Store(&t)
+}
+
+func (c *Client) render(r *http.Request) *asset {
+	data := struct {
+		Tab
+		Colors map[string]string
+	}{Tab: *c.tab.Load()}
+	if c.Colors != nil {
+		data.Colors = c.Colors(r)
+	}
 	var b bytes.Buffer
-	if err := c.page.Execute(&b, t); err != nil {
+	if err := c.page.Execute(&b, data); err != nil {
 		panic(err)
 	}
-	c.shell.Store(newAsset("index.html", b.Bytes()))
+	return newAsset("index.html", b.Bytes())
 }
 
 func (c *Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-cache")
+	h.Set("Vary", "Accept-Encoding")
 	a := c.assets[strings.TrimPrefix(r.URL.Path, "/")]
 	if a == nil {
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 			http.NotFound(w, r)
 			return
 		}
-		a = c.shell.Load()
+		if c.page == nil {
+			http.Error(w, "the web client has not been built: run ./build.sh",
+				http.StatusInternalServerError)
+			return
+		}
+		a = c.render(r)
+		h.Set("Cache-Control", "private, no-cache")
+		h.Set("Vary", "Accept-Encoding, Cookie")
 	}
-	if a == nil {
-		http.Error(w, "the web client has not been built: run ./build.sh",
-			http.StatusInternalServerError)
-		return
-	}
-	h := w.Header()
-	h.Set("Cache-Control", "no-cache")
-	h.Set("Vary", "Accept-Encoding")
 	body, tag := a.plain, a.tag
 	if a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 		body, tag = a.gz, a.gzTag

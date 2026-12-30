@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -30,6 +31,43 @@ func TestThePageCarriesTheTab(t *testing.T) {
 	}
 	if after == before {
 		t.Fatal("the page changed under the same ETag")
+	}
+}
+
+func TestThePageCarriesItsReadersColors(t *testing.T) {
+	index, err := os.ReadFile("index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := handler(fstest.MapFS{"index.html": {Data: index}})
+	c.Colors = func(r *http.Request) map[string]string {
+		if r.Header.Get("Cookie") == "" {
+			return map[string]string{"accent-hover": "#112233", "page": `red"><script>;}`}
+		}
+		return map[string]string{"page": "#445566"}
+	}
+	get := func(cookie, tag string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Cookie", cookie)
+		r.Header.Set("If-None-Match", tag)
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, r)
+		return w
+	}
+
+	out := get("", "")
+	if body := out.Body.String(); !strings.Contains(body, "--accent-hover:#112233;") || strings.Contains(body, "red") {
+		t.Fatalf("signed out: %s", body)
+	}
+	if h := out.Header(); h.Get("Cache-Control") != "private, no-cache" || h.Get("Vary") != "Accept-Encoding, Cookie" {
+		t.Fatalf("one reader's page can reach another: %v", h)
+	}
+	in := get("session", out.Header().Get("ETag"))
+	if !strings.Contains(in.Body.String(), "--page:#445566;") {
+		t.Fatalf("signed in, holding the signed-out page: %d %s", in.Code, in.Body)
+	}
+	if again := get("session", in.Header().Get("ETag")); again.Code != http.StatusNotModified {
+		t.Fatalf("an unchanged page was %d, not 304", again.Code)
 	}
 }
 

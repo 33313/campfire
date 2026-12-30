@@ -155,10 +155,6 @@ func (s *Server) getInstance(w http.ResponseWriter, r *http.Request, a core.Acto
 	if err != nil {
 		return nil, err
 	}
-	theme, err := s.svc.InstanceTheme(r.Context())
-	if err != nil {
-		return nil, err
-	}
 	return map[string]any{
 		"needsBootstrap": needs,
 		"bucketIcons":    store.BucketIcons,
@@ -168,8 +164,19 @@ func (s *Server) getInstance(w http.ResponseWriter, r *http.Request, a core.Acto
 		"hiddenTabGrace": s.HiddenTabGrace.Milliseconds(),
 		"imageMaxSize":   s.MaxImage,
 		"videoMaxSize":   s.MaxVideo,
-		"theme":          theme,
 	}, nil
+}
+
+func (s *Server) PageColors(r *http.Request) map[string]string {
+	a, err := s.svc.ResolveSession(r.Context(), cookie(r, sessionCookie))
+	if err != nil {
+		core.Report(r.Context(), "page theme", a, err)
+	}
+	colors, err := s.svc.PageColors(r.Context(), a)
+	if err != nil {
+		core.Report(r.Context(), "page theme", a, err)
+	}
+	return colors
 }
 
 func (s *Server) getThemes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

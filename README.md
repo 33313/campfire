@@ -464,7 +464,8 @@ Client paths below are relative to [internal/web/src](internal/web/src).
 - Reusable controls live in `components/`, modal bodies in `dialogs/`. `main.js` loads fonts,
   then `base.css` for tokens and shared controls, `board.css` for columns, cards and dragging
   on the board and backlog, then `style.css` for other screens, animations and overrides.
-  The in-app guide is `docs.md`.
+  Theme colours are in `internal/core/themes.json`, which the server and the client share, and the
+  server writes the reader's into the page. The in-app guide is `docs.md`.
 - Run one unit file with `node --test internal/web/src/lib/api.test.js`. For a browser flow
   use a title from `e2e/campfire.spec.js`, e.g. `npx playwright test -g 'a new ticket lands'`.
 
