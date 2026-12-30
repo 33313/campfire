@@ -1,0 +1,5 @@
+#!/bin/sh
+if grep -iqE '^co-authored-by:.*(claude|@anthropic\.com)' "$1"; then
+  echo "remove the Claude Co-authored-by line from the commit message" >&2
+  exit 1
+fi

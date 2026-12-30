@@ -440,7 +440,8 @@ into `dist/`.
   the Go server, its modules and the installed Go version (`govulncheck`). It needs a network connection.
 
 `npm ci` points git at `.githooks`: a commit runs gofmt, the comment lint, vet and the unit tests,
-except for a change to words alone. `--no-verify` skips them once.
+except for a change to words alone. A commit message that credits Claude as a co-author is rejected.
+`--no-verify` skips these checks once.
 
 A schema change appends an entry to `migrations` in `internal/store/store.go`. `migrations[i]` takes
 a file from schema version i+1 to i+2. Entries are append-only: one that has shipped is never edited.
