@@ -1,7 +1,6 @@
 package updates
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -125,9 +124,6 @@ func TestStageRefusesAReleaseItCannotTrust(t *testing.T) {
 }
 
 func TestReleaseKeyIsAPublicKey(t *testing.T) {
-	if !bytes.Contains(releaseKey, []byte("-----BEGIN")) {
-		t.Skip("the release key hasn't been added")
-	}
 	if _, err := parseKey(releaseKey); err != nil {
 		t.Fatal(err)
 	}
