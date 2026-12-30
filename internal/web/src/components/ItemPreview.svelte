@@ -15,7 +15,7 @@
   import Avatar from "./Avatar.svelte";
   import BucketIcon from "./BucketIcon.svelte";
   import PriorityGlyph from "./PriorityGlyph.svelte";
-  import Markdown from "./Markdown.svelte";
+  import Comments from "./Comments.svelte";
   import TitleField from "./TitleField.svelte";
   import DescriptionField from "./DescriptionField.svelte";
   import MediaButton from "./MediaButton.svelte";
@@ -23,7 +23,6 @@
   import { FIND, assigneeOptions, priorityOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
-  import { pictures } from "../lib/pictures.js";
   import { when } from "../lib/format.js";
   import { NAV, PRIORITY } from "../lib/icons.js";
   import PickDialog from "../dialogs/PickDialog.svelte";
@@ -32,29 +31,12 @@
   import PullRequestList from "./PullRequestList.svelte";
   import MoveDialog from "../dialogs/MoveDialog.svelte";
   import LoadOlder from "./LoadOlder.svelte";
-  import { holding } from "../lib/hold.js";
 
   let { item: it, activity, onclose, onchange, onolder } = $props();
 
-  let commentList = $state();
-  const inPlace = holding(() => commentList?.querySelector(".aside-comment"));
-
   let tab = $state("comments");
   let newComment = $state("");
-  let posting = $state(false);
   ensure("bucket");
-
-  async function addComment() {
-    if (!newComment.trim() || posting) return;
-    const body = newComment;
-    posting = true;
-    try {
-      await mediaWrites.addComment(it.id, body);
-      if (newComment === body) newComment = "";
-      await onchange();
-    } catch (err) { failure(err); }
-    finally { posting = false; }
-  }
 
   async function patch(body) {
     try {
@@ -189,28 +171,7 @@
   </div>
 
   {#if tab === "comments"}
-    <div class="aside-activity" bind:this={commentList}>
-      {#if older(activity.comments) > 0}
-        <LoadOlder label="Load {older(activity.comments)} older" onclick={() => onolder("comments", inPlace)} />
-      {/if}
-      {#each activity.comments.entries as c (c.id)}
-        <div class="aside-comment">
-          <div class="comment-meta">
-            <Avatar name={c.authorName} />
-            <b><a href="/users/{c.authorName}">{c.authorName}</a></b>
-            <time>{when(c.createdAt)}</time>
-          </div>
-          <Markdown class="comment-body" item={it} text={c.body} />
-        </div>
-      {:else}
-        <div class="explain">No comments yet.</div>
-      {/each}
-    </div>
-    <div>
-      <textarea class="input" rows="2" placeholder="Write a comment…" aria-label="Comment"
-                style="width:100%" bind:value={newComment} use:pictures></textarea>
-      <button class="btn primary" disabled={posting} style="margin-top:6px" onclick={addComment}>Comment</button>
-    </div>
+    <Comments item={it} comments={activity.comments} bind:draft={newComment} compact {onolder} {onchange} />
   {:else}
     <div class="aside-activity">
       {#each activity.history.entries as e (e.seq)}
