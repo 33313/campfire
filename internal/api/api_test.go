@@ -31,6 +31,11 @@ type client struct {
 
 func newTestServer(t *testing.T) (*client, *core.Service, *Server) {
 	t.Helper()
+	return testServer(t, func(h http.Handler) http.Handler { return h })
+}
+
+func testServer(t *testing.T, wrap func(http.Handler) http.Handler) (*client, *core.Service, *Server) {
+	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +46,7 @@ func newTestServer(t *testing.T) (*client, *core.Service, *Server) {
 	svc := core.New(db)
 	api := New(svc, bus)
 	svc.Notify = api.Publish
-	srv := httptest.NewServer(api)
+	srv := httptest.NewServer(wrap(api))
 	t.Cleanup(srv.Close)
 
 	jar, err := cookiejar.New(nil)

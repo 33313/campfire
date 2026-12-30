@@ -20,7 +20,7 @@ const (
 )
 
 type SignInResult struct {
-	Token             string `json:"token,omitempty"`
+	Token             string `json:"-"`
 	TOTPRequired      bool   `json:"totpRequired,omitempty"`
 	User              *User  `json:"user,omitempty"`
 	RecoveryCodesLeft *int   `json:"recoveryCodesLeft,omitempty"`
