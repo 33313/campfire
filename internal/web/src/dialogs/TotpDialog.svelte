@@ -1,5 +1,6 @@
 <script>
   import Dialog from "../components/Dialog.svelte";
+  import QrCode from "../components/QrCode.svelte";
 
   let { setup, close } = $props();
   let code = $state("");
@@ -7,11 +8,17 @@
 
 <Dialog title="Set up 2FA" {close}>
   {#snippet body()}
-    <p class="explain">Add this secret to your authenticator app, then enter the code it shows.</p>
-    <input class="input" value={setup.secret} readonly onclick={(e) => e.currentTarget.select()} />
-    <p class="explain">{setup.uri}</p>
+    <p class="explain">
+      Scan the QR code with your authenticator app, or type in the secret. Then enter the 2FA code
+      the app shows.
+    </p>
+    <QrCode text={setup.uri} label="QR code for your authenticator app" />
     <label class="field">
-      <span class="field-label">Code</span>
+      <span class="field-label">Secret</span>
+      <input class="input" value={setup.secret} readonly onclick={(e) => e.currentTarget.select()} />
+    </label>
+    <label class="field">
+      <span class="field-label">2FA code</span>
       <input class="input" inputmode="numeric" maxlength="6" placeholder="000000" bind:value={code} />
     </label>
   {/snippet}
