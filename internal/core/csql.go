@@ -126,6 +126,8 @@ func (s *Service) parseQuery(ctx context.Context, a Actor, q string, loc *time.L
 	return n, err
 }
 
+const maxCombined = 5 * csql.MaxConditions
+
 func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.ItemFilter, error) {
 	var sf store.ItemFilter
 	loc, err := zone(f.TZ)
@@ -150,12 +152,19 @@ func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.Ite
 			err = csql.Resolve(vn, resolver{ctx: ctx, q: s.DB.R, me: a.UserID, stored: true,
 				now: time.UnixMicro(s.Clock()).In(loc)})
 		}
+		var e *csql.Error
+		if errors.As(err, &e) {
+			return sf, invalidField("viewIds", "the saved view %q can't be applied: %s", v.Name, e.Msg)
+		}
 		if err != nil {
 			return sf, err
 		}
 		if vn != nil {
 			all = append(all, vn)
 		}
+	}
+	if csql.Conditions(all...) > maxCombined {
+		return sf, invalidField("viewIds", "the filter and its saved views have more than %d conditions together; use fewer views", maxCombined)
 	}
 	switch len(all) {
 	case 0:

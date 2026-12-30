@@ -62,5 +62,13 @@
   {"q": "text ~ \"open", "err": "this quote is never closed", "span": [7, 12]},
   {"q": "label = # and", "err": "# is followed by an id, such as #12", "span": [8, 9]},
   {"q": "label ! api", "err": "! is only part of != and !~; use not", "span": [6, 7]},
-  {"q": "label = api; drop", "err": "\";\" has no meaning here", "span": [11, 12]}
+  {"q": "label = api; drop", "err": "\";\" has no meaning here", "span": [11, 12]},
+
+  {"q": "{}label = api", "fill": "not ", "times": 100, "out": "{}label = api"},
+  {"q": "{}label = api", "fill": "not ", "times": 101, "err": "this filter is nested too deeply; not and ( can be at most 100 levels deep", "span": [400, 403]},
+  {"q": "{}label = api", "fill": "(", "times": 101, "err": "this filter is nested too deeply; not and ( can be at most 100 levels deep", "span": [100, 101]},
+  {"q": "{}label = api", "fill": "(not label = api) and ", "times": 999, "out": "{}label = api", "fillOut": "not label = api and "},
+  {"q": "{}label = api", "fill": "label = api or ", "times": 1000, "err": "this filter is too long; it can have at most 1000 conditions, counting each value in a list", "span": [15008, 15011]},
+  {"q": "label in ({}api)", "fill": "api, ", "times": 999, "out": "label in ({}api)"},
+  {"q": "label in ({}api)", "fill": "api, ", "times": 1000, "err": "this filter is too long; it can have at most 1000 conditions, counting each value in a list", "span": [5010, 5013]}
 ]

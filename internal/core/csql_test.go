@@ -2,9 +2,11 @@ package core
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/33313/campfire/internal/csql"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -53,6 +55,80 @@ func TestQueriesComposeWithAndOrNot(t *testing.T) {
 			t.Errorf("%q matched %v, want %v", q, got, want)
 		}
 	}
+}
+
+func TestTextFiltersAndSuggestionsMatchTheSameItems(t *testing.T) {
+	w := newWorld(t)
+	inTitle := func(title string) int64 { return w.ticket(w.sol, w.marta, title).ID }
+	turtle, street, percent := inTitle("Żółw w ogrodzie"), inTitle("ΟΔΟΣ"), inTitle("100% done_ish")
+	described, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+		Title: "Garden", Description: "Nakarmić ŻÓŁWIA"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for phrase, want := range map[string][]int64{
+		"żółw": {turtle, described.ID}, "ŻÓŁW": {turtle, described.ID}, "zolw": nil,
+		"οδος": {street}, "Οδοσ": {street},
+		"100%": {percent}, "e_i": {percent}, "100_": nil, `\`: nil,
+	} {
+		page, err := w.ListItems(w.ctx, w.marta, Filter{Query: "text ~ " + csql.Quote(phrase)}, "", 50)
+		if err != nil {
+			t.Fatalf("%q: %v", phrase, err)
+		}
+		suggested, err := w.SuggestItems(w.ctx, w.marta, phrase, w.sol.ID)
+		if err != nil {
+			t.Fatalf("%q: %v", phrase, err)
+		}
+		ids := func(items []store.Item) (out []int64) {
+			for _, it := range items {
+				out = append(out, it.ID)
+			}
+			slices.Sort(out)
+			return out
+		}
+		if filtered, offered := ids(page.Items), ids(suggested); !slices.Equal(filtered, want) || !slices.Equal(offered, want) {
+			t.Errorf("%q: the filter found %v and suggestions %v, want %v", phrase, filtered, offered, want)
+		}
+		except, err := w.ListItems(w.ctx, w.marta, Filter{Query: "text !~ " + csql.Quote(phrase)}, "", 50)
+		if err != nil || except.Total != 4-len(want) {
+			t.Errorf("%q: !~ found %d items, %v", phrase, except.Total, err)
+		}
+	}
+}
+
+func TestTheLongestFiltersRun(t *testing.T) {
+	w := newWorld(t)
+	w.ticket(w.sol, w.marta, "Prune the roses")
+	level := "not (" + strings.Repeat("priority = 3 and label != none or ", 9)
+	deep := strings.Repeat(level, csql.MaxDepth/2) + "priority = 1" + strings.Repeat(")", csql.MaxDepth/2)
+	for name, q := range map[string]string{
+		"and":  strings.Repeat("text !~ boiler and ", csql.MaxConditions-1) + "priority = 3",
+		"or":   strings.Repeat("label = none or ", csql.MaxConditions-1) + "priority = 1",
+		"list": "priority in (" + strings.Repeat("1, ", csql.MaxConditions-1) + "3)",
+		"deep": deep,
+	} {
+		if _, err := w.ListItems(w.ctx, w.marta, Filter{Query: q}, "", 50); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		_, err := w.ListItems(w.ctx, w.marta, Filter{Query: q + " and " + q}, "", 50)
+		if name != "deep" {
+			requireCode(t, err, CodeInvalid)
+		}
+	}
+
+	long := strings.Repeat("priority = 3 and ", csql.MaxConditions-1) + "priority = 3"
+	view, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Long", Query: long})
+	if err != nil {
+		t.Fatal(err)
+	}
+	with := func(views int) error {
+		_, err := w.ListItems(w.ctx, w.marta, Filter{Query: "priority = 3", ViewIDs: slices.Repeat([]int64{view.ID}, views)}, "", 50)
+		return err
+	}
+	if err := with(4); err != nil {
+		t.Fatalf("four long views: %v", err)
+	}
+	requireCode(t, with(5), CodeInvalid)
 }
 
 func TestDaysAreReadInTheReadersZone(t *testing.T) {

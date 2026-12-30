@@ -1,0 +1,3 @@
+kind: Fixed
+body: Text filters ignore case in every language, as search suggestions do. A filter that is too long or too deeply nested is refused with a message that says so.
+time: 2026-12-30T01:45:00.035930355+01:00

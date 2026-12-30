@@ -85,8 +85,13 @@ function isDate(s) {
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 }
 
+const MAX_CONDITIONS = 1000;
+const MAX_DEPTH = 100;
+
 function parser(toks) {
   let i = 0;
+  let conditions = 0;
+  let depth = 0;
   const peek = () => toks[i];
   const next = () => toks[i++];
   const kw = (w) => peek().kind === "w" && peek().text.toLowerCase() === w;
@@ -103,11 +108,23 @@ function parser(toks) {
     while (kw("and")) { next(); of.push(not()); }
     return of.length === 1 ? of[0] : { type: "and", of };
   }
+  function deeper(t) {
+    if (++depth > MAX_DEPTH) {
+      throw new CsqlError(`this filter is nested too deeply; not and ( can be at most ${MAX_DEPTH} levels deep`, t.pos, t.end);
+    }
+  }
   function not() {
-    if (kw("not")) { next(); return { type: "not", x: not() }; }
+    if (kw("not")) {
+      deeper(next());
+      const n = { type: "not", x: not() };
+      depth--;
+      return n;
+    }
     if (punct("(")) {
       const open = next();
+      deeper(open);
       const n = or();
+      depth--;
       if (!punct(")")) {
         const t = peek();
         if (!t.kind) throw new CsqlError("this ( is never closed", open.pos, open.end, { want: "joiner" });
@@ -155,6 +172,9 @@ function parser(toks) {
   }
   function value(field, inList) {
     const t = next();
+    if (++conditions > MAX_CONDITIONS) {
+      throw new CsqlError(`this filter is too long; it can have at most ${MAX_CONDITIONS} conditions, counting each value in a list`, t.pos, t.end);
+    }
     const v = { raw: t.text, quoted: false, pos: t.pos, ref: false, none: false };
     const f = FIELD[field];
     if (t.kind === "s") {
