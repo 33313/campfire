@@ -161,6 +161,17 @@ func TestAddForge(t *testing.T) {
 	}
 	_, err = f.RotateForgeSecret(f.ctx, f.admin, p.ID)
 	requireCode(t, err, CodeNotFound)
+	f.events = nil
+	secret, err := f.RotateForgeSecret(f.ctx, f.admin, b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.events) != 1 || f.events[0].Field != "webhook_secret" || f.events[0].NewValue != b.URL {
+		t.Fatalf("rotating a secret recorded %+v", f.events)
+	}
+	if rotated, _ := f.LoadForge(f.ctx, b.ID); rotated.WebhookSecret != secret || secret == b.WebhookSecret {
+		t.Fatal("the secret was not replaced")
+	}
 	bot := func(_ context.Context, g store.Forge) (string, error) {
 		if g.Token != "t2" {
 			t.Errorf("tried %q", g.Token)

@@ -111,7 +111,14 @@ func (s *Service) RotateForgeSecret(ctx context.Context, a Actor, id int64) (str
 		if errors.Is(err, store.ErrNotFound) {
 			return errf(CodeNotFound, "no forge here takes webhooks with that id")
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		f, err := store.LoadForge(ctx, t.Tx, id)
+		if err != nil {
+			return err
+		}
+		return t.log(ctx, store.Event{Kind: store.EvInstance, Entity: "instance", Field: "webhook_secret", NewValue: f.URL})
 	})
 	return secret, err
 }

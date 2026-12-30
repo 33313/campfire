@@ -144,6 +144,10 @@ func TestDeleteSnapshotOnlyRemovesAListedSnapshot(t *testing.T) {
 	if _, err := os.Stat(snap); !os.IsNotExist(err) {
 		t.Fatalf("the snapshot is still there: %v", err)
 	}
+	events, _ := c.must("GET", "/api/log?field=snapshot", nil)["events"].([]any)
+	if len(events) != 1 || events[0].(map[string]any)["oldValue"] != filepath.Base(snap) {
+		t.Fatalf("the deletion was recorded as %v", events)
+	}
 }
 
 func TestSnapshotActionsNeedAnInstanceAdmin(t *testing.T) {
@@ -246,9 +250,9 @@ func TestApplySnapshotRequiresConfirmationAndListedName(t *testing.T) {
 		t.Fatal(err)
 	}
 	var called int
-	api.Snapshots.Restore = func(_ context.Context, path string, missing []int64, job string) error {
+	api.Snapshots.Restore = func(_ context.Context, a core.Actor, path string, missing []int64, job string) error {
 		called++
-		if path != snap.Path || len(missing) != 1 || missing[0] != 3 || job == "" {
+		if a.Username != "root" || path != snap.Path || len(missing) != 1 || missing[0] != 3 || job == "" {
 			t.Errorf("restore arguments %s %v %q", path, missing, job)
 		}
 		return nil

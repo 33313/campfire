@@ -100,16 +100,16 @@ func testServe(t *testing.T, restore bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := changes.restore(ctx, cfg, filepath.Join(cfg.Snapshots.Dir, "missing.db"), nil, "bad"); err == nil {
+		if err := changes.restore(ctx, cfg, core.Actor{}, filepath.Join(cfg.Snapshots.Dir, "missing.db"), nil, "bad"); err == nil {
 			t.Fatal("prepared missing snapshot")
 		}
-		if err := changes.restore(ctx, cfg, snap.Path, nil, "retry"); err != nil {
+		if err := changes.restore(ctx, cfg, core.Actor{}, snap.Path, nil, "retry"); err != nil {
 			t.Fatal(err)
 		}
-		if err := changes.update(ctx, "", updates.New("dev")); !errors.Is(err, errRestartPending) {
+		if err := changes.update(ctx, "", updates.New("dev"), nil); !errors.Is(err, errRestartPending) {
 			t.Fatalf("competing update: %v", err)
 		}
-		if err := changes.move(cfg, "", t.TempDir()); !errors.Is(err, errRestartPending) {
+		if err := changes.move(cfg, "", t.TempDir(), nil); !errors.Is(err, errRestartPending) {
 			t.Fatalf("competing move: %v", err)
 		}
 	} else {
@@ -178,7 +178,7 @@ func TestRestartDuringPreparation(t *testing.T) {
 		})
 	}()
 	<-started
-	err := changes.update(t.Context(), "", updates.New("dev"))
+	err := changes.update(t.Context(), "", updates.New("dev"), nil)
 	close(release)
 	if !errors.Is(err, errRestartPending) {
 		t.Fatalf("update during preparation: %v", err)

@@ -20,7 +20,7 @@ import (
 type Snapshots struct {
 	config.Snapshots
 	Take        func(context.Context) (backup.Snapshot, error)
-	Restore     func(context.Context, string, []int64, string) error
+	Restore     func(ctx context.Context, a core.Actor, path string, missing []int64, id string) error
 	LastRestore RestoreResult
 }
 
@@ -52,7 +52,7 @@ func (s *Server) applySnapshot(w http.ResponseWriter, r *http.Request, a core.Ac
 			continue
 		}
 		id := rand.Text()
-		if err := s.Snapshots.Restore(r.Context(), snap.Path, in.Missing, id); err != nil {
+		if err := s.Snapshots.Restore(r.Context(), a, snap.Path, in.Missing, id); err != nil {
 			return nil, stopped("Restore", err)
 		}
 		return map[string]string{"id": id}, nil
@@ -99,6 +99,9 @@ func (s *Server) createSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 		s.snapshotChecks.Remember(snap)
 	}
 	s.Announce("snapshots")
+	if snap.Path != "" {
+		err = errors.Join(err, s.svc.RecordInstance(r.Context(), a, "snapshot", "", filepath.Base(snap.Path)))
+	}
 	if err != nil {
 		return nil, backupErr(err)
 	}
@@ -119,7 +122,7 @@ func (s *Server) deleteSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 				return nil, backupErr(err)
 			}
 			s.Announce("snapshots")
-			return nil, nil
+			return nil, s.svc.RecordInstance(r.Context(), a, "snapshot", r.PathValue("name"), "")
 		}
 	}
 	return nil, &core.Error{Code: core.CodeNotFound, Message: "there is no snapshot by that name"}
@@ -226,7 +229,7 @@ func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.A
 	}
 	s.snapshotChecks.Remember(snap)
 	s.Announce("snapshots")
-	return snap, nil
+	return snap, s.svc.RecordInstance(r.Context(), a, "snapshot_imported", "", filepath.Base(snap.Path))
 }
 
 func (s *Server) exportSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

@@ -41,7 +41,7 @@ type Server struct {
 	MaxVideo          int64
 	uploadErrors      uploadErrors
 	Updates           *updates.Checker
-	InstallUpdate     func(context.Context) error
+	InstallUpdate     func(context.Context, core.Actor) error
 	UpdateUnavailable string
 	Forges            *forge.Client
 }
