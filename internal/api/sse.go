@@ -15,11 +15,8 @@ import (
 const heartbeat = 20 * time.Second
 
 func notification(e store.Event) stream.Notification {
-	n := stream.Notification{Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID, Version: e.ItemVersion}
-	if e.Kind == store.EvInstance {
-		n.Field = e.Field
-	}
-	return n
+	return stream.Notification{Seq: e.Seq, Kind: e.Kind, Field: e.Field, Identifier: e.ItemIdentifier,
+		Bucket: e.BucketIdentifier, TeamID: e.TeamID, Version: e.ItemVersion}
 }
 
 func (s *Server) Publish(e store.Event) { s.bus.Publish(notification(e)) }

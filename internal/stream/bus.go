@@ -7,6 +7,7 @@ type Notification struct {
 	Kind       string `json:"kind"`
 	Field      string `json:"field,omitempty"`
 	Identifier string `json:"identifier,omitempty"`
+	Bucket     string `json:"bucket,omitempty"`
 	TeamID     int64  `json:"teamId,omitempty"`
 	Version    int64  `json:"version,omitempty"`
 }

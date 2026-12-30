@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -50,6 +51,44 @@ func next(t *testing.T, frames <-chan stream.Notification) stream.Notification {
 	case <-time.After(3 * time.Second):
 		t.Fatal("nothing was pushed")
 		return stream.Notification{}
+	}
+}
+
+func TestItemNotificationsNameTheFieldAndTheBucket(t *testing.T) {
+	c, _ := signedInAdmin(t)
+	team := id(c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})["id"])
+	frames := c.listen()
+	bucket := c.must("POST", "/api/items", map[string]any{"kind": "bucket", "teamId": team, "title": "Release"})
+	ticket := c.must("POST", "/api/items", map[string]any{"kind": "ticket", "teamId": team, "title": "Lamp",
+		"bucketId": id(bucket["id"])})
+	c.must("PATCH", fmt.Sprintf("/api/items/%d", id(ticket["id"])), map[string]any{
+		"bucketId": 0, "version": ticket["version"]})
+
+	want := []stream.Notification{
+		{Kind: store.EvItemCreated, Identifier: "SOL-1", Bucket: "SOL-1", TeamID: team},
+		{Kind: store.EvItemCreated, Identifier: "SOL-2", Bucket: "SOL-1", TeamID: team},
+		{Kind: store.EvItemUpdated, Field: "bucket", Identifier: "SOL-2", TeamID: team},
+	}
+	var first int64
+	for i, w := range want {
+		n := next(t, frames)
+		if i == 0 {
+			first = n.Seq
+		}
+		w.Seq = first + int64(i)
+		if n != w {
+			t.Fatalf("frame %d is %+v, want %+v", i, n, w)
+		}
+	}
+
+	res, err := c.http.Get(fmt.Sprintf("%s/api/stream?cursor=%d", c.base, first-1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	want[0].Seq = first
+	if n := readFrame(t, res.Body); n != want[0] {
+		t.Fatalf("replayed %+v, want %+v", n, want[0])
 	}
 }
 
