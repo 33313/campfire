@@ -164,9 +164,16 @@ func TestPullRequestsPagesUntilTheWindowEnds(t *testing.T) {
 		if who, err := c.Account(context.Background(), f); err != nil || who != "marta" {
 			t.Errorf("%s: account %q, %v", kind, who, err)
 		}
-		prs, err := c.PullRequests(context.Background(), f, since)
+		repos, err := c.Repos(context.Background(), f)
+		if err != nil || len(repos) != 2 || repos[0].Name != "acme/web" {
+			t.Fatalf("%s: repositories %+v, %v", kind, repos, err)
+		}
+		prs, _, err := c.PullRequests(context.Background(), f, repos[0], since, "")
 		if err != nil {
 			t.Fatalf("%s: %v", kind, err)
+		}
+		if _, _, err := c.PullRequests(context.Background(), f, repos[1], since, ""); !Denied(err) {
+			t.Errorf("%s: a closed repository gave %v", kind, err)
 		}
 		if len(prs) != 2 || prs[0].Title != "DEV-1: new" || prs[0].Number != 3 || prs[0].Author != "marta" ||
 			prs[1].State != "draft" || prs[0].Repo != "acme/web" || prs[0].Remote != f.URL+"#1" {
@@ -223,21 +230,14 @@ func TestDelivery(t *testing.T) {
 
 func TestRateLimitIsNotSkipped(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v3/user/repos":
-			fmt.Fprint(w, `[{"full_name":"acme/web"},{"full_name":"acme/api"}]`)
-			return
-		case "/api/v3/repos/acme/web/pulls":
-			fmt.Fprint(w, `[]`)
-			return
-		}
 		w.Header().Set("X-RateLimit-Remaining", "0")
 		w.WriteHeader(403)
 		fmt.Fprint(w, `{"message":"API rate limit exceeded"}`)
 	}))
 	t.Cleanup(srv.Close)
 	c := &Client{HTTP: srv.Client()}
-	if _, err := c.PullRequests(context.Background(), Forge{Kind: GitHub, URL: srv.URL, Token: "tok"}, time.Time{}); err == nil {
-		t.Fatal("a rate limit read as no access")
+	_, _, err := c.PullRequests(context.Background(), Forge{Kind: GitHub, URL: srv.URL, Token: "tok"}, Repo{"acme/web", "acme/web"}, time.Time{}, "")
+	if err == nil || Denied(err) {
+		t.Fatalf("a rate limit read as no access: %v", err)
 	}
 }

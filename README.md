@@ -341,9 +341,11 @@ GitHub (and GitHub Enterprise), GitLab, Forgejo and Gitea, private repositories 
    - Forgejo or Gitea: `read:repository` and `read:user`.
 2. **Add it** in *Administration → Integrations*: pick the forge (GitHub, GitLab, Codeberg, or a
    self-hosted one by address) and give the token. Campfire reads the last 90 days of pull requests;
-   *Sync* does it again.
+   *Sync* does it again. A pull request that names a ticket you create later is linked at the next such
+   read.
 3. **Choose how it stays current.** GitHub and GitLab can be polled: Campfire checks every 5 minutes
-   by default, and nothing is set up on the forge. Otherwise, and always for Forgejo and Gitea, the
+   by default, and nothing is set up on the forge. A check asks each repository only for what changed,
+   and once a day it reads the 90 days again. Otherwise, and always for Forgejo and Gitea, the
    forge sends a webhook: add the address and secret the screen shows, with Pull request events
    (Merge request events on GitLab). A webhook needs the forge to reach Campfire, and GitHub can't
    send one for a personal account.

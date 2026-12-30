@@ -163,6 +163,17 @@ func (s *Service) MarkSynced(ctx context.Context, id int64, syncErr error) error
 	})
 }
 
+func (s *Service) ForgeRepos(ctx context.Context, forgeID int64) (map[string]store.ForgeRepo, error) {
+	out, err := store.ForgeRepos(ctx, s.DB.R, forgeID)
+	return out, mapErr(err)
+}
+
+func (s *Service) SaveForgeRepo(ctx context.Context, forgeID int64, r store.ForgeRepo) error {
+	return s.write(ctx, Actor{}, func(t *wtx) error {
+		return store.SaveForgeRepo(ctx, t.Tx, forgeID, r)
+	})
+}
+
 func (s *Service) ApplyPullRequest(ctx context.Context, forgeID int64, pr store.PullRequest, identifiers []string) error {
 	return s.write(ctx, Actor{}, func(t *wtx) error {
 		if _, err := store.LoadForge(ctx, t.Tx, forgeID); errors.Is(err, store.ErrNotFound) {

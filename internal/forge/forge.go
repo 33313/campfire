@@ -95,60 +95,55 @@ func (c *Client) Account(ctx context.Context, f Forge) (string, error) {
 	return out.Login, nil
 }
 
-func (c *Client) PullRequests(ctx context.Context, f Forge, since time.Time) ([]PullRequest, error) {
-	repos, err := c.repos(ctx, f)
-	if err != nil {
-		return nil, err
-	}
-	var out []PullRequest
-	var denied error
-	skipped := 0
-	for _, r := range repos {
-		next := f.api() + fmt.Sprintf(kinds[f.Kind].pulls, r.key)
-		for next != "" {
-			var page []PullRequest
-			if f.Kind == GitLab {
-				var mrs []mrJSON
-				next, err = c.do(ctx, f, next, &mrs)
-				for _, m := range mrs {
-					page = append(page, m.value(f, r.name))
-				}
-			} else {
-				var pulls []pullJSON
-				next, err = c.do(ctx, f, next, &pulls)
-				for _, p := range pulls {
-					page = append(page, p.value(f, r.name))
-				}
-			}
-			var se *statusError
-			if errors.As(err, &se) && (se.status == 403 || se.status == 404) {
-				denied = fmt.Errorf("%s: %w", r.name, err)
-				skipped++
-				break
-			}
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", r.name, err)
-			}
-			for _, pr := range page {
-				if pr.UpdatedAt.Before(since) {
-					next = ""
-					break
-				}
-				out = append(out, pr)
-			}
-		}
-	}
-	if skipped > 0 && skipped == len(repos) {
-		return nil, denied
-	}
-	return out, nil
+var ErrUnchanged = errors.New("nothing has changed since the last read")
+
+func Denied(err error) bool {
+	var se *statusError
+	return errors.As(err, &se) && (se.status == http.StatusForbidden || se.status == http.StatusNotFound)
 }
 
-type repo struct{ key, name string }
+func (c *Client) PullRequests(ctx context.Context, f Forge, r Repo, since time.Time, etag string) (out []PullRequest, tag string, err error) {
+	next := f.api() + fmt.Sprintf(kinds[f.Kind].pulls, r.Key)
+	if f.Kind == GitLab {
+		next += "&updated_after=" + since.UTC().Format(time.RFC3339)
+	}
+	for first := true; next != ""; first = false {
+		var page []PullRequest
+		var got string
+		if f.Kind == GitLab {
+			var mrs []mrJSON
+			next, _, err = c.get(ctx, f, next, "", &mrs)
+			for _, m := range mrs {
+				page = append(page, m.value(f, r.Name))
+			}
+		} else {
+			var pulls []pullJSON
+			next, got, err = c.get(ctx, f, next, etag, &pulls)
+			for _, p := range pulls {
+				page = append(page, p.value(f, r.Name))
+			}
+		}
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", r.Name, err)
+		}
+		if first {
+			tag, etag = got, ""
+		}
+		for _, pr := range page {
+			if pr.UpdatedAt.Before(since) {
+				return out, tag, nil
+			}
+			out = append(out, pr)
+		}
+	}
+	return out, tag, nil
+}
 
-func (c *Client) repos(ctx context.Context, f Forge) ([]repo, error) {
+type Repo struct{ Key, Name string }
+
+func (c *Client) Repos(ctx context.Context, f Forge) ([]Repo, error) {
 	next := f.api() + kinds[f.Kind].repos
-	var out []repo
+	var out []Repo
 	for next != "" {
 		var page []struct {
 			ID       int64  `json:"id"`
@@ -165,7 +160,7 @@ func (c *Client) repos(ctx context.Context, f Forge) ([]repo, error) {
 			if f.Kind == GitLab {
 				key = strconv.FormatInt(r.ID, 10)
 			}
-			out = append(out, repo{key, name})
+			out = append(out, Repo{key, name})
 		}
 	}
 	return out, nil
@@ -348,22 +343,33 @@ func Identifiers(title string) []string {
 }
 
 func (c *Client) do(ctx context.Context, f Forge, url string, out any) (string, error) {
+	next, _, err := c.get(ctx, f, url, "", out)
+	return next, err
+}
+
+func (c *Client) get(ctx context.Context, f Forge, url, etag string, out any) (next, tag string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	req.Header.Set("Accept", "application/json")
+	if etag != "" {
+		req.Header.Set("If-None-Match", etag)
+	}
 	if f.Token != "" {
 		req.Header.Set("Authorization", kinds[f.Kind].auth+f.Token)
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotModified && etag != "" {
+		return "", etag, ErrUnchanged
+	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, 32<<20))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if res.StatusCode >= 300 {
 		var e struct {
@@ -381,12 +387,12 @@ func (c *Client) do(ctx context.Context, f Forge, url string, out any) (string, 
 		if res.Header.Get("X-RateLimit-Remaining") == "0" || res.Header.Get("Retry-After") != "" {
 			status = http.StatusTooManyRequests
 		}
-		return "", &statusError{status, kinds[f.Kind].name + ": " + msg}
+		return "", "", &statusError{status, kinds[f.Kind].name + ": " + msg}
 	}
 	if err := json.NewDecoder(bytes.NewReader(body)).Decode(out); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return nextPage(res.Header.Get("Link")), nil
+	return nextPage(res.Header.Get("Link")), res.Header.Get("ETag"), nil
 }
 
 type statusError struct {
