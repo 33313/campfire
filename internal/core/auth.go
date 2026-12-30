@@ -47,11 +47,11 @@ func signInLimits(ctx context.Context, username string, u store.User) []attemptL
 type User struct {
 	ID          int64             `json:"id"`
 	Username    string            `json:"username"`
-	Email       string            `json:"email,omitempty"`
+	Contact     string            `json:"contact,omitempty"`
 	Avatar      string            `json:"avatar,omitempty"`
 	Bio         string            `json:"bio,omitempty"`
 	IsAdmin     bool              `json:"isAdmin"`
-	HasTOTP     bool              `json:"hasTotp"`
+	HasTOTP     *bool             `json:"hasTotp,omitempty"`
 	Deactivated bool              `json:"deactivated,omitempty"`
 	Teams       []store.TeamBadge `json:"teams,omitempty"`
 	LastSeenAt  int64             `json:"lastSeenAt,omitempty"`
@@ -59,8 +59,17 @@ type User struct {
 }
 
 func publicUser(u store.User) *User {
-	return &User{ID: u.ID, Username: u.Username, Email: u.Email, Avatar: u.Avatar,
-		Bio: u.Bio, IsAdmin: u.IsAdmin, HasTOTP: u.TOTPSecret != "", Deactivated: u.Deactivated}
+	return &User{ID: u.ID, Username: u.Username, Contact: u.Contact, Avatar: u.Avatar,
+		Bio: u.Bio, IsAdmin: u.IsAdmin, Deactivated: u.Deactivated}
+}
+
+func userFor(a Actor, u store.User) *User {
+	out := publicUser(u)
+	if a.IsAdmin || a.UserID == u.ID {
+		on := u.TOTPSecret != ""
+		out.HasTOTP = &on
+	}
+	return out
 }
 
 func takeTurn(ctx context.Context) (*auth.Turn, error) {
@@ -222,7 +231,7 @@ func openSession(ctx context.Context, t *wtx, u store.User, code string) (SignIn
 	if err := store.ReapExpiredSessions(ctx, t.Tx, t.now); err != nil {
 		return SignInResult{}, err
 	}
-	return SignInResult{Token: token, User: publicUser(u), RecoveryCodesLeft: codesLeft}, nil
+	return SignInResult{Token: token, User: userFor(Actor{UserID: u.ID}, u), RecoveryCodesLeft: codesLeft}, nil
 }
 
 func (s *Service) ResolveSession(ctx context.Context, token string) (Actor, error) {

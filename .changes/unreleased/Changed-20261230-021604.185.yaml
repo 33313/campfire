@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A contact field replaces email: any text that tells people how to reach you, and two people can use the same one. Existing addresses are kept as contacts. Only instance administrators see whether someone else uses 2FA, in the app and through the agent tools.'
+time: 2026-12-30T02:16:04.185218012+01:00

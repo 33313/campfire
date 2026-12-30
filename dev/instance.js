@@ -38,7 +38,7 @@ export async function seed(base) {
   const inline = async (name) => `data:image/png;base64,${(await picture(name)).toString("base64")}`;
   for (const p of data.people) {
     const avatar = await inline(p.name);
-    await as[p.name]("PATCH", "/api/profile", { email: "", avatar, bio: p.bio });
+    await as[p.name]("PATCH", "/api/profile", { contact: "", avatar, bio: p.bio });
   }
 
   const { name, shortCode, description } = data.team;

@@ -87,8 +87,10 @@ by `kind`. A saved view has its own identity, name and owning team.
 The first account becomes an instance administrator. Afterwards, only instance administrators
 can create accounts or issue invitations and password resets. No operation requires email delivery.
 
-Accounts require a password and a unique username. Email, avatar and TOTP two-factor authentication
-are optional.
+Accounts require a password and a unique username. A contact, an avatar and TOTP two-factor
+authentication are optional. The contact is free text that every user can read, and two accounts can
+have the same one. Only instance administrators can see whether another user has two-factor
+authentication on.
 
 The server limits failed sign-ins per account within 15 minutes: 10 from one network address and 50
 from all addresses together. Neither count MUST affect a browser that has been signed in to the

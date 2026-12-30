@@ -45,7 +45,6 @@ func fileTooLarge(field, what string, limit int64) *Error {
 
 var takenMessages = map[string]string{
 	"users.username_folded":                                        "that username is already taken",
-	"users.email_folded":                                           "another account already uses that email address",
 	"sessions.token_hash":                                          "signing in failed; try again",
 	"agent_tokens.token_hash":                                      "the agent token was not created; try again",
 	"one_time_links.token_hash":                                    "the link was not created; try again",

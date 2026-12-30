@@ -3,8 +3,7 @@ CREATE TABLE users (
     username       TEXT    NOT NULL,
     username_folded TEXT   NOT NULL,
     password_hash  TEXT    NOT NULL,
-    email          TEXT,
-    email_folded   TEXT,
+    contact        TEXT,
     totp_secret    TEXT,
     avatar         TEXT,
     bio            TEXT,
@@ -17,7 +16,6 @@ CREATE TABLE users (
 ) STRICT;
 
 CREATE UNIQUE INDEX users_username_folded ON users (username_folded);
-CREATE UNIQUE INDEX users_email_folded ON users (email_folded) WHERE email_folded IS NOT NULL;
 
 CREATE TABLE recovery_codes (
     user_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
