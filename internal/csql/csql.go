@@ -153,9 +153,23 @@ func lex(src string) ([]tok, error) {
 	return append(out, tok{pos: len(src), end: len(src)}), nil
 }
 
+const (
+	MaxConditions = 1000
+	MaxDepth      = 100
+)
+
 type parser struct {
-	toks []tok
-	i    int
+	toks       []tok
+	i          int
+	conditions int
+	depth      int
+}
+
+func (p *parser) deeper(t tok) error {
+	if p.depth++; p.depth > MaxDepth {
+		return errAt(t.pos, t.end, "this filter is nested too deeply; not and ( can be at most %d levels deep", MaxDepth)
+	}
+	return nil
 }
 
 func (p *parser) peek() tok { return p.toks[p.i] }
@@ -240,19 +254,26 @@ func (p *parser) and() (Node, error) {
 
 func (p *parser) not() (Node, error) {
 	if p.kw("not") {
-		p.next()
+		if err := p.deeper(p.next()); err != nil {
+			return nil, err
+		}
 		n, err := p.not()
 		if err != nil {
 			return nil, err
 		}
+		p.depth--
 		return Not{n}, nil
 	}
 	if p.punct("(") {
 		open := p.next()
+		if err := p.deeper(open); err != nil {
+			return nil, err
+		}
 		n, err := p.or()
 		if err != nil {
 			return nil, err
 		}
+		p.depth--
 		if !p.punct(")") {
 			t := p.peek()
 			if t.kind == 0 {
@@ -330,6 +351,9 @@ var relative = regexp.MustCompile(`^[+-]\d{1,4}[dw]$`)
 
 func (p *parser) value(field string) (*Value, error) {
 	t := p.next()
+	if p.conditions++; p.conditions > MaxConditions {
+		return nil, errAt(t.pos, t.end, "this filter is too long; it can have at most %d conditions, counting each value in a list", MaxConditions)
+	}
 	v := &Value{Raw: t.text, Pos: t.pos}
 	switch t.kind {
 	case 's':
@@ -456,6 +480,17 @@ func walk(n Node, fn func(*Cond) error) error {
 		return fn(n)
 	}
 	return nil
+}
+
+func Conditions(nodes ...Node) int {
+	total := 0
+	for _, n := range nodes {
+		walk(n, func(c *Cond) error {
+			total += len(c.Values)
+			return nil
+		})
+	}
+	return total
 }
 
 type Ref struct {
@@ -619,7 +654,15 @@ func join(of []Node, sep string, walk func(Node) string) string {
 	for i, x := range of {
 		parts[i] = walk(x)
 	}
-	return "(" + strings.Join(parts, sep) + ")"
+	return balanced(parts, sep)
+}
+
+func balanced(parts []string, sep string) string {
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	half := len(parts) / 2
+	return "(" + balanced(parts[:half], sep) + sep + balanced(parts[half:], sep) + ")"
 }
 
 var columns = map[string]string{
@@ -672,14 +715,14 @@ func cond(c *Cond, args *[]any, negated bool) string {
 		for i, v := range c.Values {
 			parts[i] = eq(v)
 		}
-		s = "(" + strings.Join(parts, " OR ") + ")"
+		s = balanced(parts, " OR ")
 		if c.Op == "not in" {
 			return "NOT " + safe(s)
 		}
 	case "~", "!~":
-		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(c.Values[0].Raw) + "%"
-		arg(pattern, pattern)
-		s = "(i.title LIKE ? ESCAPE '\\' OR i.description LIKE ? ESCAPE '\\')"
+		phrase := c.Values[0].Raw
+		arg(phrase, phrase)
+		s = "(campfire_contains(i.title, ?) OR campfire_contains(i.description, ?))"
 		if c.Op == "!~" {
 			return "NOT " + safe(s)
 		}

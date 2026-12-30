@@ -384,6 +384,10 @@ assignee in (marta, me) and (bucket = SOL-6 or label = roses) and not priority =
   `not`, `in`, `none`, `me` or `today` in any case.
 - Compare whole days in the reader's time zone, defaulting to UTC for agents. Accept dates
   (`2026-09-01`), `today` and relative dates (`-7d`, `+2w`). Saved relative dates stay relative.
+- `text` ignores case in every script, not only ASCII. Search suggestions MUST fold titles and
+  descriptions the same way.
+- Refuse a query with more than 1,000 conditions, counting each value in a list, or with `not` and
+  `(` nested more than 100 deep. A query and its saved views together have at most 5,000 conditions.
 - CSQL excludes sorting, functions and traversal of relations.
 
 The client parses locally for suggestions and errors. The server parses and resolves names on

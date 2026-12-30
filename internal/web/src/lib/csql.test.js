@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parse, format, complete, toBasic, fromBasic, spanOf, CsqlError } from "./csql.js";
 
-const corpus = JSON.parse(readFileSync(new URL("../../../csql/testdata/corpus.json", import.meta.url)));
+const corpus = JSON.parse(readFileSync(new URL("../../../csql/testdata/corpus.json", import.meta.url)))
+  .map(({ fill, times, fillOut = fill, ...c }) => (times ? {
+    ...c, q: c.q.replace("{}", fill.repeat(times)), out: c.out?.replace("{}", fillOut.repeat(times)),
+  } : c));
 
 test("the corpus parses and fails as the server's parser does", () => {
   for (const c of corpus) {
