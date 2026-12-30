@@ -41,7 +41,44 @@ func SetForgeToken(ctx context.Context, q Q, id int64, account, token string) er
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	_, err = q.ExecContext(ctx, `UPDATE forge_repos SET all_read_at = 0, denied_at = 0 WHERE forge_id = ?`, id)
+	return err
+}
+
+type ForgeRepo struct {
+	Repo      string
+	ReadTo    int64
+	ETag      string
+	AllReadAt int64
+	DeniedAt  int64
+}
+
+func ForgeRepos(ctx context.Context, q Q, forgeID int64) (map[string]ForgeRepo, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT repo, read_to, etag, all_read_at, denied_at FROM forge_repos WHERE forge_id = ?`, forgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]ForgeRepo{}
+	for rows.Next() {
+		var r ForgeRepo
+		if err := rows.Scan(&r.Repo, &r.ReadTo, &r.ETag, &r.AllReadAt, &r.DeniedAt); err != nil {
+			return nil, err
+		}
+		out[r.Repo] = r
+	}
+	return out, rows.Err()
+}
+
+func SaveForgeRepo(ctx context.Context, q Q, forgeID int64, r ForgeRepo) error {
+	_, err := q.ExecContext(ctx, `
+		INSERT INTO forge_repos (forge_id, repo, read_to, etag, all_read_at, denied_at)
+		SELECT id, ?, ?, ?, ?, ? FROM forges WHERE id = ?
+		ON CONFLICT (forge_id, repo) DO UPDATE SET read_to = excluded.read_to, etag = excluded.etag,
+		  all_read_at = excluded.all_read_at, denied_at = excluded.denied_at`,
+		r.Repo, r.ReadTo, r.ETag, r.AllReadAt, r.DeniedAt, forgeID)
+	return err
 }
 
 func SetForgeSecret(ctx context.Context, q Q, id int64, secret string) error {

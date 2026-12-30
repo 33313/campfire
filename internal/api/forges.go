@@ -12,7 +12,12 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-const syncWindow = 90 * 24 * time.Hour
+const (
+	syncWindow   = 90 * 24 * time.Hour
+	syncOverlap  = 5 * time.Minute
+	readAllEvery = 24 * time.Hour
+	retryDenied  = time.Hour
+)
 
 func (s *Server) PollForges(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
@@ -36,7 +41,7 @@ func (s *Server) pollOnce(ctx context.Context, now time.Time) {
 	for _, f := range forges {
 		due := f.SyncedAt == 0 || now.Sub(time.UnixMicro(f.SyncedAt)) >= time.Duration(f.PollMinutes)*time.Minute
 		if f.Mode == "poll" && due {
-			if err := s.svc.MarkSynced(ctx, f.ID, s.sync(ctx, f, now.Add(-syncWindow))); err != nil {
+			if err := s.svc.MarkSynced(ctx, f.ID, s.sync(ctx, f, now, false)); err != nil {
 				core.Report(ctx, "polling forges", core.Actor{}, err)
 			}
 			s.Announce("forges")
@@ -127,24 +132,88 @@ func (s *Server) syncForge(w http.ResponseWriter, r *http.Request, a core.Actor)
 		return nil, err
 	}
 	ctx := context.WithoutCancel(r.Context())
-	if err := s.svc.MarkSynced(ctx, id, s.sync(ctx, f, time.Now().Add(-syncWindow))); err != nil {
+	if err := s.svc.MarkSynced(ctx, id, s.sync(ctx, f, time.Now(), true)); err != nil {
 		return nil, err
 	}
 	s.Announce("forges")
 	return s.svc.Forge(ctx, a, id)
 }
 
-func (s *Server) sync(ctx context.Context, f store.Forge, since time.Time) error {
-	prs, err := s.Forges.PullRequests(ctx, toForge(f), since)
+func (s *Server) sync(ctx context.Context, f store.Forge, now time.Time, everything bool) error {
+	repos, err := s.Forges.Repos(ctx, toForge(f))
 	if err != nil {
 		return err
+	}
+	known, err := s.svc.ForgeRepos(ctx, f.ID)
+	if err != nil {
+		return core.Report(ctx, "syncing a forge", core.Actor{}, err)
+	}
+	within := func(at int64, d time.Duration) bool {
+		ago := now.Sub(time.UnixMicro(at))
+		return ago >= 0 && ago < d
+	}
+	var denied error
+	skipped := 0
+	for _, r := range repos {
+		k := known[r.Key]
+		k.Repo = r.Key
+		if !everything && within(k.DeniedAt, retryDenied) {
+			skipped++
+			continue
+		}
+		err := s.syncRepo(ctx, f, r, k, now, everything || !within(k.AllReadAt, readAllEvery))
+		if forge.Denied(err) {
+			denied = err
+			skipped++
+			k.DeniedAt = now.UnixMicro()
+			err = s.svc.SaveForgeRepo(ctx, f.ID, k)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if skipped > 0 && skipped == len(repos) {
+		if denied == nil {
+			denied = errors.New("the token can't read pull requests in any repository")
+		}
+		return denied
+	}
+	return nil
+}
+
+func (s *Server) syncRepo(ctx context.Context, f store.Forge, r forge.Repo, k store.ForgeRepo, now time.Time, all bool) error {
+	since, etag := now.Add(-syncWindow), ""
+	if k.ReadTo > 0 {
+		read := time.UnixMicro(min(k.ReadTo, now.UnixMicro())).Add(-syncOverlap)
+		if !all || read.Before(since) {
+			since = read
+		}
+	}
+	if !all {
+		etag = k.ETag
+	}
+	prs, tag, err := s.Forges.PullRequests(ctx, toForge(f), r, since, etag)
+	if errors.Is(err, forge.ErrUnchanged) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	before := k
+	k.ETag, k.DeniedAt = tag, 0
+	if all {
+		k.AllReadAt = now.UnixMicro()
 	}
 	for _, pr := range prs {
 		if err := s.svc.ApplyPullRequest(ctx, f.ID, storePR(pr), forge.Identifiers(pr.Title)); err != nil {
 			return core.Report(ctx, "syncing a forge", core.Actor{}, err)
 		}
+		k.ReadTo = max(k.ReadTo, pr.UpdatedAt.UnixMicro())
 	}
-	return nil
+	if k == before {
+		return nil
+	}
+	return s.svc.SaveForgeRepo(ctx, f.ID, k)
 }
 
 func storePR(p forge.PullRequest) store.PullRequest {
