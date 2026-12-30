@@ -67,12 +67,14 @@
     {#if mode !== "reset"}
       <label class="field">
         <span class="field-label">Username</span>
+        <!-- svelte-ignore a11y_autofocus -->
         <input class="input" name="username" autocomplete="username" autofocus bind:value={username} />
       </label>
     {/if}
 
     <label class="field">
       <span class="field-label">{mode === "reset" ? "New password" : "Password"}</span>
+      <!-- svelte-ignore a11y_autofocus -->
       <input class="input" class:error={error && mode === "signin"} type="password"
              autocomplete={mode === "signin" ? "current-password" : "new-password"}
              autofocus={mode === "reset"} bind:value={password} />

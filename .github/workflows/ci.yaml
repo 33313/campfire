@@ -116,7 +116,9 @@ jobs:
         id: touched
         run: |
           base=${{ github.event.pull_request.base.sha }}
-          if git diff --name-only "$base"... | grep -qE '^(Dockerfile|\.dockerignore|go\.(mod|sum)|package(-lock)?\.json|build\.sh|main\.go|mcp\.go|backup\.go|internal/|api/)'; then
+          if git diff --name-only "$base"... |
+             grep -vE '^(\.changes|\.claude|\.githooks|api|dev|docs|e2e|lint)/|^\.github/([^/]*\.md|workflows/(release|changeset)\.yaml)$|_test\.go$|\.test\.js$|/testdata/' |
+             grep -qvE '^([^/]*\.md|LICENSE|build\.sh|playwright\.config\.js|sgconfig\.yml|\.changie\.yaml|\.gitattributes|\.gitignore)$'; then
             echo "yes=1" >> "$GITHUB_OUTPUT"
           fi
       - name: Build the container image
