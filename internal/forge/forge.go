@@ -225,6 +225,24 @@ func remote(f Forge, id int64) string { return f.URL + "#" + strconv.FormatInt(i
 
 var ErrSignature = errors.New("the delivery's signature does not match")
 
+type PullDelivery struct {
+	Repository struct {
+		FullName string `json:"full_name"`
+	} `json:"repository"`
+	PullRequest *pullJSON `json:"pull_request"`
+}
+
+type MergeDelivery struct {
+	Kind    string `json:"object_kind"`
+	Project struct {
+		ID   int64  `json:"id"`
+		Path string `json:"path_with_namespace"`
+	} `json:"project"`
+	MR struct {
+		IID int64 `json:"iid"`
+	} `json:"object_attributes"`
+}
+
 func (c *Client) Delivery(ctx context.Context, f Forge, h http.Header, body []byte) (*PullRequest, error) {
 	if !verify(f, h, body) {
 		return nil, ErrSignature
@@ -238,16 +256,7 @@ func (c *Client) Delivery(ctx context.Context, f Forge, h http.Header, body []by
 	}
 
 	if f.Kind == GitLab {
-		var in struct {
-			Kind    string `json:"object_kind"`
-			Project struct {
-				ID   int64  `json:"id"`
-				Path string `json:"path_with_namespace"`
-			} `json:"project"`
-			MR struct {
-				IID int64 `json:"iid"`
-			} `json:"object_attributes"`
-		}
+		var in MergeDelivery
 		if err := json.Unmarshal(body, &in); err != nil {
 			return nil, err
 		}
@@ -265,12 +274,7 @@ func (c *Client) Delivery(ctx context.Context, f Forge, h http.Header, body []by
 	if !strings.HasPrefix(first(h, "X-GitHub-Event", "X-Forgejo-Event", "X-Gitea-Event"), "pull_request") {
 		return nil, nil
 	}
-	var in struct {
-		Repository struct {
-			FullName string `json:"full_name"`
-		} `json:"repository"`
-		PullRequest *pullJSON `json:"pull_request"`
-	}
+	var in PullDelivery
 	if err := json.Unmarshal(body, &in); err != nil {
 		return nil, err
 	}
