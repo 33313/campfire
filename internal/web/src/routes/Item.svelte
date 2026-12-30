@@ -370,10 +370,10 @@
 
         <section class="part" bind:this={activityPart}>
           <div class="tabs">
-            <button class="tab" class:on={tab === "comments"} onclick={() => (tab = "comments")}>
+            <button class="tab" class:on={tab === "comments"} aria-pressed={tab === "comments"} onclick={() => (tab = "comments")}>
               <span>Comments</span><span class="count">{activity.comments.total}</span>
             </button>
-            <button class="tab" class:on={tab === "history"} onclick={() => (tab = "history")}>
+            <button class="tab" class:on={tab === "history"} aria-pressed={tab === "history"} onclick={() => (tab = "history")}>
               <span>History</span><span class="count">{activity.history.total}</span>
             </button>
           </div>

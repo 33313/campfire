@@ -165,6 +165,8 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
   rows use `border-strong` with an inset accent edge.
 - **Focus:** use a 1px `accent` outline for `:focus-visible`. Focused inputs add a 3px
   `accent-tint-weak` halo.
+- **Screen readers:** a control that looks on, chosen or open also reports it. Errors interrupt;
+  other messages wait their turn.
 - **Cards:** show only title, bucket chip, deadline, priority, identifier and assignee. Deadlines
   use `accent` within three days, `alert` when overdue and `dim` in the final state.
 - **Avatars:** crop pictures square or show initials on `border`. Use a top highlight and a 1px

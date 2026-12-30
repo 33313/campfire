@@ -9,6 +9,7 @@
 
   const WAIT = 200;
   const LEAST = 2;
+  const list = $props.id();
 
   let text = $state(untrack(() => value));
   let hits = $state([]);
@@ -68,13 +69,16 @@
 
 <div class="search-box">
   <Icon body={NAV.search} size={13} />
-  <input class="input" {placeholder} bind:value={text} oninput={typed} onkeydown={key}
+  <input class="input" {placeholder} aria-label="Search" role="combobox" aria-controls={list}
+         aria-expanded={open && hits.length > 0} aria-autocomplete="list"
+         aria-activedescendant={open && hits[active] ? `${list}-${active}` : null}
+         bind:value={text} oninput={typed} onkeydown={key}
          onfocus={() => (open = true)}
          onblur={() => setTimeout(close, 120)} />
   {#if open && hits.length}
-    <div class="search-suggestions" role="listbox">
+    <div class="search-suggestions" id={list} role="listbox" aria-label="Suggestions">
       {#each hits as item, i}
-        <button class="search-suggestion" class:on={i === active} role="option"
+        <button class="search-suggestion" class:on={i === active} id="{list}-{i}" role="option"
                 aria-selected={i === active} onmousedown={() => go(item)}>
           <span class="ident">{item.identifier}</span>
           <span class="title">{item.title}</span>

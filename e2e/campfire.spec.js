@@ -13,7 +13,7 @@ test("the first visit creates the first account, then the first team", async ({ 
   await expect(page.getByRole("heading", { name: "Buckets" })).toBeVisible();
 
   await page.locator(".team-switch").click();
-  await page.getByRole("button", { name: "New team" }).click();
+  await page.getByRole("menuitem", { name: "New team" }).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Name").fill("Solstice");
   await form.getByLabel("Short code").fill("SOL");
@@ -369,15 +369,15 @@ test("the bucket index menu edits a bucket using its owning team's states", asyn
   const menu = page.locator(".card-menu").first();
   await expect(menu.locator(".menu-head")).toHaveText(bucket.identifier);
   for (const name of ["Bucket", "Clone", "Split…"]) {
-    await expect(menu.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(0);
   }
-  await menu.getByRole("button", { name: "Move to", exact: true }).click();
+  await menu.getByRole("menuitem", { name: "Move to", exact: true }).click();
   await page.getByRole("menu", { name: "Move to", exact: true })
-    .getByRole("menuitem", { name: "Milestone work", exact: true }).click();
+    .getByRole("menuitemradio", { name: "Milestone work", exact: true }).click();
   await expect(card).toContainText("Milestone work");
 
   await card.click({ button: "right" });
-  await menu.getByRole("button", { name: "Reject…", exact: true }).click();
+  await menu.getByRole("menuitem", { name: "Reject…", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
   await expect(card).toHaveCount(0);
 });
@@ -395,7 +395,7 @@ test("the card menu sets a field on the whole selection", async ({ page }) => {
 
   const menu = page.locator(".card-menu");
   await expect(menu.locator(".menu-head")).toHaveText("2 selected");
-  await menu.getByRole("button", { name: "Priority" }).hover();
+  await menu.getByRole("menuitem", { name: "Priority" }).hover();
   await page.getByRole("menu", { name: "Priority" }).getByRole("menuitem", { name: "P1 · Highest" }).click();
   await expect(menu).toHaveCount(0);
   await expect.poll(() => Promise.all(items.map(async ({ id }) =>

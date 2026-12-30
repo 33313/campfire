@@ -117,7 +117,7 @@
     {/if}
   {/each}
   {#if more.length}
-    <button class="btn quiet small" bind:this={moreButton} aria-expanded={moreOpen}
+    <button class="btn quiet small" bind:this={moreButton} aria-expanded={moreOpen} aria-haspopup="menu"
             onclick={() => { moreAt = under(moreButton, 180); moreOpen = !moreOpen; }}>+ More</button>
   {/if}
   {#if value}
@@ -139,7 +139,7 @@
 {/if}
 
 {#if moreOpen}
-  <div class="pop filter-pop" role="menu" bind:this={morePanel} style="left:{moreAt.left}px;top:{moreAt.top}px">
+  <div class="pop filter-pop" role="menu" aria-label="More filters" bind:this={morePanel} style="left:{moreAt.left}px;top:{moreAt.top}px">
     {#each more as f (f)}
       <button class="tri" role="menuitem" onclick={() => { added = [...added, f]; moreOpen = false; }}>
         <span class="tri-label">{TITLES[f]}</span>

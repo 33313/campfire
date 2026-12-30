@@ -147,7 +147,7 @@
 
 {#snippet complaint(side, field)}
   {#if invalid?.side === side && invalid.field === field}
-    <span class="field-error">{invalid.message}</span>
+    <span class="field-error" role="alert">{invalid.message}</span>
   {/if}
 {/snippet}
 

@@ -26,13 +26,13 @@
   <div class="right">
     {#if setAllDone}
       <span style="font-size:12px;color:var(--muted)" title="Done for more than three days">Show old done</span>
-      <button class="toggle" class:on={allDone} aria-label="Show old done"
+      <button class="toggle" class:on={allDone} aria-label="Show old done" aria-pressed={!!allDone}
               onclick={() => setAllDone(!allDone)}><i></i></button>
       <span class="rule-v"></span>
     {/if}
     {#if setShowBuckets}
       <span style="font-size:12px;color:var(--muted)">Show buckets</span>
-      <button class="toggle" class:on={showBuckets} aria-label="Show buckets"
+      <button class="toggle" class:on={showBuckets} aria-label="Show buckets" aria-pressed={!!showBuckets}
               onclick={() => setShowBuckets(!showBuckets)}><i></i></button>
       <span class="rule-v"></span>
     {/if}
