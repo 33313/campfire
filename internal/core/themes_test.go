@@ -41,6 +41,61 @@ func TestInstanceThemeChangesAreRecorded(t *testing.T) {
 	}
 }
 
+func TestBuiltinThemesNameEveryColor(t *testing.T) {
+	for _, theme := range builtinThemes {
+		if len(theme.Colors) != len(builtinThemes[0].Colors) {
+			t.Errorf("%s has %d colors, not %d", theme.Key, len(theme.Colors), len(builtinThemes[0].Colors))
+		}
+		for token, color := range theme.Colors {
+			if !validThemeColor(token, color) {
+				t.Errorf("%s: %s is %q", theme.Key, token, color)
+			}
+		}
+	}
+}
+
+func TestThePageHasTheThemeItsReaderSees(t *testing.T) {
+	w := newWorld(t)
+	page := func(a Actor) string {
+		t.Helper()
+		colors, err := w.PageColors(w.ctx, a)
+		if err != nil || len(colors) != len(builtinThemes[0].Colors) {
+			t.Fatalf("%d colors, %v", len(colors), err)
+		}
+		return colors["accent"] + " " + colors["page"]
+	}
+	want := func(when string, signedOut, marta, sam string) {
+		t.Helper()
+		if got := [3]string{page(Actor{}), page(w.marta), page(w.sam)}; got != [3]string{signedOut, marta, sam} {
+			t.Errorf("%s: %q", when, got)
+		}
+	}
+	const campfire, dracula = "#f0a84a #131110", "#bd93f9 #282a36"
+	want("at first", campfire, campfire, campfire)
+
+	sky := store.Theme{Key: "1111111111111111", Name: "Sky", Colors: map[string]string{"accent": "#112233"}}
+	set := func(a Actor, scope, selected string, themes ...store.Theme) {
+		t.Helper()
+		if err := w.SetThemeSettings(w.ctx, a, scope, store.ThemeSettings{Selected: selected, Themes: themes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(w.admin, "instance", "instance:"+sky.Key, sky)
+	set(w.marta, "personal", "dracula")
+	want("a shared default, and one person's own", "#112233 #131110", dracula, "#112233 #131110")
+	set(w.sam, "personal", "instance:"+sky.Key)
+	set(w.admin, "instance", "dracula")
+	want("after the theme someone chose was deleted", dracula, dracula, dracula)
+	set(w.sam, "personal", "personal:"+sky.Key, sky)
+	want("someone's own theme", dracula, dracula, "#112233 #131110")
+
+	if err := store.SetThemeSettings(w.ctx, w.DB.W, 0, store.ThemeSettings{Selected: "instance:x", Themes: []store.Theme{
+		{Key: "x", Colors: map[string]string{"accent": "url(https://example.com)", "z-index": "#112233"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	want("a database with a bad color", campfire, dracula, "#112233 #131110")
+}
+
 func TestThemeSettingsAreScoped(t *testing.T) {
 	w := newWorld(t)
 	shared := store.Theme{Key: "1111111111111111", Name: "Shared", Colors: map[string]string{"accent": "#f7bf6e"}}

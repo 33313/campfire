@@ -339,6 +339,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	bus := stream.NewBus()
 	apiServer := api.New(svc, bus)
 	client := web.Handler()
+	client.Colors = apiServer.PageColors
 	var tabMu sync.Mutex
 	setTab := func() {
 		tabMu.Lock()
