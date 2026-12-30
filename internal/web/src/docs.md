@@ -39,7 +39,7 @@ use, then connecting your own tools.
 | Assignee | One person, or nobody. **(Me!)** assigns it to you. |
 | Bucket | (Optional) The [Bucket](#buckets) it belongs to. Click the box for the list; type to narrow it by identifier or title. The ones you pick most come first. |
 | Labels | Free text. Enter adds a label; Backspace in the empty box removes the last one. |
-| Relations | (Optional) Pick a kind, type the other item's identifier, and press Enter. See *Comments, history and relations* below. |
+| Relations | (Optional) Pick a kind and search by title or identifier. Click a match or select it with the arrow keys and press Enter. See *Comments, history and relations* below. |
 | Mark as accepted | Puts the ticket on the board instead of in the backlog. |
 
 ### Editing
@@ -285,7 +285,8 @@ or starts a new item in the current team. Use the arrow keys to choose a result 
 ## Activity log
 
 **Log** in the sidebar lists every change in your team, newest first: who changed which field, from
-what to what. The *Agent*, *Field* and *Item* chips narrow it. An item's own changes are on its
+what to what. Filter by *Actor*, *Field* or *Item*. Turn on *Agent* to see only changes made
+with a token. An item's own changes are on its
 *History* tab. **Export** copies every row that matches the filters as tab-separated text, or saves
 `campfire-log.tsv` when there are more than 5,000.
 
@@ -348,8 +349,9 @@ password. They then need new access tokens.
 ### Team settings
 
 **Team** in the sidebar opens the team's page: its members and recent activity. Team administrators
-find **Settings** there: *Work states*, *Members*, *Identity* (name, picture and description) and
-*Archive*. Members see the same screens without the controls.
+can change the picture and description on that page. **Settings** has *Work states*, *Members*,
+*Identity* and *Archive*. Under *Identity* you can change the name and see the permanent short code.
+Members see the same screens without the controls.
 
 Drag a work state to change its place on the board. A new one starts after your last state for work in
 progress.
