@@ -1,0 +1,3 @@
+kind: Fixed
+body: A bucket's page lists all of its tickets. It used to stop at 500 without saying so.
+time: 2026-12-30T01:53:56.337197221+01:00

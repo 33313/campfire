@@ -40,15 +40,13 @@ func init() {
 		})
 }
 
+const suggestionScore = `campfire_suggestion_score(ot.short_code || '-' || i.number, i.title, i.description, ?)`
+
 func SuggestItems(ctx context.Context, q Q, f ItemFilter, query string, limit int) ([]Item, error) {
-	const score = `campfire_suggestion_score(ot.short_code || '-' || i.number, i.title, i.description, ?)`
+	f.Text = query
 	clause, args := f.where()
-	join := " AND "
-	if clause == "" {
-		join = " WHERE "
-	}
-	rows, err := q.QueryContext(ctx, `SELECT `+f.columns()+itemJoins+clause+join+score+` > 0
-		ORDER BY `+score+` DESC, i.id DESC LIMIT ?`, append(args, query, query, limit)...)
+	rows, err := q.QueryContext(ctx, `SELECT `+f.columns()+itemJoins+clause+`
+		ORDER BY `+suggestionScore+` DESC, i.id DESC LIMIT ?`, append(args, query, limit)...)
 	if err != nil {
 		return nil, err
 	}

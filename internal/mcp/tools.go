@@ -177,11 +177,7 @@ func (s *Server) toolset() []tool {
 				Scope  string
 				Cursor string
 			}) (any, error) {
-				if in.Scope == "" {
-					in.Scope = core.ScopeParticipation
-				}
-				cards, cursor, err := svc.BucketIndex(ctx, a, core.BucketQuery{
-					TeamID: in.TeamID, Scope: in.Scope, Cursor: in.Cursor, All: true})
+				cards, cursor, err := svc.BucketIndex(ctx, a, in.TeamID, in.Scope, core.Filter{}, in.Cursor, 0)
 				if err != nil {
 					return nil, err
 				}

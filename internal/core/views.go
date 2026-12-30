@@ -26,6 +26,7 @@ type Filter struct {
 	TZ              string  `json:"tz,omitempty"`
 	HideDoneBuckets bool    `json:"-"`
 	NoDescriptions  bool    `json:"-"`
+	Text            string  `json:"-"`
 
 	Loaded map[int64]Loaded `json:"-"`
 }
@@ -200,43 +201,50 @@ const (
 	ScopeInstance      = "instance"
 )
 
-type BucketQuery struct {
-	TeamID         int64
-	Scope          string
-	Cursor         string
-	Limit          int
-	All            bool
-	NoDescriptions bool
-}
-
 type BucketCard struct {
 	store.Item
 	Progress Progress `json:"progress"`
 }
 
-func (s *Service) BucketIndex(ctx context.Context, a Actor, in BucketQuery) ([]BucketCard, string, error) {
+func (s *Service) bucketsIn(ctx context.Context, a Actor, teamID int64, scope string, f Filter) (store.ItemFilter, error) {
 	if err := requireUser(a); err != nil {
-		return nil, "", err
+		return store.ItemFilter{}, err
 	}
-	f := store.ItemFilter{Kind: store.KindBucket, NoDescriptions: in.NoDescriptions}
-	if !in.All {
-		f.BucketsDoneSince = s.Clock() - DoneFor
+	sf, err := s.storeFilter(ctx, a, f)
+	if err != nil {
+		return sf, err
 	}
-	switch in.Scope {
+	sf.Kind = store.KindBucket
+	sf.Text = strings.TrimSpace(f.Text)
+	switch scope {
 	case ScopeInstance:
 	case ScopeOwned:
-		f.TeamIDs = []int64{in.TeamID}
+		sf.TeamIDs = []int64{teamID}
 	default:
-		ids, err := s.participatingBuckets(ctx, in.TeamID)
+		ids, err := s.participatingBuckets(ctx, teamID)
 		if err != nil {
-			return nil, "", err
+			return sf, err
 		}
-		if len(ids) == 0 {
-			return []BucketCard{}, "", nil
-		}
-		f.IDs = ids
+		sf.IDs = append(ids, 0)
 	}
-	items, next, err := store.ListItems(ctx, s.DB.R, f, in.Cursor, clampLimit(in.Limit))
+	return sf, nil
+}
+
+func (s *Service) BucketStates(ctx context.Context, a Actor, teamID int64, scope string, f Filter) ([]store.StateName, error) {
+	sf, err := s.bucketsIn(ctx, a, teamID, scope, f)
+	if err != nil {
+		return nil, err
+	}
+	names, err := store.StateNames(ctx, s.DB.R, sf)
+	return list(names, mapErr(err))
+}
+
+func (s *Service) BucketIndex(ctx context.Context, a Actor, teamID int64, scope string, f Filter, cursor string, limit int) ([]BucketCard, string, error) {
+	sf, err := s.bucketsIn(ctx, a, teamID, scope, f)
+	if err != nil {
+		return nil, "", err
+	}
+	items, next, err := store.ListItems(ctx, s.DB.R, sf, cursor, clampLimit(limit))
 	if err != nil {
 		return nil, "", mapErr(err)
 	}
@@ -306,13 +314,17 @@ func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64, d
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	items, _, err := store.ListItems(ctx, s.DB.R,
-		store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions}, "", 500)
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	if err := store.LoadLabels(ctx, s.DB.R, items); err != nil {
-		return nil, mapErr(err)
+	inBucket := store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions}
+	var items []store.Item
+	for cursor, more := "", true; more; more = cursor != "" {
+		page, next, err := store.ListItems(ctx, s.DB.R, inBucket, cursor, 500)
+		if err != nil {
+			return nil, mapErr(err)
+		}
+		if err := store.LoadLabels(ctx, s.DB.R, page); err != nil {
+			return nil, mapErr(err)
+		}
+		items, cursor = append(items, page...), next
 	}
 	var groups []TeamGroup
 	index := map[int64]int{}

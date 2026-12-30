@@ -1,8 +1,12 @@
 <script>
 
+  import { untrack } from "svelte";
+
   import { pref, setPref } from "../lib/prefs.js";
   import { api } from "../lib/api.js";
+  import { conjoin, quote } from "../lib/csql.js";
   import { latest } from "../lib/latest.js";
+  import { createPager } from "../lib/pages.js";
   import { app } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure } from "../lib/ui.svelte.js";
@@ -28,9 +32,14 @@
   let scope = $state(pref("bucketScope", "participation"));
   let all = $state(pref("bucketsAll", false));
 
-  let stateFilter = $state(null);
+  let stateName = $state("");
   let ownerId = $state(0);
   let text = $state("");
+  let teamId = $derived(app.team?.id || 0);
+  let index = $derived({ teamId, scope, all });
+  let query = $derived({ ...index, text, csql: conjoin("",
+    stateName && `state = ${quote(stateName)}`,
+    ownerId && `assignee = ${ownerId === -1 ? "none" : `#${ownerId}`}`).query });
   let stale = $state(false);
   let paged = $state(false);
   let menu = $state(null);
@@ -52,45 +61,44 @@
     { id: "instance", label: "Whole instance" },
   ]);
 
-  async function load() {
-    try {
-      page = await api.listBuckets(team ? team.id : 0, scope, "", all);
-      paged = false;
-      stale = false;
-      error = null;
-    } catch (err) {
-      error = err;
+  const ask = latest();
+  const pager = createPager(() => load());
+  const load = () => pager.during(async () => {
+    const res = await ask((signal) => api.listBuckets(query, "", signal));
+    if (res.superseded) return;
+    if (res.error) {
+      if (page) failure(res.error); else error = res.error;
+      return;
     }
-  }
+    page = res.value;
+    paged = false;
+    stale = false;
+    error = null;
+  });
 
   async function loadMore() {
     try {
-      const next = await api.listBuckets(team ? team.id : 0, scope, page.cursor, all);
-      page = { buckets: (page.buckets || []).concat(next.buckets || []), cursor: next.cursor || "" };
+      const next = await pager.next(() => page.cursor && api.listBuckets(query, page.cursor));
+      if (!next) return;
+      page = { buckets: page.buckets.concat(next.buckets), cursor: next.cursor };
       paged = true;
     } catch (err) { failure(err); }
   }
 
-  load();
+  $effect(() => { if (query) untrack(load); });
   $effect(() => onNotify(() => (paged ? (stale = true) : load())));
 
   function setScope(id) {
     scope = id;
     setPref("bucketScope", id);
-    load();
   }
 
   function setAll(on) {
     all = on;
     setPref("bucketsAll", on);
-    load();
   }
 
-  let buckets = $derived((page?.buckets || []).filter((b) =>
-    (!stateFilter || b.stateId === stateFilter.id) &&
-    (!ownerId || (ownerId === -1 ? !b.assigneeId : b.assigneeId === ownerId)) &&
-    (!text || b.title.toLowerCase().includes(text.toLowerCase()) ||
-      b.identifier.toLowerCase().includes(text.toLowerCase()))));
+  let buckets = $derived(page?.buckets || []);
 
   let more = $derived(!!page?.cursor);
   let description = $derived(scope === "participation"
@@ -104,18 +112,15 @@
     : "Owner");
 
   async function pickState() {
-    if (stateFilter) { stateFilter = null; return; }
-    const seen = new Map();
-    for (const b of page.buckets || []) {
-      if (!seen.has(b.stateId)) {
-        seen.set(b.stateId, { id: b.stateId, name: b.stateName, role: b.stateRole });
-      }
-    }
-    const picked = await openModal(PickDialog, {
-      title: "State",
-      options: [...seen.values()].map((s) => ({ value: s, label: s.name, icon: { pip: s.role } })),
-    });
-    if (picked) stateFilter = picked;
+    if (stateName) { stateName = ""; return; }
+    try {
+      const states = await api.listBucketStates(index);
+      const picked = await openModal(PickDialog, {
+        title: "State",
+        options: states.map((s) => ({ value: s.name, label: s.name, icon: { pip: s.role } })),
+      });
+      if (picked) stateName = picked;
+    } catch (err) { failure(err); }
   }
 
   async function pickOwner() {
@@ -155,9 +160,9 @@
       <button class="toggle" class:on={all} aria-label="Show finished"
               onclick={() => setAll(!all)}><i></i></button>
       <span class="rule-v"></span>
-      <button class="chip" class:on={!!stateFilter} onclick={pickState}>
-        <span>{stateFilter ? stateFilter.name : "State"}</span>
-        <Icon body={stateFilter ? NAV.close : NAV.chevron} size={10} />
+      <button class="chip" class:on={!!stateName} onclick={pickState}>
+        <span>{stateName || "State"}</span>
+        <Icon body={stateName ? NAV.close : NAV.chevron} size={10} />
       </button>
       <button class="chip" class:on={!!ownerId} onclick={pickOwner}>
         <span>{ownerLabel}</span>

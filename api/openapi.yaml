@@ -649,8 +649,24 @@ paths:
         - { name: team, in: query, schema: { type: integer } }
         - { name: scope, in: query, schema: { type: string, enum: [participation, owned, instance] } }
         - { name: all, in: query, schema: { type: boolean } }
+        - { $ref: "#/components/parameters/BucketText" }
+        - { $ref: "#/components/parameters/FilterQuery" }
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  /api/buckets/states:
+    get:
+      operationId: listBucketStates
+      summary: The names and roles of the work states that buckets in the index are in
+      x-agent: false
+      parameters:
+        - { name: team, in: query, schema: { type: integer } }
+        - { name: scope, in: query, schema: { type: string, enum: [participation, owned, instance] } }
+        - { name: all, in: query, schema: { type: boolean } }
+        - { $ref: "#/components/parameters/BucketText" }
+        - { $ref: "#/components/parameters/FilterQuery" }
       responses:
         "200": { $ref: "#/components/responses/Ok" }
 
@@ -1310,6 +1326,11 @@ components:
         the ID of the last one. That column then returns at least that many items, past the usual limit, and
         up to one page more if items added before the last one pushed it down.
       schema: { type: array, items: { type: string } }
+    BucketText:
+      name: q
+      in: query
+      description: Text to find in the title, description or identifier, in any case.
+      schema: { type: string }
     FilterZone:
       name: tz
       in: query
