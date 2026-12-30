@@ -5,6 +5,7 @@
   import { app } from "../lib/state.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
   import { openTotpSetup } from "../lib/lazy.js";
+  import { confirmRevoke } from "../lib/confirm.js";
   import { when, plural } from "../lib/format.js";
 
   import Section from "../components/Section.svelte";
@@ -70,6 +71,10 @@
     });
   }
 
+  async function revoke(token) {
+    if (await confirmRevoke(token)) guard(() => api.revokeAgentToken(token.id));
+  }
+
   async function enableTotp() {
     try {
       const setup = await api.setupTotp();
@@ -108,7 +113,7 @@
       title: "Turn off 2FA",
       destructive: true, action: "Turn off",
       fields: [{ name: "password", label: "Password", type: "password" }],
-      explain: "Enter your password to confirm.",
+      explain: "You then sign in with only your password, and your recovery codes stop working.",
       submit: ({ password }) => api.disableTotp(password),
     });
     if (done) load();
@@ -144,8 +149,7 @@
                 <td>{t.name}</td>
                 <td class="explain">{t.lastUsedAt ? when(t.lastUsedAt, true) : "never"}</td>
                 <td>
-                  <button class="btn quiet small"
-                          onclick={() => guard(() => api.revokeAgentToken(t.id))}>Revoke</button>
+                  <button class="btn quiet small" onclick={() => revoke(t)}>Revoke</button>
                 </td>
               </tr>
             {:else}

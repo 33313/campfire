@@ -3,13 +3,13 @@
   import { app } from "../../lib/state.svelte.js";
   import { liveData } from "../../lib/live.svelte.js";
   import { openModal, failure } from "../../lib/ui.svelte.js";
+  import { confirmed } from "../../lib/confirm.js";
   import { newTeam } from "../../lib/teams.js";
   import { ago, plural } from "../../lib/format.js";
   import Avatar from "../../components/Avatar.svelte";
   import TeamMark from "../../components/TeamMark.svelte";
   import Section from "../../components/Section.svelte";
   import ErrorPanel from "../../components/ErrorPanel.svelte";
-  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
   import FormDialog from "../../dialogs/FormDialog.svelte";
   import ShowOnceDialog from "../../dialogs/ShowOnceDialog.svelte";
 
@@ -32,14 +32,22 @@
 
   const roleOf = (u) => (u.isAdmin ? "admin" : "member");
 
-  async function setRole(id, select) {
-    try {
-      await api.updateUser(id, { isAdmin: select.value === "admin" });
-    } catch (err) {
-      failure(err);
-      select.value = roleOf(users.find((u) => u.id === id));
+  async function setRole(u, select) {
+    const isAdmin = select.value === "admin";
+    const ok = await confirmed(isAdmin ? {
+      title: `Make ${u.username} an instance administrator?`,
+      lines: [`${u.username} can then manage every team, all accounts including yours, the settings, integrations and backups.`],
+      reversible: true, action: "Make administrator",
+    } : {
+      title: `Make ${u.username} a member?`,
+      lines: [`${u.username} can no longer open Administration, and manages only the teams where they are a team administrator.`],
+      reversible: true, action: "Make member",
+    });
+    if (ok) {
+      try { await api.updateUser(u.id, { isAdmin }); } catch (err) { failure(err); }
+      await people.refresh();
     }
-    await people.refresh();
+    select.value = roleOf(users.find((x) => x.id === u.id));
   }
 
   async function newAccount() {
@@ -57,23 +65,28 @@
   }
 
   async function resetTotp(u) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `Reset 2FA for ${u.username}`,
-      lines: [`Turns off 2FA and ends the recovery codes, so ${u.username} signs in with only the password. They can set up 2FA again afterwards.`,
+    const ok = await confirmed({
+      title: `Reset 2FA for ${u.username}?`,
+      lines: [`Signs ${u.username} out everywhere, turns off 2FA and ends the recovery codes. They then sign in with only the password, and can set up 2FA again.`,
         "If they forgot the password too, send a reset link after this. Earlier links stop working."],
-      consequence: "Signs them out everywhere", action: "Reset 2FA",
+      action: "Reset 2FA",
     });
     if (!ok) return;
     try { await api.resetTotp(u.id); await people.refresh(); } catch (err) { failure(err); }
   }
 
   async function setDeactivated(u, deactivated) {
-    const ok = !deactivated || await openModal(ConfirmDialog, {
-      title: `Deactivate ${u.username}`,
+    const ok = await confirmed(!deactivated ? {
+      title: `Reactivate ${u.username}?`,
+      lines: [`${u.username} can sign in again with the same password, and has the same teams and roles as before.`,
+        "Their access tokens and links don't come back."],
+      reversible: true, action: "Reactivate",
+    } : {
+      title: `Deactivate ${u.username}?`,
       lines: [`${u.username} is signed out everywhere and can't sign in. Their access tokens are revoked, and links they created or were sent stop working.`,
         "Their tickets, comments and history stay. They can't be assigned to anything new.",
         "Reactivating the account doesn't bring the tokens or links back."],
-      consequence: "Reversible", action: "Deactivate",
+      reversible: true, action: "Deactivate",
     });
     if (!ok) return;
     try { await api.updateUser(u.id, { deactivated }); await people.refresh(); } catch (err) { failure(err); }
@@ -132,7 +145,7 @@
               <td>
                 <select class="input" style="height:26px" aria-label="Role for {u.username}"
                         disabled={u.deactivated}
-                        value={roleOf(u)} onchange={(e) => setRole(u.id, e.currentTarget)}>
+                        value={roleOf(u)} onchange={(e) => setRole(u, e.currentTarget)}>
                   <option value="member">Member</option>
                   <option value="admin">Administrator</option>
                 </select>
