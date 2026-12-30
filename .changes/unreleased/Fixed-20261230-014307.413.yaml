@@ -1,0 +1,3 @@
+kind: Fixed
+body: Startup mistakes no longer look like lost data. A data path can contain `#`, `?` or `%`, a `-config` file that doesn't exist stops Campfire instead of starting it on the defaults, options work before or after the command's arguments, and a crash while saving the configuration file no longer damages it. If your data path already contains `#` or `?`, Campfire says at the next start where to move the database.
+time: 2026-12-30T01:43:07.413850125+01:00

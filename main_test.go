@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -56,6 +57,62 @@ func TestAnArgumentNothingReadsIsRefused(t *testing.T) {
 	err := run([]string{"init", "-config", path, "wat"})
 	if err == nil || !strings.Contains(err.Error(), "takes no arguments") {
 		t.Fatalf("got %v, want a complaint about the extra argument", err)
+	}
+}
+
+func TestHelpSucceeds(t *testing.T) {
+	for _, args := range [][]string{{"-h"}, {"--help"}, {"help"}, {"restore", "-h"}, {"restore", "x.db", "-help"}} {
+		if err := run(args); err != nil {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	if err := run([]string{"-nonsense"}); err == nil || !strings.Contains(err.Error(), "-nonsense") {
+		t.Errorf("an unknown flag gave %v", err)
+	}
+}
+
+func TestAMissingConfigurationFileStopsTheCommand(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "campfire.josn")
+	err := run([]string{"check", "-data", dir, "-config", path})
+	if err == nil || !strings.Contains(err.Error(), path+" does not exist") {
+		t.Fatalf("got %v, want the missing file named", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "campfire.db")); !os.IsNotExist(err) {
+		t.Fatalf("a mistyped -config created a database: %v", err)
+	}
+}
+
+func TestDataDirectoryWithURICharacters(t *testing.T) {
+	name := "50%20 a#b"
+	if runtime.GOOS != "windows" {
+		name += "?c"
+	}
+	parent := t.TempDir()
+	dir := filepath.Join(parent, name)
+	if err := run([]string{"snapshot", "-data", dir}); err != nil {
+		t.Fatal(err)
+	}
+	snaps, err := backup.List(filepath.Join(dir, "snapshots"))
+	if err != nil || len(snaps) != 1 {
+		t.Fatalf("snapshots: %v %v", snaps, err)
+	}
+	if err := run([]string{"restore", snaps[0].Path, "-data", dir}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "campfire.db")); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
+		t.Fatalf("files outside the data directory: %v %v", entries, err)
+	}
+
+	misplaced := filepath.Join(parent, "50%20 a")
+	if err := os.Rename(filepath.Join(dir, "campfire.db"), misplaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"check", "-data", dir}); err == nil || !strings.Contains(err.Error(), "move "+misplaced) {
+		t.Fatalf("a database left by an earlier version gave %v", err)
 	}
 }
 
@@ -339,11 +396,11 @@ func TestRestoreAtReadsAMoment(t *testing.T) {
 	if _, err := parseMoment("yesterday"); err == nil {
 		t.Error("yesterday was read as a moment")
 	}
-	cfg := filepath.Join(t.TempDir(), "campfire.json")
-	if err := run([]string{"-config", cfg, "-at", "latest", "check"}); err == nil || !strings.Contains(err.Error(), "-at is for restore") {
+	dir := t.TempDir()
+	if err := run([]string{"-data", dir, "-at", "latest", "check"}); err == nil || !strings.Contains(err.Error(), "-at is for restore") {
 		t.Errorf("-at on check: %v", err)
 	}
-	if err := run([]string{"-config", cfg, "restore", "-at", "latest"}); err == nil || !strings.Contains(err.Error(), "replica") {
+	if err := run([]string{"-data", dir, "restore", "-at", "latest"}); err == nil || !strings.Contains(err.Error(), "replica") {
 		t.Errorf("restore -at with no replica: %v", err)
 	}
 }

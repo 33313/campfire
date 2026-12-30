@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/benbjohnson/litestream"
@@ -14,6 +15,10 @@ import (
 )
 
 func Replicate(ctx context.Context, path, dir string, snapshotEvery, retention time.Duration) (stop func(context.Context) error, err error) {
+	path, removeLink, err := pathForLitestream(path)
+	if err != nil {
+		return nil, fmt.Errorf("replication to %s: %w", dir, err)
+	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	db := litestream.NewDB(path)
 	client := file.NewReplicaClient(dir)
@@ -26,9 +31,35 @@ func Replicate(ctx context.Context, path, dir string, snapshotEvery, retention t
 	store.Logger = logger
 	db.SetLogger(logger)
 	if err := store.Open(ctx); err != nil {
+		removeLink()
 		return nil, fmt.Errorf("replication to %s: %w", dir, err)
 	}
-	return store.Close, nil
+	return func(ctx context.Context) error {
+		defer removeLink()
+		return store.Close(ctx)
+	}, nil
+}
+
+func pathForLitestream(path string) (linked string, remove func(), err error) {
+	const misreadByLitestream = "#?%"
+	if !strings.ContainsAny(path, misreadByLitestream) {
+		return path, func() {}, nil
+	}
+	work, err := os.MkdirTemp("", "campfire-replica-")
+	if err != nil {
+		return "", nil, err
+	}
+	link := filepath.Join(work, "data")
+	err = os.Symlink(filepath.Dir(path), link)
+	linked = filepath.Join(link, filepath.Base(path))
+	if err == nil && strings.ContainsAny(linked, misreadByLitestream) {
+		err = fmt.Errorf("the path %s contains #, ? or %%", linked)
+	}
+	if err != nil {
+		os.RemoveAll(work)
+		return "", nil, err
+	}
+	return linked, func() { os.RemoveAll(work) }, nil
 }
 
 func Window(ctx context.Context, dir string) (from, to time.Time, err error) {

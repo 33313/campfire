@@ -43,7 +43,11 @@ func dsn(path string, readonly bool) string {
 	if readonly {
 		q.Set("mode", "ro")
 	}
-	return "file:" + path + "?" + q.Encode()
+	return FileURI(path, q.Encode())
+}
+
+func FileURI(path, query string) string {
+	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + query
 }
 
 func Open(path string) (*DB, error) { return OpenMigrating(path, nil) }

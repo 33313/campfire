@@ -23,7 +23,7 @@ func Export(ctx context.Context, snap Snapshot, dst io.Writer) error {
 	if err := writeEntry(z, snap.Path, records, snap.Taken); err != nil {
 		return err
 	}
-	db, err := sql.Open("sqlite", "file:"+snap.Path+"?mode=ro")
+	db, err := sql.Open("sqlite", store.FileURI(snap.Path, "mode=ro"))
 	if err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func Import(ctx context.Context, dir string, src io.Reader) (Snapshot, error) {
 }
 
 func validateRecords(ctx context.Context, path string, version int) error {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := sql.Open("sqlite", store.FileURI(path, "mode=ro"))
 	if err != nil {
 		return err
 	}
