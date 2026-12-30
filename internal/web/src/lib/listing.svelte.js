@@ -95,12 +95,18 @@ export function createListing({
 
   let trying = 0;
   let again = false;
-  async function apply(filter) {
+  async function holding(work) {
     trying++;
-    try { return await load(filter); } finally {
+    try { return await work(); } finally {
       if (!--trying && again) { again = false; load(); }
     }
   }
+  const apply = (filter) => holding(() => load(filter));
+  const rearrange = (rank) => holding(async () => {
+    try { await rank(); } catch (err) { failure(err); }
+    again = false;
+    return load();
+  });
   const refresh = () => (trying ? (again = true) : load());
 
   async function preview(item) {
@@ -138,11 +144,13 @@ export function createListing({
     set focused(item) { focused = item; },
     get menu() { return menu; },
     set menu(open) { menu = open; },
-    load, apply, refresh, preview, previewOlder, choose, afterChange, openMenu,
+    load, apply, rearrange, refresh, preview, previewOlder, choose, afterChange, openMenu,
     refreshPreview: () => pager.during(reloadPreview),
     page: (fetch) => pager.next(() => fetch(asked(applied))),
     create: () => createItem({ team, states, reload: () => load() }),
     carried: (id) => (selected.includes(id) ? order().filter((i) => selected.includes(i)) : [id]),
     touched: (n) => n.teamId === teamId || touches(n, onScreen, teamId),
+    reordered: (n) => !n.identifier || (n.teamId === teamId
+      && !(rows.find((i) => i.identifier === n.identifier)?.version >= n.version)),
   };
 }

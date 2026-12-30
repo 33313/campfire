@@ -436,7 +436,7 @@ field, old value and new value.
 
 Log item creation and edits, transitions, comments, labels, relations, bucket membership, saved
 views, media publication and deletion, and administrative changes. [Pull request changes](#83-pull-requests)
-are excluded.
+and a new [order](#93-ordering) within a state are excluded.
 
 Events MUST NOT be edited or deleted. Filter on columns only. Paginate by monotonic sequence
 number, which also serves as the [live update cursor](#122-resume). Commit order MUST preserve
@@ -478,6 +478,10 @@ administrator status at most once per second per connection.
 
 Pull request changes are live notifications with no sequence number. They are omitted from replay
 and appear on the next fetch of the affected items if a client missed the notification.
+
+A new order within a state is a live notification too, with no sequence number and no log entry. It
+also carries the item's version, so that a screen already showing that version, such as the one the
+card was dragged on, doesn't refresh. The board and backlog refresh after reconnecting.
 
 Instance events also name the setting that changed. Snapshots, update checks, forge syncs, upload
 errors and instance themes are announced to administrators as `instance.status`, with no sequence

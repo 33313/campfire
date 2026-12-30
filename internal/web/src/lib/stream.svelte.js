@@ -14,6 +14,7 @@ let pending = null;
 const subscribers = new Set();
 
 const STATUS = "instance.status";
+export const REORDERED = "item.reordered";
 
 function subscribe(fn, wants) {
   const s = { fn, wants, due: false };
@@ -21,8 +22,8 @@ function subscribe(fn, wants) {
   return () => subscribers.delete(s);
 }
 
-export function onNotify(fn, wants = () => true) {
-  return subscribe(fn, (n) => n.kind !== STATUS && wants(n));
+export function onNotify(fn, wants = () => true, { reorders = () => false } = {}) {
+  return subscribe(fn, (n) => n.kind !== STATUS && (n.kind === REORDERED ? reorders(n) : wants(n)));
 }
 
 export function onInstance(fn, { fields = [], kinds = null }) {
@@ -51,7 +52,7 @@ export function openStream() {
     attempt = 0;
     stream.status = "live";
     if (resumed) {
-      batch.push({ kind: STATUS });
+      batch.push({ kind: STATUS }, { kind: REORDERED });
       schedule();
     }
   };
