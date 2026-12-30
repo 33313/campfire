@@ -82,3 +82,7 @@ deploy key in the `GH_DK` secret, push the image to ghcr.io, and publish the Git
 binaries and `SHA256SUMS`. If a runner was unavailable or a later step failed, rerun it: it also
 finishes a release that was tagged but not published. If main moves while the tests run, the run for
 the newer push releases both changes together.
+
+Third-party actions are pinned to a commit, with the release in the step's name. To update one, change
+both. `gh api repos/docker/login-action/commits/v4.8.0 --jq .sha` prints a release's commit. GitHub's own
+`actions/*` stay on their version tags.
