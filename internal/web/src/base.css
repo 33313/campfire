@@ -161,6 +161,7 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .nav-item.view-switch.lit { color: var(--accent); background: var(--accent-tint-weak); }
 .nav-item.view-switch.lit .count:last-child { color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; font-size: 9.5px; }
 .nav-item .count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.nav-item.on .count { color: inherit; }
 .nav-item span.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .view-row { position: relative; }
 .view-row:has(.view-more) .view-switch { padding-right: 32px; }
