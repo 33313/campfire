@@ -542,7 +542,7 @@ paths:
   /api/states/{id}:
     patch:
       operationId: updateWorkState
-      summary: Rename, re-role or reposition a work state
+      summary: Rename, re-role or move a work state; position is its new place from 1, and the others shift
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody: { $ref: "#/components/requestBodies/Json" }
