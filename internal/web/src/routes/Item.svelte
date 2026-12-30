@@ -10,16 +10,14 @@
   import { confirmed } from "../lib/confirm.js";
   import { copy } from "../lib/clipboard.js";
   import { FIND, assigneeOptions, priorityOptions } from "../lib/options.js";
-  import { when, plural } from "../lib/format.js";
+  import { when } from "../lib/format.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
-  import { pictures } from "../lib/pictures.js";
   import MediaButton from "../components/MediaButton.svelte";
   import { cloneItem } from "../lib/create.js";
   import { fetchActivity, loadOlder, older } from "../lib/activity.js";
   import { latest } from "../lib/latest.js";
   import { createPager } from "../lib/pages.js";
-  import { holding } from "../lib/hold.js";
   import { NAV, PRIORITY } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -29,7 +27,7 @@
   import StatePip from "../components/StatePip.svelte";
   import StateBadge from "../components/StateBadge.svelte";
   import LabelEditor from "../components/LabelEditor.svelte";
-  import Markdown from "../components/Markdown.svelte";
+  import Comments from "../components/Comments.svelte";
   import TitleField from "../components/TitleField.svelte";
   import DescriptionField from "../components/DescriptionField.svelte";
   import ErrorPanel from "../components/ErrorPanel.svelte";
@@ -87,8 +85,6 @@
     if (res.value) show(res.value);
   }
 
-  let activityPart = $state();
-  const inPlace = holding(() => activityPart?.querySelector(".comment"));
   const showOlder = (name, place) => loadOlder(name, pager, () => activity, place).catch(failure);
 
   {
@@ -210,34 +206,6 @@
   async function pickPriority() {
     const picked = await openModal(PickDialog, { title: "Priority", options: priorityOptions() });
     if (picked !== undefined) patch({ priority: picked });
-  }
-
-  async function editComment(c) {
-    const res = await openModal(FormDialog, {
-      title: "Edit your comment",
-      submit: ({ body }) => mediaWrites.updateComment(c.id, body),
-      fields: [{ name: "body", label: "Comment", type: "textarea", value: c.body, pictures: true }],
-    });
-    if (res) await load();
-  }
-
-  let posting = $state(false);
-  async function addComment() {
-    if (!newComment.trim() || posting) return;
-    const body = newComment;
-    posting = true;
-    await guard(async () => {
-      await mediaWrites.addComment(item.id, body);
-      if (newComment === body) newComment = "";
-    });
-    posting = false;
-  }
-
-  async function deleteComment(c) {
-    const who = c.authorId === app.user.id ? "your" : `${c.authorName}'s`;
-    if (await confirmed({ title: `Delete ${who} comment?`, lines: ["It disappears for everyone."] })) {
-      await guard(() => mediaWrites.deleteComment(c.id));
-    }
   }
 
 </script>
@@ -368,7 +336,7 @@
           {/if}
         </section>
 
-        <section class="part" bind:this={activityPart}>
+        <section class="part">
           <div class="tabs">
             <button class="tab" class:on={tab === "comments"} aria-pressed={tab === "comments"} onclick={() => (tab = "comments")}>
               <span>Comments</span><span class="count">{activity.comments.total}</span>
@@ -379,47 +347,7 @@
           </div>
 
           {#if tab === "comments"}
-            {#if older(activity.comments) > 0}
-              <LoadOlder label="Load {older(activity.comments)} older" onclick={() => showOlder("comments", inPlace)} />
-            {/if}
-            {#each activity.comments.entries as c (c.id)}
-              <div class="comment">
-                <Avatar name={c.authorName} size="comment" />
-                <div>
-                  <div class="comment-meta">
-                    <b><a href="/users/{c.authorName}">{c.authorName}</a></b>
-                    <time>{when(c.createdAt, true)}</time>
-                    {#if c.updatedAt > c.createdAt}<span>edited</span>{/if}
-                  </div>
-                  <Markdown class="comment-body" {item} text={c.body} />
-                  {#if c.authorId === app.user.id || app.user.isAdmin}
-                    <div class="comment-tools">
-                      {#if c.authorId === app.user.id}
-                        <button class="btn quiet small" aria-label="Edit comment" onclick={() => editComment(c)}>
-                          <Icon body={NAV.pen} size={12} /><span>Edit</span>
-                        </button>
-                      {/if}
-                      <button class="btn quiet small" aria-label="Delete comment" onclick={() => deleteComment(c)}>
-                        <Icon body={NAV.trash} size={12} /><span>Delete</span>
-                      </button>
-                    </div>
-                  {/if}
-                </div>
-              </div>
-            {:else}
-              <div class="part-empty">No comments yet.</div>
-            {/each}
-            <div class="composer">
-              <Avatar name={app.user.username} size="comment" />
-              <div>
-                <textarea rows="2" placeholder="Write a comment…" aria-label="Comment"
-                          bind:value={newComment} use:pictures></textarea>
-                <div class="composer-foot">
-                  <button class="btn small {newComment.trim() ? 'primary' : 'quiet'}"
-                          disabled={posting || !newComment.trim()} onclick={addComment}>Comment</button>
-                </div>
-              </div>
-            </div>
+            <Comments {item} comments={activity.comments} bind:draft={newComment} onolder={showOlder} onchange={load} />
           {:else}
             {#each activity.history.entries as e (e.seq)}
               <div class="change">
