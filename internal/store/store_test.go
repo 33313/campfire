@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -40,6 +41,38 @@ func TestOpenCreatesTheSchemaOnce(t *testing.T) {
 	if err := again.R.QueryRow(`SELECT count(*) FROM teams`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("reopened with %d teams: %v", n, err)
 	}
+}
+
+func TestOnlyTheOwnerCanReadTheDatabase(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file modes")
+	}
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	check := func(when string) {
+		t.Helper()
+		db, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if _, err := db.W.Exec(`CREATE TABLE IF NOT EXISTS written (n INTEGER)`); err != nil {
+			t.Fatal(err)
+		}
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			info, err := os.Stat(path + suffix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o600 {
+				t.Errorf("%s, campfire.db%s is %v", when, suffix, info.Mode().Perm())
+			}
+		}
+	}
+	check("new")
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check("opened again after an earlier version made it readable")
 }
 
 func TestEveryPastVersionMigrates(t *testing.T) {

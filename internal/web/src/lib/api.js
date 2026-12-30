@@ -198,7 +198,10 @@ export const api = {
 
   getLog: (params) => get(`/api/log?${new URLSearchParams(params)}`),
   listSnapshots: () => get("/api/snapshots"),
-  importSnapshot: (file) => post("/api/snapshots/import", file),
+  importSnapshot: async (file) => {
+    await get(`/api/snapshots/import?size=${file.size}&zip=${/\.db$/i.test(file.name) ? 0 : 1}`);
+    return post("/api/snapshots/import", file);
+  },
   exportSnapshot: (name) => `/api/snapshots/${encodeURIComponent(name)}/export`,
   createSnapshot: () => post("/api/snapshots"),
   deleteSnapshot: (name) => del(`/api/snapshots/${encodeURIComponent(name)}`),
