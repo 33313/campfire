@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/33313/campfire/internal/store"
 )
@@ -69,16 +70,8 @@ func validatePlannedEnd(d string) error {
 	if d == "" {
 		return nil
 	}
-	if len(d) != 10 || d[4] != '-' || d[7] != '-' {
-		return invalidField("plannedEnd", "a planned end is a date, YYYY-MM-DD")
-	}
-	for i, r := range d {
-		if i == 4 || i == 7 {
-			continue
-		}
-		if r < '0' || r > '9' {
-			return invalidField("plannedEnd", "a planned end is a date, YYYY-MM-DD")
-		}
+	if _, err := time.Parse(time.DateOnly, d); err != nil {
+		return invalidField("plannedEnd", "a planned end is a date that exists, as YYYY-MM-DD")
 	}
 	return nil
 }
@@ -129,6 +122,9 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 	var out *Item
 	err := s.write(ctx, a, func(t *wtx) error {
 		if err := s.requireTeamMember(ctx, t.Tx, a, in.TeamID); err != nil {
+			return err
+		}
+		if err := requireActiveTeam(ctx, t.Tx, in.TeamID); err != nil {
 			return err
 		}
 		if in.Kind == store.KindBucket {

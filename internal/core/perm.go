@@ -58,6 +58,17 @@ func (s *Service) requireTeamAdmin(ctx context.Context, q store.Q, a Actor, team
 	return nil
 }
 
+func requireActiveTeam(ctx context.Context, q store.Q, teamID int64) error {
+	team, err := store.TeamByID(ctx, q, teamID)
+	if err != nil {
+		return err
+	}
+	if team.ArchivedAt != 0 {
+		return errf(CodeInvalid, "%s is archived, so it takes no new items; an instance administrator can restore it", team.Name)
+	}
+	return nil
+}
+
 func RequireInstanceAdmin(a Actor) error {
 	if err := requireUser(a); err != nil {
 		return err

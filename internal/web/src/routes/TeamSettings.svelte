@@ -270,7 +270,7 @@
           <Section title="Archive">
             {#snippet children()}
               <p class="explain">
-                Archiving hides the team from the switcher. Its items are kept.
+                Archiving hides the team from the switcher. Its items are kept, and new ones are refused.
               </p>
               {#if app.user.isAdmin}
                 <button class="btn" class:destructive={!team.archivedAt} onclick={toggleArchive}>

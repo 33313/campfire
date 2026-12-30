@@ -24,22 +24,32 @@ func validateShortCode(code string) error {
 	return notReserved("shortCode", code)
 }
 
+const maxName = 60
+
+func validateName(what, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", invalidField("name", "a %s needs a name", what)
+	}
+	if len([]rune(name)) > maxName {
+		return "", invalidField("name", "a %s's name is at most %d characters", what, maxName)
+	}
+	return name, notReserved("name", name)
+}
+
 func (s *Service) CreateTeam(ctx context.Context, a Actor, name, shortCode string) (*store.Team, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
 	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return nil, invalidField("name", "a team needs a name")
-	}
-	if err := notReserved("name", name); err != nil {
+	name, err := validateName("team", name)
+	if err != nil {
 		return nil, err
 	}
 	if err := validateShortCode(shortCode); err != nil {
 		return nil, err
 	}
 	var out *store.Team
-	err := s.write(ctx, a, func(t *wtx) error {
+	err = s.write(ctx, a, func(t *wtx) error {
 		team := store.Team{Name: name, ShortCode: strings.ToUpper(strings.TrimSpace(shortCode)), CreatedAt: t.now}
 		id, err := store.CreateTeam(ctx, t.Tx, team)
 		if err != nil {
@@ -90,11 +100,8 @@ func (s *Service) MyTeams(ctx context.Context, a Actor) ([]store.Member, error) 
 }
 
 func (s *Service) RenameTeam(ctx context.Context, a Actor, teamID int64, name string) error {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return invalidField("name", "a team needs a name")
-	}
-	if err := notReserved("name", name); err != nil {
+	name, err := validateName("team", name)
+	if err != nil {
 		return err
 	}
 	return s.write(ctx, a, func(t *wtx) error {
@@ -206,18 +213,15 @@ func (s *Service) ListWorkStates(ctx context.Context, a Actor, teamID int64) ([]
 }
 
 func (s *Service) CreateWorkState(ctx context.Context, a Actor, teamID int64, name, role string) (*store.WorkState, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return nil, invalidField("name", "a work state needs a name")
-	}
-	if err := notReserved("name", name); err != nil {
+	name, err := validateName("work state", name)
+	if err != nil {
 		return nil, err
 	}
 	if role != "" && !validRole(role) {
 		return nil, invalidField("role", "a role is default, accepted, rejected or final")
 	}
 	var out *store.WorkState
-	err := s.write(ctx, a, func(t *wtx) error {
+	err = s.write(ctx, a, func(t *wtx) error {
 		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
 			return err
 		}
@@ -250,11 +254,7 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 	if role != "" && !validRole(role) {
 		return invalidField("role", "a role is default, accepted, rejected or final")
 	}
-	if strings.TrimSpace(name) != "" {
-		if err := notReserved("name", name); err != nil {
-			return err
-		}
-	}
+	name = strings.TrimSpace(name)
 	return s.write(ctx, a, func(t *wtx) error {
 		st, err := store.WorkStateByID(ctx, t.Tx, stateID)
 		if err != nil {
@@ -268,8 +268,10 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 			return err
 		}
 		old := st
-		if name = strings.TrimSpace(name); name != "" {
-			st.Name = name
+		if name != "" && name != old.Name {
+			if st.Name, err = validateName("work state", name); err != nil {
+				return err
+			}
 		}
 		st.Role = role
 		if position > 0 {

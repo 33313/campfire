@@ -408,6 +408,22 @@ func TestTitleIsRequiredAndBounded(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
+func TestAPlannedEndIsADayThatExists(t *testing.T) {
+	w := newWorld(t)
+	it := w.ticket(w.sol, w.marta, "Fit the boiler")
+	for day, exists := range map[string]bool{
+		"2026-09-30": true, "2028-02-29": true, "": true,
+		"2026-99-99": false, "2026-02-29": false, "2026-9-30": false, "tomorrow": false,
+	} {
+		_, updated := w.UpdateItem(w.ctx, w.marta, it.ID, ItemPatch{PlannedEnd: &day})
+		_, created := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+			Title: "Another", PlannedEnd: day})
+		if (updated == nil) != exists || (created == nil) != exists {
+			t.Errorf("planned end %q: update %v, create %v", day, updated, created)
+		}
+	}
+}
+
 func TestCreateWithAssigneeAndLabels(t *testing.T) {
 	w := newWorld(t)
 	it, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,

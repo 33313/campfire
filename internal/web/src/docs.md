@@ -325,6 +325,9 @@ links. Agent tokens keep working. Each reset is in the log of all teams.
 find **Settings** there: *Work states*, *Members*, *Identity* (name, picture and description) and
 *Archive*.
 
+An archived team is hidden from the team switcher. Its tickets and buckets stay and can be edited, but
+new ones are refused until an instance administrator restores the team.
+
 The sidebar follows the team of what is open: opening another team's ticket switches Board and
 Backlog to that team. A fresh page load starts on the team you last had open.
 
