@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-if [ -f package-lock.json ] && [ ! -d node_modules ]; then npm ci; fi
+node dev/install.js
 npm run build
 
 if [ "${1:-}" != release ]; then

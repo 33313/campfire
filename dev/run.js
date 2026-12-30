@@ -1,17 +1,16 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { PASSWORD, people } from "./data.js";
+import "./install.js";
 import { seed } from "./instance.js";
 
 const previews = process.env.npm_lifecycle_event === "previews";
 const run = (command, ...args) => execFileSync(command, args, { stdio: "inherit" });
 const npm = (...args) => run(process.execPath, process.env.npm_execpath, ...args);
-if (!existsSync("node_modules")) npm("ci");
 const capture = previews && await import("./previews/capture.js");
 npm("run", "build");
 
