@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
   import { nameTab } from "../lib/tab.svelte.js";
@@ -6,9 +7,9 @@
   import Mark from "../components/Mark.svelte";
   import Wordmark from "../components/Wordmark.svelte";
 
-  let { mode = "signin", token = "", onsignedin } = $props();
+  let { mode = "signin", token = "", resuming = "", onsignedin } = $props();
 
-  let username = $state("");
+  let username = $state(untrack(() => resuming));
   let password = $state("");
   let code = $state("");
   let needsCode = $state(false);
@@ -59,6 +60,8 @@
       <p class="explain">
         The first account is the instance administrator.
       </p>
+    {:else if resuming}
+      <p class="explain">Your session has ended. Sign in to carry on where you were.</p>
     {:else if signedInAs}
       <p class="explain">
         You are signed in as {signedInAs}. Once you finish, this browser switches to the account the
@@ -70,7 +73,7 @@
       <label class="field">
         <span class="field-label">Username</span>
         <!-- svelte-ignore a11y_autofocus -->
-        <input class="input" name="username" autocomplete="username" autofocus bind:value={username} />
+        <input class="input" name="username" autocomplete="username" autofocus={!resuming} bind:value={username} />
       </label>
     {/if}
 
@@ -79,7 +82,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <input class="input" class:error={error && mode === "signin"} type="password"
              autocomplete={mode === "signin" ? "current-password" : "new-password"}
-             autofocus={mode === "reset"} bind:value={password} />
+             autofocus={mode === "reset" || !!resuming} bind:value={password} />
       {#if mode !== "signin"}<span class="explain">At least ten characters.</span>{/if}
     </label>
 

@@ -58,12 +58,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) Patterns() []string { return s.patterns }
 
-func (s *Server) actor(r *http.Request) (core.Actor, error) {
-	c, err := r.Cookie(sessionCookie)
+func cookie(r *http.Request, name string) string {
+	c, err := r.Cookie(name)
 	if err != nil {
-		return core.Actor{}, nil
+		return ""
 	}
-	return s.svc.ResolveSession(r.Context(), c.Value)
+	return c.Value
+}
+
+func (s *Server) actor(r *http.Request) (core.Actor, error) {
+	return s.svc.ResolveSession(r.Context(), cookie(r, sessionCookie))
 }
 
 type handler func(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error)

@@ -369,11 +369,7 @@ func (s *Server) setSession(w http.ResponseWriter, r *http.Request, res core.Sig
 }
 
 func withBrowser(r *http.Request) context.Context {
-	c, err := r.Cookie(browserCookie)
-	if err != nil {
-		return r.Context()
-	}
-	return auth.WithBrowser(r.Context(), c.Value)
+	return auth.WithBrowser(r.Context(), cookie(r, browserCookie))
 }
 
 func (s *Server) rememberBrowser(w http.ResponseWriter, r *http.Request, a core.Actor) error {

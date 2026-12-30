@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/stream"
@@ -29,6 +30,7 @@ func (c *client) listen() <-chan stream.Notification {
 	c.t.Cleanup(func() { res.Body.Close() })
 	frames := make(chan stream.Notification, 16)
 	go func() {
+		defer close(frames)
 		lines := bufio.NewScanner(res.Body)
 		for lines.Scan() {
 			var n stream.Notification
@@ -113,6 +115,46 @@ func TestInstanceNotificationsNameWhatChanged(t *testing.T) {
 	c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
 	if n := next(t, member); n.Kind != store.EvTeamCreated || n.Field != "" {
 		t.Fatalf("a member was pushed %+v", n)
+	}
+}
+
+func TestTheStreamEndsWithItsSession(t *testing.T) {
+	c, api := signedInAdmin(t)
+	root := map[string]string{"username": "root", "password": "correct horse battery"}
+	signIn := func() string {
+		c.must("POST", "/api/auth/signin", root)
+		return auth.HashToken(c.http.Jar.Cookies(mustURL(t, c.base))[0].Value)
+	}
+	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
+
+	streams := map[string]<-chan stream.Notification{"signed out": c.listen()}
+	c.must("POST", "/api/auth/signout", nil)
+	expiring := signIn()
+	streams["expired"] = c.listen()
+	signIn()
+	streams["revoked"] = c.listen()
+	signIn()
+	kept := c.listen()
+	if _, err := api.svc.DB.W.Exec(`UPDATE sessions SET expires_at = 1 WHERE token_hash = ?`, expiring); err != nil {
+		t.Fatal(err)
+	}
+	c.must("POST", "/api/auth/password", map[string]string{
+		"current": root["password"], "next": "a whole new passphrase"})
+	time.Sleep(1100 * time.Millisecond)
+	c.must("POST", "/api/items", map[string]any{"kind": "ticket", "teamId": id(team["id"]), "title": "secret"})
+
+	for n := next(t, kept); n.Kind != store.EvItemCreated; n = next(t, kept) {
+	}
+	for how, frames := range streams {
+		for {
+			n := next(t, frames)
+			if n.Kind == store.EvItemCreated {
+				t.Fatalf("a %s session was still sent %+v", how, n)
+			}
+			if n.Kind == "" {
+				break
+			}
+		}
 	}
 }
 

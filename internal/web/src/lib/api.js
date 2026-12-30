@@ -14,6 +14,20 @@ const memo = new Map();
 const MEMO = 64;
 let peeking = false;
 
+const SESSION = "/api/auth/session";
+const SIGNS_IN = /^\/api\/auth\/(signin|redeem)$/;
+let signInAgain = null;
+let signingIn = null;
+
+export function onSessionEnd(fn) { signInAgain = fn; }
+
+async function sessionEnded(path) {
+  if (!signInAgain || SIGNS_IN.test(path)) return false;
+  if (signingIn || path === SESSION) return true;
+  const check = await fetch(SESSION, { credentials: "same-origin" }).catch(() => null);
+  return check?.status === 401;
+}
+
 async function request(method, path, body, signal, extra = "") {
   const kept = method === "GET" ? memo.get(path) : null;
   const raw = body instanceof Blob;
@@ -31,6 +45,10 @@ async function request(method, path, body, signal, extra = "") {
     return JSON.parse(kept.text);
   }
   if (res.status === 204) return null;
+  if (res.status === 401 && await sessionEnded(path)) {
+    await (signingIn ||= signInAgain().finally(() => { signingIn = null; }));
+    return request(method, path, body, signal, extra);
+  }
   let parsed = null;
   const text = await res.text();
   if (text) {
@@ -115,7 +133,7 @@ export const api = {
   bootstrap: (username, password) => post("/api/instance/bootstrap", { username, password }),
   signIn: (username, password, code) => post("/api/auth/signin", { username, password, code }),
   signOut: () => post("/api/auth/signout"),
-  getSession: () => get("/api/auth/session"),
+  getSession: () => get(SESSION),
   checkLink: (token) => post("/api/auth/link", { token }),
   redeemLink: (token, username, password, code) => post("/api/auth/redeem", { token, username, password, code }),
   changePassword: (current, next) => post("/api/auth/password", { current, next }),
