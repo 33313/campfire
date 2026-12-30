@@ -26,15 +26,11 @@ type SavedView struct {
 }
 
 func CreateSavedView(ctx context.Context, q Q, v SavedView) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO saved_views (team_id, name, name_folded, pin_board, pin_backlog, query,
 		                         created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		v.TeamID, v.Name, Fold(v.Name), v.PinBoard, v.PinBacklog, v.Query, v.CreatedAt, v.UpdatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		v.TeamID, v.Name, Fold(v.Name), v.PinBoard, v.PinBacklog, v.Query, v.CreatedAt, v.UpdatedAt))
 }
 
 func UpdateSavedView(ctx context.Context, q Q, v SavedView) error {
@@ -66,7 +62,7 @@ func ReplaceRefs(ctx context.Context, q Q, viewID int64, refs []Ref) error {
 
 const viewColumns = `id, team_id, name, pin_board, pin_backlog, query, created_at, updated_at`
 
-func scanView(s interface{ Scan(...any) error }) (SavedView, error) {
+func scanView(s scanner) (SavedView, error) {
 	var v SavedView
 	err := s.Scan(&v.ID, &v.TeamID, &v.Name, &v.PinBoard, &v.PinBacklog, &v.Query, &v.CreatedAt, &v.UpdatedAt)
 	return v, err
@@ -85,21 +81,9 @@ func SavedViewByID(ctx context.Context, q Q, id int64) (SavedView, error) {
 }
 
 func ListSavedViews(ctx context.Context, q Q, teamID int64) ([]SavedView, error) {
-	rows, err := q.QueryContext(ctx,
+	out, err := queryList(ctx, q, scanView,
 		`SELECT `+viewColumns+` FROM saved_views WHERE team_id = ? ORDER BY name_folded`, teamID)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []SavedView
-	for rows.Next() {
-		v, err := scanView(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	for i := range out {
@@ -111,7 +95,11 @@ func ListSavedViews(ctx context.Context, q Q, teamID int64) ([]SavedView, error)
 }
 
 func ViewRefs(ctx context.Context, q Q, viewID int64) ([]Ref, error) {
-	rows, err := q.QueryContext(ctx, `
+	return queryList(ctx, q, func(row scanner) (Ref, error) {
+		var r Ref
+		err := row.Scan(&r.Field, &r.ID, &r.Name)
+		return r, err
+	}, `
 		SELECT r.dimension, r.ref_id, COALESCE(s.name, l.name, u.username, t.short_code,
 		       CASE WHEN b.id IS NOT NULL THEN bt.short_code || '-' || b.number END, '')
 		FROM saved_view_refs r
@@ -122,17 +110,4 @@ func ViewRefs(ctx context.Context, q Q, viewID int64) ([]Ref, error) {
 		LEFT JOIN teams bt ON bt.id = b.origin_team_id
 		LEFT JOIN teams t ON r.dimension = 'team' AND t.id = r.ref_id
 		WHERE r.view_id = ? ORDER BY r.id`, viewID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Ref
-	for rows.Next() {
-		var r Ref
-		if err := rows.Scan(&r.Field, &r.ID, &r.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
 }

@@ -19,13 +19,9 @@ type Comment struct {
 }
 
 func CreateComment(ctx context.Context, q Q, c Comment) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO comments (item_id, author_id, body, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)`, c.ItemID, c.AuthorID, c.Body, c.CreatedAt, c.UpdatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		VALUES (?, ?, ?, ?, ?)`, c.ItemID, c.AuthorID, c.Body, c.CreatedAt, c.UpdatedAt))
 }
 
 func CommentByID(ctx context.Context, q Q, id int64) (Comment, error) {
@@ -72,21 +68,12 @@ func NewestComments(ctx context.Context, q Q, itemID, beforeID int64, limit int)
 }
 
 func selectComments(ctx context.Context, q Q, which string, args ...any) ([]Comment, error) {
-	rows, err := q.QueryContext(ctx, `
+	return queryList(ctx, q, func(row scanner) (Comment, error) {
+		var c Comment
+		err := row.Scan(&c.ID, &c.ItemID, &c.AuthorID, &c.AuthorName, &c.Body,
+			&c.CreatedAt, &c.UpdatedAt)
+		return c, err
+	}, `
 		SELECT c.id, c.item_id, c.author_id, u.username, c.body, c.created_at, c.updated_at
 		FROM comments c JOIN users u ON u.id = c.author_id WHERE `+which, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Comment
-	for rows.Next() {
-		var c Comment
-		if err := rows.Scan(&c.ID, &c.ItemID, &c.AuthorID, &c.AuthorName, &c.Body,
-			&c.CreatedAt, &c.UpdatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
 }

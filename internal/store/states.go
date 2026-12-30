@@ -35,17 +35,13 @@ type WorkState struct {
 func (s WorkState) Terminal() bool { return s.Role == RoleFinal || s.Role == RoleRejected }
 
 func CreateWorkState(ctx context.Context, q Q, s WorkState) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO work_states (team_id, name, name_folded, role, position, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		s.TeamID, s.Name, Fold(s.Name), null(s.Role), s.Position, s.CreatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		s.TeamID, s.Name, Fold(s.Name), null(s.Role), s.Position, s.CreatedAt))
 }
 
-func scanState(row interface{ Scan(...any) error }) (WorkState, error) {
+func scanState(row scanner) (WorkState, error) {
 	var s WorkState
 	var role sql.NullString
 	err := row.Scan(&s.ID, &s.TeamID, &s.Name, &role, &s.Position, &s.CreatedAt)
@@ -74,21 +70,8 @@ func StateNameExists(ctx context.Context, q Q, name string) bool {
 }
 
 func ListWorkStates(ctx context.Context, q Q, teamID int64) ([]WorkState, error) {
-	rows, err := q.QueryContext(ctx,
+	return queryList(ctx, q, scanState,
 		`SELECT `+stateColumns+` FROM work_states WHERE team_id = ? ORDER BY position, id`, teamID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []WorkState
-	for rows.Next() {
-		s, err := scanState(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
 }
 
 func UpdateWorkState(ctx context.Context, q Q, s WorkState) error {

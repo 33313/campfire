@@ -38,34 +38,13 @@ func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.Item, name s
 }
 
 func (s *Service) AddLabel(ctx context.Context, a Actor, itemID int64, name string) (*Item, error) {
-	var out *Item
-	err := s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
-		if err != nil {
-			return err
-		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
-			return err
-		}
-		if err := s.attachLabel(ctx, t, it, name); err != nil {
-			return err
-		}
-		out, err = s.loadItem(ctx, t.Tx, itemID)
-		return err
+	return s.editItem(ctx, a, itemID, func(t *wtx, it store.Item) error {
+		return s.attachLabel(ctx, t, it, name)
 	})
-	return out, err
 }
 
 func (s *Service) RemoveLabel(ctx context.Context, a Actor, itemID int64, name string) (*Item, error) {
-	var out *Item
-	err := s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
-		if err != nil {
-			return err
-		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
-			return err
-		}
+	return s.editItem(ctx, a, itemID, func(t *wtx, it store.Item) error {
 		l, err := store.LabelByName(ctx, t.Tx, name)
 		if err != nil {
 			return err
@@ -81,10 +60,8 @@ func (s *Service) RemoveLabel(ctx context.Context, a Actor, itemID int64, name s
 				return err
 			}
 		}
-		out, err = s.loadItem(ctx, t.Tx, itemID)
-		return err
+		return nil
 	})
-	return out, err
 }
 
 func (s *Service) ListLabels(ctx context.Context, a Actor) ([]store.Label, error) {

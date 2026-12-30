@@ -45,19 +45,6 @@ const suggestionScore = `campfire_suggestion_score(ot.short_code || '-' || i.num
 func SuggestItems(ctx context.Context, q Q, f ItemFilter, query string, limit int) ([]Item, error) {
 	f.Text = query
 	clause, args := f.where()
-	rows, err := q.QueryContext(ctx, `SELECT `+f.columns()+itemJoins+clause+`
+	return queryList(ctx, q, scanItem, `SELECT `+f.columns()+itemJoins+clause+`
 		ORDER BY `+suggestionScore+` DESC, i.id DESC LIMIT ?`, append(args, query, limit)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Item
-	for rows.Next() {
-		it, err := scanItem(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, rows.Err()
 }

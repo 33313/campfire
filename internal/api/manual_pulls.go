@@ -11,23 +11,11 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-func (s *Server) addManualPull(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ URL string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) addManualPull(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ URL string }) (any, error) {
 	return nil, s.svc.AddManualPull(r.Context(), a, id, in.URL, s.lookupManualPull)
 }
 
-func (s *Server) removeManualPull(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) removeManualPull(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	pull, err := pathID(r, "pullId")
 	if err != nil {
 		return nil, err

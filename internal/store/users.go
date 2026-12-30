@@ -24,7 +24,7 @@ type User struct {
 
 const userColumns = `id, username, password_hash, contact, totp_secret, avatar, bio, is_admin, created_at, last_login_at, deactivated_at IS NOT NULL`
 
-func scanUser(row interface{ Scan(...any) error }) (User, error) {
+func scanUser(row scanner) (User, error) {
 	var u User
 	var contact, secret, avatar, bio sql.NullString
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &contact, &secret, &avatar, &bio,
@@ -40,16 +40,12 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 }
 
 func CreateUser(ctx context.Context, q Q, u User) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO users (username, username_folded, password_hash, contact,
 		                   totp_secret, avatar, is_admin, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.Username, Fold(u.Username), u.PasswordHash,
-		null(u.Contact), null(u.TOTPSecret), null(u.Avatar), u.IsAdmin, u.CreatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		null(u.Contact), null(u.TOTPSecret), null(u.Avatar), u.IsAdmin, u.CreatedAt))
 }
 
 func UserByID(ctx context.Context, q Q, id int64) (User, error) {
@@ -62,21 +58,8 @@ func UserByUsername(ctx context.Context, q Q, username string) (User, error) {
 }
 
 func ListUsers(ctx context.Context, q Q, afterID int64, limit int) ([]User, error) {
-	rows, err := q.QueryContext(ctx,
+	return queryList(ctx, q, scanUser,
 		`SELECT `+userColumns+` FROM users WHERE id > ? ORDER BY id LIMIT ?`, afterID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []User
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, u)
-	}
-	return out, rows.Err()
 }
 
 type TeamBadge struct {

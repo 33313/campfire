@@ -203,7 +203,7 @@ const (
 
 type BucketCard struct {
 	store.Item
-	Progress Progress `json:"progress"`
+	Progress store.Progress `json:"progress"`
 }
 
 func (s *Service) bucketsIn(ctx context.Context, a Actor, teamID int64, scope string, f Filter) (store.ItemFilter, error) {
@@ -248,33 +248,15 @@ func (s *Service) BucketIndex(ctx context.Context, a Actor, teamID int64, scope 
 	if err != nil {
 		return nil, "", mapErr(err)
 	}
-	out := make([]BucketCard, 0, len(items))
-	for _, it := range items {
-		p, err := progress(ctx, s.DB.R, it.ID)
-		if err != nil {
-			return nil, "", err
-		}
-		out = append(out, BucketCard{Item: it, Progress: p})
+	counts, err := store.BucketProgress(ctx, s.DB.R, items)
+	if err != nil {
+		return nil, "", mapErr(err)
+	}
+	out := make([]BucketCard, len(items))
+	for i, it := range items {
+		out[i] = BucketCard{Item: it, Progress: counts[it.ID]}
 	}
 	return out, next, nil
-}
-
-func progress(ctx context.Context, q store.Q, bucketID int64) (Progress, error) {
-	total, err := store.CountItems(ctx, q, store.ItemFilter{BucketIDs: []int64{bucketID}})
-	if err != nil {
-		return Progress{}, mapErr(err)
-	}
-	done, err := store.CountItems(ctx, q, store.ItemFilter{BucketIDs: []int64{bucketID},
-		StateRoles: []string{store.RoleFinal, store.RoleRejected}})
-	if err != nil {
-		return Progress{}, mapErr(err)
-	}
-	accepted, err := store.CountItems(ctx, q, store.ItemFilter{BucketIDs: []int64{bucketID},
-		ExcludeRoles: []string{store.RoleDefault, store.RoleFinal, store.RoleRejected}})
-	if err != nil {
-		return Progress{}, mapErr(err)
-	}
-	return Progress{Done: done, Accepted: accepted, Total: total}, nil
 }
 
 type TeamGroup struct {

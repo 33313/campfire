@@ -15,13 +15,9 @@ type Session struct {
 }
 
 func CreateSession(ctx context.Context, q Q, userID int64, tokenHash string, now, expires int64) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at)
-		VALUES (?, ?, ?, ?, ?)`, tokenHash, userID, now, now, expires)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		VALUES (?, ?, ?, ?, ?)`, tokenHash, userID, now, now, expires))
 }
 
 func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Session, error) {
@@ -79,13 +75,9 @@ type AgentToken struct {
 }
 
 func CreateAgentToken(ctx context.Context, q Q, userID int64, name, tokenHash string, now int64) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO agent_tokens (token_hash, user_id, name, created_at)
-		VALUES (?, ?, ?, ?)`, tokenHash, userID, name, now)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		VALUES (?, ?, ?, ?)`, tokenHash, userID, name, now))
 }
 
 func AgentTokenByHash(ctx context.Context, q Q, tokenHash string) (AgentToken, error) {
@@ -166,14 +158,10 @@ type OneTimeLink struct {
 }
 
 func CreateOneTimeLink(ctx context.Context, q Q, l OneTimeLink, tokenHash string) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO one_time_links (token_hash, kind, user_id, created_by, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		tokenHash, l.Kind, null(l.UserID), l.CreatedBy, l.CreatedAt, l.ExpiresAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		tokenHash, l.Kind, null(l.UserID), l.CreatedBy, l.CreatedAt, l.ExpiresAt))
 }
 
 func OneTimeLinkByToken(ctx context.Context, q Q, tokenHash string, now int64) (OneTimeLink, error) {

@@ -332,3 +332,33 @@ func queryBool(r *http.Request, name string) bool {
 	v := r.URL.Query().Get(name)
 	return v == "1" || v == "true"
 }
+
+func withID(next func(http.ResponseWriter, *http.Request, core.Actor, int64) (any, error)) handler {
+	return func(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+		id, err := pathID(r, "id")
+		if err != nil {
+			return nil, err
+		}
+		return next(w, r, a, id)
+	}
+}
+
+func withBody[T any](next func(http.ResponseWriter, *http.Request, core.Actor, T) (any, error)) handler {
+	return func(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+		var in T
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		return next(w, r, a, in)
+	}
+}
+
+func withIDBody[T any](next func(http.ResponseWriter, *http.Request, core.Actor, int64, T) (any, error)) handler {
+	return withID(func(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
+		var in T
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		return next(w, r, a, id, in)
+	})
+}

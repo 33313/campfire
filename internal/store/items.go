@@ -121,7 +121,7 @@ const itemJoins = `
 	LEFT JOIN items b ON b.id = i.bucket_id
 	LEFT JOIN teams bt ON bt.id = b.origin_team_id`
 
-func scanItem(row interface{ Scan(...any) error }) (Item, error) {
+func scanItem(row scanner) (Item, error) {
 	var it Item
 	var assignee, bucket, actualStart, actualEnd, bucketNumber sql.NullInt64
 	var icon, colour, plannedEnd, reason, note sql.NullString
@@ -339,20 +339,11 @@ func respaceEveryState(ctx context.Context, q Q) error {
 }
 
 func idsOf(ctx context.Context, q Q, query string, args ...any) ([]int64, error) {
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
+	return queryList(ctx, q, func(row scanner) (int64, error) {
 		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+		err := row.Scan(&id)
+		return id, err
+	}, query, args...)
 }
 
 func RankAtEnd(ctx context.Context, q Q, stateID int64) (string, error) {
@@ -435,8 +426,6 @@ type ItemFilter struct {
 	Kind             string
 	TeamIDs          []int64
 	StateIDs         []int64
-	StateRoles       []string
-	ExcludeRoles     []string
 	BucketIDs        []int64
 	Text             string
 	Where            string
@@ -477,18 +466,6 @@ func (f ItemFilter) where() (string, []any) {
 	add("i.id", f.IDs)
 	add("i.team_id", f.TeamIDs)
 	add("i.state_id", f.StateIDs)
-	if len(f.StateRoles) > 0 {
-		w = append(w, "s.role IN ("+placeholders(len(f.StateRoles))+")")
-		for _, r := range f.StateRoles {
-			args = append(args, r)
-		}
-	}
-	if len(f.ExcludeRoles) > 0 {
-		w = append(w, "(s.role IS NULL OR s.role NOT IN ("+placeholders(len(f.ExcludeRoles))+"))")
-		for _, r := range f.ExcludeRoles {
-			args = append(args, r)
-		}
-	}
 	add("i.bucket_id", f.BucketIDs)
 	if f.EndedSince > 0 {
 		w = append(w, "(i.actual_end IS NULL OR i.actual_end >= ?)")
@@ -557,19 +534,8 @@ func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int)
 	}
 	args = append(args, limit)
 
-	rows, err := q.QueryContext(ctx, `SELECT `+f.columns()+itemJoins+clause+order, args...)
+	items, err = queryList(ctx, q, scanItem, `SELECT `+f.columns()+itemJoins+clause+order, args...)
 	if err != nil {
-		return nil, "", err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		it, err := scanItem(rows)
-		if err != nil {
-			return nil, "", err
-		}
-		items = append(items, it)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, "", err
 	}
 	if continuing {
@@ -600,21 +566,12 @@ type StateName struct {
 
 func StateNames(ctx context.Context, q Q, f ItemFilter) ([]StateName, error) {
 	clause, args := f.where()
-	rows, err := q.QueryContext(ctx, `SELECT min(s.name), COALESCE(max(s.role), '')`+itemJoins+clause+`
-		GROUP BY s.name_folded ORDER BY s.name_folded`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []StateName
-	for rows.Next() {
+	return queryList(ctx, q, func(row scanner) (StateName, error) {
 		var n StateName
-		if err := rows.Scan(&n.Name, &n.Role); err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
+		err := row.Scan(&n.Name, &n.Role)
+		return n, err
+	}, `SELECT min(s.name), COALESCE(max(s.role), '')`+itemJoins+clause+`
+		GROUP BY s.name_folded ORDER BY s.name_folded`, args...)
 }
 
 func CountItems(ctx context.Context, q Q, f ItemFilter) (int, error) {
@@ -622,4 +579,39 @@ func CountItems(ctx context.Context, q Q, f ItemFilter) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT count(*)`+itemJoins+clause, args...).Scan(&n)
 	return n, err
+}
+
+type Progress struct {
+	Done     int `json:"done"`
+	Accepted int `json:"accepted"`
+	Total    int `json:"total"`
+}
+
+func BucketProgress(ctx context.Context, q Q, buckets []Item) (map[int64]Progress, error) {
+	if len(buckets) == 0 {
+		return nil, nil
+	}
+	args := []any{RoleFinal, RoleRejected, RoleDefault, RoleFinal, RoleRejected}
+	for _, b := range buckets {
+		args = append(args, b.ID)
+	}
+	rows, err := q.QueryContext(ctx, `SELECT i.bucket_id,
+ count(*) FILTER (WHERE s.role IN (?,?)),
+ count(*) FILTER (WHERE s.role IS NULL OR s.role NOT IN (?,?,?)),
+ count(*) FROM items i JOIN work_states s ON s.id=i.state_id
+ WHERE i.bucket_id IN (`+placeholders(len(buckets))+`) GROUP BY i.bucket_id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := make(map[int64]Progress, len(buckets))
+	for rows.Next() {
+		var id int64
+		var p Progress
+		if err := rows.Scan(&id, &p.Done, &p.Accepted, &p.Total); err != nil {
+			return nil, err
+		}
+		counts[id] = p
+	}
+	return counts, rows.Err()
 }

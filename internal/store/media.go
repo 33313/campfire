@@ -163,20 +163,11 @@ type MediaItem struct {
 }
 
 func LegacyMediaItems(ctx context.Context, q Q, mediaID int64) ([]MediaItem, error) {
-	rows, err := q.QueryContext(ctx, `SELECT i.id,i.team_id FROM legacy_media_items l JOIN items i ON l.item_id=i.id WHERE l.media_id=?`, mediaID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []MediaItem
-	for rows.Next() {
+	return queryList(ctx, q, func(row scanner) (MediaItem, error) {
 		var it MediaItem
-		if err := rows.Scan(&it.ItemID, &it.TeamID); err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, rows.Err()
+		err := row.Scan(&it.ItemID, &it.TeamID)
+		return it, err
+	}, `SELECT i.id,i.team_id FROM legacy_media_items l JOIN items i ON l.item_id=i.id WHERE l.media_id=?`, mediaID)
 }
 
 func StartUpload(ctx context.Context, q Q, id, now int64) (attempt int64, err error) {
