@@ -8,6 +8,7 @@ type Notification struct {
 	Field      string `json:"field,omitempty"`
 	Identifier string `json:"identifier,omitempty"`
 	TeamID     int64  `json:"teamId,omitempty"`
+	Version    int64  `json:"version,omitempty"`
 }
 
 const queue = 256

@@ -105,7 +105,8 @@
   let onPage = $derived(new Set([identifier, item?.identifier, item?.bucketIdentifier,
     ...(item?.relations || []).map((r) => r.identifier)]));
   $effect(() => onNotify(load, (n) => touches(n, onPage, item?.teamId)
-    || (item?.kind === "bucket" && n.kind.startsWith("item."))));
+    || (item?.kind === "bucket" && n.kind.startsWith("item.")),
+    { reorders: (n) => n.identifier === item?.identifier && n.version > item.version }));
 
   let patching = Promise.resolve();
   function patch(body) {

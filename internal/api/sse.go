@@ -15,7 +15,7 @@ import (
 const heartbeat = 20 * time.Second
 
 func notification(e store.Event) stream.Notification {
-	n := stream.Notification{Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID}
+	n := stream.Notification{Seq: e.Seq, Kind: e.Kind, Identifier: e.ItemIdentifier, TeamID: e.TeamID, Version: e.ItemVersion}
 	if e.Kind == store.EvInstance {
 		n.Field = e.Field
 	}

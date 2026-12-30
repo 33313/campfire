@@ -52,7 +52,8 @@
     list.refreshPreview();
   }
   $effect(() => onNotify(changed,
-    (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item."))));
+    (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item.")),
+    { reorders: (n) => list.reordered(n) && !(paged && !n.identifier) }));
   $effect(() => clearAway(() => (list.selected = [])));
 
   function setShowBuckets(on) {
@@ -137,7 +138,7 @@
     const at = after ? rest.findIndex((i) => i.id === after) + 1 : 0;
     column.items = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
     settle(was, still);
-    try {
+    await list.rearrange(async () => {
       if (!before && column.cursor) {
         const next = await list.page((filter) => column.cursor && api.getBacklog(teamId, filter, column.cursor, 1));
         before = next?.items?.[0]?.id || 0;
@@ -146,8 +147,7 @@
         await api.rankItem(id, column.state.id, after, before);
         after = id;
       }
-    } catch (err) { failure(err); }
-    await list.load();
+    });
   }
 
   function openMenu(item, e) {

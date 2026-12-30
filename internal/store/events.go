@@ -16,6 +16,7 @@ const (
 	EvRelationAdded      = "item.relation_added"
 	EvRelationRemoved    = "item.relation_removed"
 	EvPullRequestChanged = "item.pull_request_changed"
+	EvItemReordered      = "item.reordered"
 	EvCommentCreated     = "comment.created"
 	EvCommentUpdated     = "comment.updated"
 	EvCommentDeleted     = "comment.deleted"
@@ -53,6 +54,11 @@ type Event struct {
 	AgentName      string `json:"agentName,omitempty"`
 	ItemIdentifier string `json:"itemIdentifier,omitempty"`
 	TeamShortCode  string `json:"teamShortCode,omitempty"`
+	ItemVersion    int64  `json:"-"`
+}
+
+func (e Event) LiveOnly() bool {
+	return e.Kind == EvPullRequestChanged || e.Kind == EvItemReordered
 }
 
 func AppendEvent(ctx context.Context, q Q, e Event) (int64, error) {

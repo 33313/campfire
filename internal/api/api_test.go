@@ -357,6 +357,20 @@ func TestStreamPushesThinNotifications(t *testing.T) {
 		t.Fatal("the creation was not pushed")
 	}
 
+	second := c.must("POST", "/api/items", map[string]any{
+		"kind": "ticket", "teamId": id(team["id"]), "title": "watch me too"})
+	<-frames
+	c.must("POST", fmt.Sprintf("/api/items/%d/rank", id(second["id"])), map[string]any{})
+	select {
+	case n := <-frames:
+		want := stream.Notification{Kind: store.EvItemReordered, Identifier: "SOL-2", TeamID: id(team["id"]), Version: 2}
+		if n != want {
+			t.Fatalf("pushed %+v", n)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the new order was not pushed")
+	}
+
 	fj := fakeForgejo(t)
 	srv.Forges.HTTP = fj.Client()
 	f := c.must("POST", "/api/forges", map[string]string{"kind": "forgejo", "mode": "webhook", "url": fj.URL, "token": "tok"})
