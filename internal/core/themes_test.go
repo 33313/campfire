@@ -1,6 +1,8 @@
 package core
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"testing"
 
@@ -49,6 +51,34 @@ func TestBuiltinThemesNameEveryColor(t *testing.T) {
 		for token, color := range theme.Colors {
 			if !validThemeColor(token, color) {
 				t.Errorf("%s: %s is %q", theme.Key, token, color)
+			}
+		}
+	}
+}
+
+func TestBuiltinThemesKeepTextReadable(t *testing.T) {
+	luminance := func(hex string) float64 {
+		var r, g, b int
+		if _, err := fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &b); err != nil {
+			t.Fatal(err)
+		}
+		linear := func(channel int) float64 {
+			v := float64(channel) / 255
+			if v <= 0.04045 {
+				return v / 12.92
+			}
+			return math.Pow((v+0.055)/1.055, 2.4)
+		}
+		return 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
+	}
+	contrast := func(a, b string) float64 {
+		x, y := luminance(a)+0.05, luminance(b)+0.05
+		return max(x, y) / min(x, y)
+	}
+	for _, theme := range builtinThemes {
+		for _, token := range []string{"text", "bright", "muted", "muted-soft", "dim", "faint", "ghost", "accent", "accent-hover", "alert", "ok", "pr-merged"} {
+			if got := contrast(theme.Colors[token], theme.Colors["surface"]); got < 4.5 {
+				t.Errorf("%s: %s has a contrast of %.2f on a panel, below 4.5", theme.Key, token, got)
 			}
 		}
 	}
