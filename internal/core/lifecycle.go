@@ -8,22 +8,9 @@ import (
 )
 
 func (s *Service) MoveItem(ctx context.Context, a Actor, itemID, stateID int64, reason, note string) (*Item, error) {
-	var out *Item
-	err := s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
-		if err != nil {
-			return err
-		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
-			return err
-		}
-		if err := s.moveItem(ctx, t, &it, stateID, reason, note); err != nil {
-			return err
-		}
-		out, err = s.loadItem(ctx, t.Tx, itemID)
-		return err
+	return s.editItem(ctx, a, itemID, func(t *wtx, it store.Item) error {
+		return s.moveItem(ctx, t, &it, stateID, reason, note)
 	})
-	return out, err
 }
 
 func (s *Service) moveItem(ctx context.Context, t *wtx, it *store.Item, stateID int64, reason, note string) error {
@@ -81,15 +68,7 @@ func (s *Service) moveItem(ctx context.Context, t *wtx, it *store.Item, stateID 
 }
 
 func (s *Service) RankItem(ctx context.Context, a Actor, itemID, stateID, afterID, beforeID int64) (*Item, error) {
-	var out *Item
-	err := s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
-		if err != nil {
-			return err
-		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
-			return err
-		}
+	return s.editItem(ctx, a, itemID, func(t *wtx, it store.Item) error {
 		moved := stateID != 0 && stateID != it.StateID
 		if moved {
 			if err := s.moveItem(ctx, t, &it, stateID, "", ""); err != nil {
@@ -118,10 +97,8 @@ func (s *Service) RankItem(ctx context.Context, a Actor, itemID, stateID, afterI
 				return err
 			}
 		}
-		out, err = s.loadItem(ctx, t.Tx, itemID)
-		return err
+		return nil
 	})
-	return out, err
 }
 
 func (s *Service) Clone(ctx context.Context, a Actor, itemID int64) (*Item, error) {

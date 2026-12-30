@@ -1,13 +1,8 @@
 <script>
-
-  import { untrack } from "svelte";
-
+  import { createCollection } from "../lib/collection.svelte.js";
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
-  import { latest } from "../lib/latest.js";
-  import { createPager } from "../lib/pages.js";
   import { everyRow, saveFile } from "../lib/log-export.js";
-  import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure, toast } from "../lib/ui.svelte.js";
   import { copy } from "../lib/clipboard.js";
   import { FIND, everyUserOption } from "../lib/options.js";
@@ -35,11 +30,6 @@
   let actorId = $state(0);
   let fieldFilter = $state("");
   let itemFilter = $state(null);
-  let events = $state([]);
-  let cursor = $state(0);
-  let error = $state(null);
-  let stale = $state(false);
-  let paged = $state(false);
 
   const LIMIT = 60;
   const EXPORT_LIMIT = 200;
@@ -54,41 +44,15 @@
     ...(itemFilter && { item: itemFilter.id }),
   });
 
-  const ask = latest();
-  let answered = null;
-  const pager = createPager(() => load());
-  const load = () => pager.during(async () => {
-    const asked = filters;
-    const res = await ask((signal) => api.getLog({ ...asked, limit: LIMIT, before: 0 }, signal));
-    if (res.superseded) return;
-    if (res.error) {
-      if (answered === asked) failure(res.error); else error = res.error;
-      return;
-    }
-    answered = asked;
-    events = res.value.events;
-    cursor = res.value.cursor || 0;
-    paged = false;
-    stale = false;
-    error = null;
-  });
-
-  async function loadOlder() {
-    try {
-      const page = await pager.next(() => cursor && api.getLog({ ...filters, limit: LIMIT, before: cursor }));
-      if (!page) return;
-      events = events.concat(page.events);
-      cursor = page.cursor || 0;
-      paged = true;
-    } catch (err) { failure(err); }
-  }
-
-  $effect(() => { if (filters) untrack(load); });
+  const { view, load, more } = createCollection(
+    () => filters,
+    (params, before = 0, signal) => api.getLog({ ...params, limit: LIMIT, before }, signal),
+    "events",
+    (n) => !!n.seq && (!teamId || n.teamId === teamId)
+      && (!fieldFilter || n.field === fieldFilter)
+      && (!itemFilter || n.identifier === itemFilter.identifier),
+  );
   ensure("bucket");
-  $effect(() => onNotify(() => (paged ? (stale = true) : load()), (n) => !!n.seq
-    && (!teamId || n.teamId === teamId)
-    && (!fieldFilter || n.field === fieldFilter)
-    && (!itemFilter || n.identifier === itemFilter.identifier)));
 
   async function pickActor() {
     if (actorId) { actorId = 0; return; }
@@ -144,8 +108,8 @@
 
 </script>
 
-{#if error}
-  <ErrorPanel {error} retry={load} />
+{#if view.error}
+  <ErrorPanel error={view.error} retry={load} />
 {:else}
   <ScreenHeader title="Log" sub="newest first">
     {#snippet right()}
@@ -179,7 +143,7 @@
   </div>
 
   <div class="body">
-    {#if stale}
+    {#if view.stale}
       <LoadOlder label="New activity — refresh" onclick={load} />
     {/if}
     <table class="table">
@@ -193,7 +157,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each events as e (e.seq)}
+        {#each view.rows as e (e.seq)}
           <tr>
             <td class="num">{when(e.at, true)}</td>
             <td>
@@ -224,8 +188,8 @@
         {/each}
       </tbody>
     </table>
-    {#if cursor}
-      <LoadOlder label="Load older" onclick={loadOlder} />
+    {#if view.cursor}
+      <LoadOlder label="Load older" onclick={more} />
     {:else}
       <div style="padding:14px 20px"><span class="explain">End of the log.</span></div>
     {/if}

@@ -223,23 +223,11 @@ func (s *Service) ListUsers(ctx context.Context, a Actor, afterID int64, limit i
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	badges, err := store.MembershipBadges(ctx, s.DB.R)
-	if err != nil {
-		return nil, mapErr(err)
+	out := make([]*User, len(users))
+	for i, u := range users {
+		out[i] = directoryUser(a, u)
 	}
-	seen, err := store.LastSeen(ctx, s.DB.R)
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	out := make([]*User, 0, len(users))
-	for _, u := range users {
-		p := userFor(a, u)
-		p.Teams = badges[u.ID]
-		p.LastSeenAt = seen[u.ID]
-		p.LastLoginAt = u.LastLoginAt
-		out = append(out, p)
-	}
-	return list(out, nil)
+	return out, nil
 }
 
 const maxAvatar = 256 * 1024
@@ -462,25 +450,10 @@ func (s *Service) Profile(ctx context.Context, a Actor, username string) (*Profi
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
-	u, err := store.UserByUsername(ctx, s.DB.R, username)
+	u, err := store.ProfileByUsername(ctx, s.DB.R, username)
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	out := userFor(a, u)
-
-	badges, err := store.MembershipBadges(ctx, s.DB.R)
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	out.Teams = badges[u.ID]
-
-	seen, err := store.LastSeen(ctx, s.DB.R)
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	out.LastSeenAt = seen[u.ID]
-	out.LastLoginAt = u.LastLoginAt
-
 	f := store.EventFilter{ActorID: u.ID, InAnyTeam: !a.IsAdmin}
 	events, err := store.ListEvents(ctx, s.DB.R, f, 0, recentActivity)
 	if err != nil {
@@ -489,5 +462,5 @@ func (s *Service) Profile(ctx context.Context, a Actor, username string) (*Profi
 	if events == nil {
 		events = []store.Event{}
 	}
-	return &Profile{User: out, Activity: events}, nil
+	return &Profile{User: directoryUser(a, u), Activity: events}, nil
 }

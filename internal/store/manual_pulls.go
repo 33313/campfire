@@ -25,21 +25,12 @@ type ManualPull struct {
 }
 
 func DueManualPulls(ctx context.Context, q Q, before int64) ([]ManualPull, error) {
-	rows, err := q.QueryContext(ctx, `SELECT m.id, m.item_id, i.team_id, m.url FROM manual_pull_requests m
-		JOIN items i ON i.id = m.item_id WHERE m.checked_at <= ? ORDER BY m.checked_at, m.id LIMIT 8`, before)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []ManualPull
-	for rows.Next() {
+	return queryList(ctx, q, func(row scanner) (ManualPull, error) {
 		var p ManualPull
-		if err := rows.Scan(&p.ID, &p.Item, &p.Team, &p.URL); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+		err := row.Scan(&p.ID, &p.Item, &p.Team, &p.URL)
+		return p, err
+	}, `SELECT m.id, m.item_id, i.team_id, m.url FROM manual_pull_requests m
+		JOIN items i ON i.id = m.item_id WHERE m.checked_at <= ? ORDER BY m.checked_at, m.id LIMIT 8`, before)
 }
 
 func RefreshManualPull(ctx context.Context, q Q, id int64, p PullRequest, now int64) (bool, error) {

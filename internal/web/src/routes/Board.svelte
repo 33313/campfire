@@ -12,24 +12,16 @@
   import { rememberFocus } from "../lib/focus.js";
   import { onReorderKey, placeAfter, positionOf, stepTarget } from "../lib/reorder.js";
   import { announce, failure } from "../lib/ui.svelte.js";
-  import { clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
-  import { NAV } from "../lib/icons.js";
   import { ms, easeOut, glide, QUICK, GLIDE } from "../lib/motion.js";
   import { burnRejected, kindle } from "../lib/embers.js";
   import { lift } from "../lib/ghost.js";
 
-  import Icon from "../components/Icon.svelte";
-  import ScreenHeader from "../components/ScreenHeader.svelte";
-  import SearchBox from "../components/SearchBox.svelte";
-  import FilterBar from "../components/FilterBar.svelte";
-  import SelectionBar from "../components/SelectionBar.svelte";
   import StatePip from "../components/StatePip.svelte";
   import Card from "../components/Card.svelte";
-  import CardMenu from "../components/CardMenu.svelte";
-  import ItemPreview from "../components/ItemPreview.svelte";
   import LoadOlder from "../components/LoadOlder.svelte";
-  import ErrorPanel from "../components/ErrorPanel.svelte";
+
+  import Listing from "../components/Listing.svelte";
 
   let { teamId } = $props();
 
@@ -48,7 +40,6 @@
   });
   let board = $derived(list.data);
   $effect(() => onNotify(list.refresh, list.touched, { reorders: list.reordered }));
-  $effect(() => clearAway(() => { if (!drag.held) list.selected = []; }));
 
   let landing = $state([]);
   let landed = null;
@@ -244,88 +235,48 @@
   }
 </script>
 
-{#if list.error}
-  <ErrorPanel error={list.error} retry={() => list.load()} />
-{:else if board}
-  <ScreenHeader title="Board" tab="Board · {board.team.name}"
-                sub="{board.team.shortCode} · {board.columns.length} of {list.states.length} states">
-    {#snippet right()}
-      <SearchBox value={list.applied.text} {teamId}
-                 onsearch={(t) => list.apply({ ...list.applied, text: t })} />
-      <button class="btn primary" onclick={list.create}>
-        <Icon body={NAV.plus} size={13} />
-        <span>Create</span>
-      </button>
-    {/snippet}
-  </ScreenHeader>
-
-  <div class="toolbar">
-    <div inert={list.selected.length > 0}>
-      <FilterBar {teamId} applied={list.applied} apply={list.apply} {allDone} {setAllDone} />
-    </div>
-    {#if list.selected.length}
-      <SelectionBar ids={list.selected} states={list.states}
-                    onapplied={list.afterChange}
-                    onclear={() => (list.selected = [])} />
-    {/if}
-  </div>
-
-  <div class="preview-layout">
-    <div class="body">
-      <div class="board-scroll">
-        <div class="board">
-          {#each board.columns as col (col.state.id)}
-            <section class="column">
-              <div class="column-head">
-                <StatePip role={col.state.role} />
-                <h2>{col.state.name}</h2>
-                <span class="column-count">{col.count}</span>
+<Listing {list} {teamId} {drag} title="Board" {allDone} {setAllDone}
+         summary="{board?.columns.length} of {list.states.length} states">
+  <div class="board-scroll">
+    <div class="board">
+      {#each board.columns as col (col.state.id)}
+        <section class="column">
+          <div class="column-head">
+            <StatePip role={col.state.role} />
+            <h2>{col.state.name}</h2>
+            <span class="column-count">{col.count}</span>
+          </div>
+          <div class="column-body" data-state={col.state.id}>
+            {#if drag.target?.stateId === col.state.id}
+              <i class="drop-line" style:top="{drag.target.top}px"></i>
+            {/if}
+            {#each col.items || [] as item (item.id)}
+              <div class="card-slot" class:landing={landing.includes(item.id)} class:kept={item.kept}
+                   title={item.kept ? "No longer matches the filter. Hidden when the filter changes." : null}
+                   in:receive={{ key: landing.includes(item.id) ? -item.id : item.id,
+                                 instant: landing.includes(item.id) || added.has(item.id) }}
+                   out:leaveCard={{ key: item.id }}
+                   animate:move={{ duration: landing.includes(item.id) ? 0 : ms(GLIDE),
+                                   easing: easeOut }}>
+                <Card {item} selected={list.selected.includes(item.id)}
+                      focused={list.focused?.item.id === item.id}
+                      dragging={drag.carries(item.id)}
+                      onpick={list.choose} ongrab={grab} onreorder={reorder} onpreview={list.preview} onmenu={list.openMenu} />
               </div>
-              <div class="column-body" data-state={col.state.id}>
-                {#if drag.target?.stateId === col.state.id}
-                  <i class="drop-line" style:top="{drag.target.top}px"></i>
-                {/if}
-                {#each col.items || [] as item (item.id)}
-                  <div class="card-slot" class:landing={landing.includes(item.id)} class:kept={item.kept}
-                       title={item.kept ? "No longer matches the filter. Hidden when the filter changes." : null}
-                       in:receive={{ key: landing.includes(item.id) ? -item.id : item.id,
-                                     instant: landing.includes(item.id) || added.has(item.id) }}
-                       out:leaveCard={{ key: item.id }}
-                       animate:move={{ duration: landing.includes(item.id) ? 0 : ms(GLIDE),
-                                       easing: easeOut }}>
-                    <Card {item} selected={list.selected.includes(item.id)}
-                          focused={list.focused?.item.id === item.id}
-                          dragging={drag.carries(item.id)}
-                          onpick={list.choose} ongrab={grab} onreorder={reorder} onpreview={list.preview} onmenu={list.openMenu} />
-                  </div>
-                {/each}
-                {#if !col.items?.length}
-                  <div class="explain" style="padding:6px 2px">Nothing here.</div>
-                {/if}
-                {#if hidden(col)}
-                  {#key col.cursor}
-                    <div use:near={() => loadMore(col.state.id)}>
-                      <LoadOlder label="Load {hidden(col)} more" onclick={() => loadMore(col.state.id)} />
-                    </div>
-                  {/key}
-                {/if}
-              </div>
-            </section>
-          {/each}
-        </div>
-      </div>
+            {/each}
+            {#if !col.items?.length}
+              <div class="explain" style="padding:6px 2px">Nothing here.</div>
+            {/if}
+            {#if hidden(col)}
+              {#key col.cursor}
+                <div use:near={() => loadMore(col.state.id)}>
+                  <LoadOlder label="Load {hidden(col)} more" onclick={() => loadMore(col.state.id)} />
+                </div>
+              {/key}
+            {/if}
+          </div>
+        </section>
+      {/each}
     </div>
-
-    {#if list.focused}
-      <ItemPreview item={list.focused.item} activity={list.focused.activity} onolder={list.previewOlder}
-                   onclose={() => (list.focused = null)}
-                   onchange={() => list.load()} />
-    {/if}
   </div>
-
-  {#if list.menu}
-    <CardMenu ids={list.menu.ids} item={list.menu.item} states={list.states} x={list.menu.x} y={list.menu.y}
-              onclose={() => (list.menu = null)}
-              onapplied={list.afterChange} />
-  {/if}
-{/if}
+</Listing>

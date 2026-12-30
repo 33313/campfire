@@ -29,43 +29,30 @@ type Medium struct {
 	References  []MediaRef `json:"references"`
 }
 
-func MediaByID(ctx context.Context, q Q, id int64) (Medium, error) {
+const mediaQuery = `SELECT m.id, coalesce(m.item_id,0), m.uploader_id, u.username,
+	m.filename, m.content_type, m.size, m.status, m.created_at, m.legacy, coalesce(m.owner,''),
+	(SELECT json_group_array(json_object('identifier', t.short_code || '-' || i.number,
+		'commentId', r.comment_id) ORDER BY r.item_id, r.comment_id)
+	 FROM media_refs r JOIN items i ON i.id = r.item_id JOIN teams t ON t.id = i.origin_team_id
+	 WHERE r.media_id = m.id)
+	FROM media m JOIN users u ON u.id = m.uploader_id`
+
+func scanMedium(row scanner) (Medium, error) {
 	var m Medium
 	var legacy bool
 	var owner string
-	err := q.QueryRowContext(ctx, `SELECT m.id, coalesce(m.item_id,0), m.uploader_id, u.username,
-		m.filename, m.content_type, m.size, m.status, m.created_at, m.legacy, coalesce(m.owner,'')
-		FROM media m JOIN users u ON u.id=m.uploader_id WHERE m.id=? AND m.status!='deleted'`, id).
-		Scan(&m.ID, &m.ItemID, &m.UploaderID, &m.Uploader, &m.Name, &m.ContentType, &m.Size, &m.Status, &m.CreatedAt, &legacy, &owner)
-	if errors.Is(err, sql.ErrNoRows) {
-		return m, ErrNotFound
-	}
-	if err != nil {
-		return m, err
-	}
+	err := row.Scan(&m.ID, &m.ItemID, &m.UploaderID, &m.Uploader, &m.Name, &m.ContentType, &m.Size,
+		&m.Status, &m.CreatedAt, &legacy, &owner, (*jsonArray[MediaRef])(&m.References))
 	if legacy {
-		m.URL = fmt.Sprintf("/api/images/%d", id)
+		m.URL = fmt.Sprintf("/api/images/%d", m.ID)
 	} else if owner != "" {
 		m.URL = "/" + owner + "/media/" + m.Name
 	}
-	m.References = []MediaRef{}
-	rows, err := q.QueryContext(ctx, `SELECT t.short_code, i.number, r.comment_id FROM media_refs r
-		JOIN items i ON i.id=r.item_id JOIN teams t ON t.id=i.origin_team_id WHERE r.media_id=? ORDER BY r.item_id,r.comment_id`, id)
-	if err != nil {
-		return m, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var ref MediaRef
-		var number int64
-		var code string
-		if err := rows.Scan(&code, &number, &ref.CommentID); err != nil {
-			return m, err
-		}
-		ref.Identifier = Identifier(code, number)
-		m.References = append(m.References, ref)
-	}
-	return m, rows.Err()
+	return m, rowError(err)
+}
+
+func MediaByID(ctx context.Context, q Q, id int64) (Medium, error) {
+	return scanMedium(q.QueryRowContext(ctx, mediaQuery+` WHERE m.id=? AND m.status!='deleted'`, id))
 }
 
 func MediaID(ctx context.Context, q Q, identifier, name string) (int64, error) {
@@ -80,10 +67,7 @@ func MediaID(ctx context.Context, q Q, identifier, name string) (int64, error) {
 			JOIN legacy_media_items l ON l.item_id=i.id JOIN media m ON m.id=l.media_id
 			WHERE t.short_code_folded=? AND i.number=? AND m.filename=?`, Fold(code), number, name).Scan(&id)
 	}
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrNotFound
-	}
-	return id, err
+	return id, rowError(err)
 }
 
 func ReserveMedia(ctx context.Context, q Q, it Item, uploaderID int64, filename, key string, now int64) (int64, error) {
@@ -129,9 +113,11 @@ func CountMedia(ctx context.Context, q Q, f MediaFilter) (int, error) {
 	return n, err
 }
 
-func MediaIDs(ctx context.Context, q Q, f MediaFilter, after int64) ([]int64, error) {
+func ListMedia(ctx context.Context, q Q, f MediaFilter, after int64) ([]Medium, error) {
 	filter, args := f.where()
-	return idsOf(ctx, q, `SELECT id FROM media WHERE `+filter+` AND id>? ORDER BY id LIMIT 50`, append(args, after)...)
+	return queryList(ctx, q, scanMedium, mediaQuery+`
+	 WHERE m.id IN (SELECT id FROM media WHERE `+filter+` AND id > ? ORDER BY id LIMIT 50)
+	 ORDER BY m.id`, append(args, after)...)
 }
 
 func OpenMedia(ctx context.Context, q Q, id int64) (MediaStream, error) {
@@ -163,20 +149,11 @@ type MediaItem struct {
 }
 
 func LegacyMediaItems(ctx context.Context, q Q, mediaID int64) ([]MediaItem, error) {
-	rows, err := q.QueryContext(ctx, `SELECT i.id,i.team_id FROM legacy_media_items l JOIN items i ON l.item_id=i.id WHERE l.media_id=?`, mediaID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []MediaItem
-	for rows.Next() {
+	return queryList(ctx, q, func(row scanner) (MediaItem, error) {
 		var it MediaItem
-		if err := rows.Scan(&it.ItemID, &it.TeamID); err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, rows.Err()
+		err := row.Scan(&it.ItemID, &it.TeamID)
+		return it, err
+	}, `SELECT i.id,i.team_id FROM legacy_media_items l JOIN items i ON l.item_id=i.id WHERE l.media_id=?`, mediaID)
 }
 
 func StartUpload(ctx context.Context, q Q, id, now int64) (attempt int64, err error) {
@@ -192,7 +169,7 @@ func StartUpload(ctx context.Context, q Q, id, now int64) (attempt int64, err er
 }
 
 func TouchUpload(ctx context.Context, q Q, id, attempt, now int64) error {
-	return mustChange(q.ExecContext(ctx, `UPDATE media SET touched=? WHERE id=? AND attempt=? AND status='pending'`, now, id, attempt))
+	return requireCurrentVersion(q.ExecContext(ctx, `UPDATE media SET touched=? WHERE id=? AND attempt=? AND status='pending'`, now, id, attempt))
 }
 
 func AbandonUpload(ctx context.Context, q Q, id, attempt int64) error {
@@ -208,16 +185,8 @@ func MediaDigest(ctx context.Context, q Q, id int64) (string, error) {
 }
 
 func FinishUpload(ctx context.Context, q Q, m Medium, attempt int64, digest string) error {
-	return mustChange(q.ExecContext(ctx, `UPDATE media SET status='ready',size=?,content_type=?,digest=?
+	return requireCurrentVersion(q.ExecContext(ctx, `UPDATE media SET status='ready',size=?,content_type=?,digest=?
 		WHERE id=? AND status='pending' AND attempt=? AND coalesce(item_id,0)=?`, m.Size, m.ContentType, digest, m.ID, attempt, m.ItemID))
-}
-
-func mustChange(res sql.Result, err error) error {
-	ok, err := changed(res, err)
-	if err == nil && !ok {
-		return ErrConflict
-	}
-	return err
 }
 
 func ExpireUploads(ctx context.Context, q Q, before int64) error {

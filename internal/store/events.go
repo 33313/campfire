@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 )
 
@@ -88,9 +87,11 @@ type EventFilter struct {
 	After     *int64
 }
 
-const eventColumns = `e.seq, e.at, e.actor_id, e.agent_token_id, e.kind, e.entity, e.entity_id,
-	e.item_id, e.team_id, e.field, e.old_value, e.new_value,
-	u.username, a.name, i.number, ot.short_code, t.short_code`
+const eventColumns = `e.seq, e.at, coalesce(e.actor_id, 0), coalesce(e.agent_token_id, 0),
+	e.kind, e.entity, coalesce(e.entity_id, 0), coalesce(e.item_id, 0), coalesce(e.team_id, 0),
+	coalesce(e.field, ''), coalesce(e.old_value, ''), coalesce(e.new_value, ''),
+	coalesce(u.username, ''), coalesce(a.name, ''), coalesce(ot.short_code || '-' || i.number, ''),
+	coalesce(t.short_code, '')`
 
 const eventJoins = `
 	FROM events e
@@ -146,71 +147,33 @@ func ListEvents(ctx context.Context, q Q, f EventFilter, beforeSeq int64, limit 
 	}
 	args = append(args, limit)
 
-	rows, err := q.QueryContext(ctx,
-		`SELECT `+eventColumns+eventJoins+clause+` ORDER BY e.seq `+direction+` LIMIT ?`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []Event
-	for rows.Next() {
+	return queryList(ctx, q, func(row scanner) (Event, error) {
 		var e Event
-		var actorID, tokenID, entityID, itemID, teamID, number sql.NullInt64
-		var actorName, agentName, originCode, teamCode, field, oldV, newV sql.NullString
-		if err := rows.Scan(&e.Seq, &e.At, &actorID, &tokenID, &e.Kind, &e.Entity, &entityID,
-			&itemID, &teamID, &field, &oldV, &newV,
-			&actorName, &agentName, &number, &originCode, &teamCode); err != nil {
-			return nil, err
-		}
-		e.ActorID, e.AgentTokenID = num(actorID), num(tokenID)
-		e.EntityID, e.ItemID, e.TeamID = num(entityID), num(itemID), num(teamID)
-		e.Field, e.OldValue, e.NewValue = text(field), text(oldV), text(newV)
-		e.ActorName, e.AgentName, e.TeamShortCode = text(actorName), text(agentName), text(teamCode)
-		if originCode.Valid && number.Valid {
-			e.ItemIdentifier = Identifier(originCode.String, number.Int64)
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
+		err := row.Scan(&e.Seq, &e.At, &e.ActorID, &e.AgentTokenID, &e.Kind, &e.Entity, &e.EntityID,
+			&e.ItemID, &e.TeamID, &e.Field, &e.OldValue, &e.NewValue, &e.ActorName, &e.AgentName,
+			&e.ItemIdentifier, &e.TeamShortCode)
+		return e, err
+	}, `SELECT `+eventColumns+eventJoins+clause+` ORDER BY e.seq `+direction+` LIMIT ?`, args...)
 }
 
 func LatestSeq(ctx context.Context, q Q) (int64, error) {
-	var seq sql.NullInt64
-	err := q.QueryRowContext(ctx, `SELECT max(seq) FROM events`).Scan(&seq)
-	return num(seq), err
+	var seq int64
+	err := q.QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM events`).Scan(&seq)
+	return seq, err
 }
 
 func EventsAfter(ctx context.Context, q Q, afterSeq int64, limit int) ([]Event, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT e.seq, e.kind, e.field, e.item_id, e.team_id, i.number, ot.short_code, b.number, bt.short_code
+	return queryList(ctx, q, func(row scanner) (Event, error) {
+		var e Event
+		err := row.Scan(&e.Seq, &e.Kind, &e.Field, &e.ItemID, &e.TeamID, &e.ItemIdentifier, &e.BucketIdentifier)
+		return e, err
+	}, `
+		SELECT e.seq, e.kind, coalesce(e.field, ''), coalesce(e.item_id, 0), coalesce(e.team_id, 0),
+		       coalesce(ot.short_code || '-' || i.number, ''), coalesce(bt.short_code || '-' || b.number, '')
 		FROM events e
 		LEFT JOIN items i ON i.id = e.item_id
 		LEFT JOIN teams ot ON ot.id = i.origin_team_id
 		LEFT JOIN items b ON b.id = CASE i.kind WHEN 'bucket' THEN i.id ELSE i.bucket_id END
 		LEFT JOIN teams bt ON bt.id = b.origin_team_id
 		WHERE e.seq > ? ORDER BY e.seq LIMIT ?`, afterSeq, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Event
-	for rows.Next() {
-		var e Event
-		var itemID, teamID, number, bucketNumber sql.NullInt64
-		var field, originCode, bucketCode sql.NullString
-		if err := rows.Scan(&e.Seq, &e.Kind, &field, &itemID, &teamID,
-			&number, &originCode, &bucketNumber, &bucketCode); err != nil {
-			return nil, err
-		}
-		e.Field, e.ItemID, e.TeamID = text(field), num(itemID), num(teamID)
-		if originCode.Valid && number.Valid {
-			e.ItemIdentifier = Identifier(originCode.String, number.Int64)
-		}
-		if bucketCode.Valid && bucketNumber.Valid {
-			e.BucketIdentifier = Identifier(bucketCode.String, bucketNumber.Int64)
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
 }

@@ -61,17 +61,13 @@ func (s *Server) listForges(w http.ResponseWriter, r *http.Request, a core.Actor
 	return s.svc.Forges(r.Context(), a)
 }
 
-func (s *Server) addForge(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct {
-		Kind        string `json:"kind"`
-		URL         string `json:"url"`
-		Token       string `json:"token"`
-		Mode        string `json:"mode"`
-		PollMinutes int64  `json:"pollMinutes"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) addForge(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
+	Kind        string `json:"kind"`
+	URL         string `json:"url"`
+	Token       string `json:"token"`
+	Mode        string `json:"mode"`
+	PollMinutes int64  `json:"pollMinutes"`
+}) (any, error) {
 	f, err := s.svc.AddForge(r.Context(), a, store.Forge{Kind: in.Kind, Mode: in.Mode, URL: in.URL,
 		Token: in.Token, PollMinutes: in.PollMinutes}, s.checkToken)
 	if err != nil {
@@ -85,11 +81,7 @@ type withSecret struct {
 	WebhookSecret string `json:"webhookSecret,omitempty"`
 }
 
-func (s *Server) rotateForgeSecret(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) rotateForgeSecret(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	secret, err := s.svc.RotateForgeSecret(r.Context(), a, id)
 	if err != nil {
 		return nil, err
@@ -97,36 +89,20 @@ func (s *Server) rotateForgeSecret(w http.ResponseWriter, r *http.Request, a cor
 	return map[string]string{"webhookSecret": secret}, nil
 }
 
-func (s *Server) setForgeToken(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct {
-		Token string `json:"token"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) setForgeToken(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct {
+	Token string `json:"token"`
+}) (any, error) {
 	if err := s.svc.SetForgeToken(r.Context(), a, id, in.Token, s.checkToken); err != nil {
 		return nil, err
 	}
 	return s.svc.Forge(r.Context(), a, id)
 }
 
-func (s *Server) deleteForge(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) deleteForge(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return nil, s.svc.DeleteForge(r.Context(), a, id)
 }
 
-func (s *Server) syncForge(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) syncForge(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	f, err := s.svc.Forge(r.Context(), a, id)
 	if err != nil {
 		return nil, err
@@ -223,11 +199,7 @@ func storePR(p forge.PullRequest) store.PullRequest {
 
 const maxDelivery = 5 << 20
 
-func (s *Server) forgeWebhook(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) forgeWebhook(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxDelivery))
 	if err != nil {
 		return nil, bodyErr(err, "the delivery was incomplete")
