@@ -2,39 +2,34 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n) => String(n).padStart(2, "0");
 
+const day = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const daysBetween = (from, to) => Math.round((midnight(to) - midnight(from)) / 86400000);
+const localDay = (iso) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
 export function when(micros, withTime = false) {
   if (!micros) return "";
   const d = new Date(micros / 1000);
-  const date = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-  return withTime ? `${date}, ${two(d.getHours())}:${two(d.getMinutes())}` : date;
+  return withTime ? `${day(d)}, ${two(d.getHours())}:${two(d.getMinutes())}` : day(d);
 }
 
-export function whenDay(iso) {
-  if (!iso) return "";
-  const [y, m, day] = iso.split("-").map(Number);
-  return `${two(day)} ${MONTHS[m - 1]} ${y}`;
-}
+export const whenDay = (iso) => (iso ? day(localDay(iso)) : "");
 
-export function daysUntil(iso) {
-  const [y, m, day] = iso.split("-").map(Number);
-  const today = new Date();
-  return Math.round((new Date(y, m - 1, day) -
-    new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-}
+export const daysUntil = (iso) => daysBetween(new Date(), localDay(iso));
 
 export function ago(micros) {
   if (!micros) return "never";
-  const mins = Math.floor((Date.now() - micros / 1000) / 60000);
+  const then = new Date(micros / 1000);
+  const now = new Date();
+  const mins = Math.floor((now - then) / 60000);
+  const days = daysBetween(then, now);
   if (mins < 1) return "now";
   if (mins < 60) return `${mins} min`;
-  if (mins < 24 * 60) return `${Math.floor(mins / 60)} h`;
-  if (mins < 48 * 60) return "yesterday";
-  return when(micros);
-}
-
-export function stamp(micros) {
-  const d = new Date(micros / 1000);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+  if (mins < 24 * 60 || days === 0) return `${Math.floor(mins / 60)} h`;
+  return days === 1 ? "yesterday" : when(micros);
 }
 
 export function initials(name) {

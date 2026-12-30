@@ -169,6 +169,9 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
   other messages wait their turn.
 - **Cards:** show only title, bucket chip, deadline, priority, identifier and assignee. Deadlines
   use `accent` within three days, `alert` when overdue and `dim` in the final state.
+- **Dates:** write `3 Sep 2026`, or `3 Sep 2026, 06:05` with the time. How long ago something
+  happened is `5 min`, `3 h` or `yesterday`, then the date. "Yesterday" is the reader's previous
+  calendar day.
 - **Avatars:** crop pictures square or show initials on `border`. Use a top highlight and a 1px
   shadow without a ring. Unassigned uses a dashed `border-strong` square.
 - **Buttons:** primary and destructive buttons use a flat fill, a 1px rim mixed with 60% black,
