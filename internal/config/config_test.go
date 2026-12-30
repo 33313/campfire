@@ -73,6 +73,51 @@ func TestWriteThenLoadRoundTrips(t *testing.T) {
 	}
 }
 
+func TestOnlyAnExistingChoiceKeepsADeprecatedSetting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "campfire.json")
+	cfg := Default(DataDir())
+	for _, automatic := range []bool{false, true} {
+		cfg.Updates.Automatic = automatic
+		if err := cfg.Write(path); err != nil {
+			t.Fatal(err)
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(body), "automatic") != automatic {
+			t.Errorf("with updates.automatic %v, wrote %s", automatic, body)
+		}
+	}
+}
+
+func TestSavingReplacesTheFileBehindALink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links and file modes differ on Windows")
+	}
+	dir := t.TempDir()
+	path, link := filepath.Join(dir, "real.json"), filepath.Join(dir, "campfire.json")
+	if err := os.WriteFile(path, []byte("{}"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := Default(dir).Write(link); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Size() < 10 || info.Mode().Perm() != 0o640 {
+		t.Fatalf("the linked file: %v %v", info, err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the link was replaced: %v %v", info, err)
+	}
+	if left, err := os.ReadDir(dir); err != nil || len(left) != 2 {
+		t.Fatalf("files left behind: %v %v", left, err)
+	}
+}
+
 func TestUnknownKeysAreRejected(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.json")
 	os.WriteFile(path, []byte(`{"adress":"0.0.0.0:9000"}`), 0o600)

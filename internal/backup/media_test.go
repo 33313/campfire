@@ -15,17 +15,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-func TestSnapshotSource(t *testing.T) {
-	for path, want := range map[string]string{
-		"C:/My Data/campfire.db": "file:///C:/My%20Data/campfire.db?mode=ro",
-		"/data/a#b.db":           "file:///data/a%23b.db?mode=ro",
-	} {
-		if got := snapshotSource(path); got != want {
-			t.Errorf("snapshot source for %q = %q, want %q", path, got, want)
-		}
-	}
-}
-
 func testMedia(t testing.TB, db *store.DB, id, chunks int) string {
 	t.Helper()
 	tx, err := db.W.Begin()

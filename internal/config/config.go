@@ -49,7 +49,7 @@ type Images struct {
 
 type Updates struct {
 	Check     bool `json:"check"`
-	Automatic bool `json:"automatic"`
+	Automatic bool `json:"automatic,omitempty"`
 }
 
 func Default(dir string) Config {
@@ -180,5 +180,52 @@ func (c Config) Write(path string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(body, '\n'), 0o600)
+	return replaceFile(path, append(body, '\n'))
+}
+
+func CanWrite(path string) error {
+	tmp, _, err := createReplacement(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(tmp.Close(), os.Remove(tmp.Name()))
+}
+
+func replaceFile(path string, body []byte) error {
+	tmp, target, err := createReplacement(path)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(body)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if err := errors.Join(err, tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), target)
+}
+
+func createReplacement(path string) (tmp *os.File, target string, err error) {
+	target, mode := path, os.FileMode(0o600)
+	old, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err == nil {
+		info, statErr := old.Stat()
+		resolved, linkErr := filepath.EvalSymlinks(path)
+		if err := errors.Join(statErr, linkErr, old.Close()); err != nil {
+			return nil, "", err
+		}
+		target, mode = resolved, info.Mode().Perm()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, "", err
+	}
+	tmp, err = os.CreateTemp(filepath.Dir(target), ".campfire-config-")
+	if err != nil {
+		return nil, "", err
+	}
+	if err := os.Chmod(tmp.Name(), mode); err != nil {
+		return nil, "", errors.Join(err, tmp.Close(), os.Remove(tmp.Name()))
+	}
+	return tmp, target, nil
 }
