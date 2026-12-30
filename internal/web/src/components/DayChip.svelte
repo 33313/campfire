@@ -2,6 +2,7 @@
   import Icon from "./Icon.svelte";
   import { NAV } from "../lib/icons.js";
   import { dismiss, under } from "../lib/dismiss.js";
+  import { whenDay } from "../lib/format.js";
 
   let { field, title, value = null, onchange } = $props();
 
@@ -33,13 +34,14 @@
   const preset = $derived(presets.find(([, v]) => same(v, value))?.[0]);
   const label = $derived(!value ? title : `${title}: ${preset || describe(value)}`);
 
-  function describe(v) {
-    if (v.before) return `before ${v.before}`;
-    if (v.from && v.to) return `${v.from} – ${v.to}`;
-    return v.from ? `from ${v.from}` : `until ${v.to}`;
-  }
-
   const plain = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d : "");
+  const shown = (d) => whenDay(plain(d)) || d;
+
+  function describe(v) {
+    if (v.before) return `before ${shown(v.before)}`;
+    if (v.from && v.to) return v.from === v.to ? shown(v.from) : `${shown(v.from)} – ${shown(v.to)}`;
+    return v.from ? `from ${shown(v.from)}` : `until ${shown(v.to)}`;
+  }
 
   function show() {
     from = plain(value?.from);
