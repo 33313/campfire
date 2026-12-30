@@ -587,7 +587,8 @@ client doesn't show them; the tools return them.
 Mark each tool as read-only, destructive or idempotent. A tool is destructive when it replaces or
 removes something. Send compact JSON. Every reply says what happened: a list is never `null`, and a
 missing bucket is an error. An edit that names the version it was based on is refused if the item has
-changed since.
+changed since. `list_comments` returns a JSON array; when there are more comments, a second text block
+says how many and how to get them.
 
 ### 14.2 Transport and authentication
 

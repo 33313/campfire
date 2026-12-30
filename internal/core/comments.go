@@ -137,10 +137,40 @@ func (s *Service) DeleteCommentMedia(ctx context.Context, a Actor, commentID int
 	})
 }
 
-func (s *Service) ListComments(ctx context.Context, a Actor, itemID, afterID int64, limit int) ([]store.Comment, error) {
+type CommentQuery struct {
+	ItemID int64
+	After  int64
+	Before int64
+	Newest bool
+	Limit  int
+}
+
+func (s *Service) ListComments(ctx context.Context, a Actor, in CommentQuery) (out []store.Comment, more int, err error) {
 	if err := requireUser(a); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	c, err := store.ListComments(ctx, s.DB.R, itemID, afterID, clampLimit(limit))
-	return list(c, mapErr(err))
+	backwards := in.Newest || in.Before != 0
+	if backwards && in.After != 0 {
+		return nil, 0, invalidField("after", "give after on its own, without newest or before")
+	}
+	limit := clampLimit(in.Limit)
+	if backwards {
+		out, err = store.NewestComments(ctx, s.DB.R, in.ItemID, in.Before, limit)
+	} else {
+		out, err = store.ListComments(ctx, s.DB.R, in.ItemID, in.After, limit)
+	}
+	if err != nil || len(out) < limit {
+		out, err = list(out, mapErr(err))
+		return out, 0, err
+	}
+	if !backwards {
+		more, err = store.CountComments(ctx, s.DB.R, in.ItemID, out[len(out)-1].ID+1)
+		return out, more, mapErr(err)
+	}
+	all, err := store.CountComments(ctx, s.DB.R, in.ItemID, 0)
+	if err != nil {
+		return nil, 0, mapErr(err)
+	}
+	from, err := store.CountComments(ctx, s.DB.R, in.ItemID, out[0].ID)
+	return out, all - from, mapErr(err)
 }
