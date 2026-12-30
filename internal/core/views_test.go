@@ -287,7 +287,10 @@ func TestBucketContentsHoldEveryTicket(t *testing.T) {
 	}
 	seen := map[int64]bool{}
 	for _, it := range groups[0].Items {
-		seen[it.ID] = len(it.Labels) == 1
+		if !slices.Equal(it.Labels, []string{"kept"}) {
+			t.Fatalf("ticket %s has labels %v", it.Identifier, it.Labels)
+		}
+		seen[it.ID] = true
 	}
 	if len(groups) != 1 || len(groups[0].Items) != 520 || len(seen) != 520 {
 		t.Fatalf("%d groups, %d items, %d distinct", len(groups), len(groups[0].Items), len(seen))

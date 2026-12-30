@@ -17,21 +17,13 @@ type Team struct {
 	CreatedAt   int64  `json:"createdAt"`
 }
 
-const teamColumns = `id, name, short_code, avatar, description, next_number,
-	archived_at, created_at`
+const teamColumns = `id, name, short_code, coalesce(avatar, ''), coalesce(description, ''), next_number,
+	coalesce(archived_at, 0), created_at`
 
 func scanTeam(row scanner) (Team, error) {
 	var t Team
-	var archived sql.NullInt64
-	var avatar, description sql.NullString
-	err := row.Scan(&t.ID, &t.Name, &t.ShortCode, &avatar, &description,
-		&t.NextNumber, &archived, &t.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Team{}, ErrNotFound
-	}
-	t.ArchivedAt = num(archived)
-	t.Avatar, t.Description = text(avatar), text(description)
-	return t, err
+	err := row.Scan(&t.ID, &t.Name, &t.ShortCode, &t.Avatar, &t.Description, &t.NextNumber, &t.ArchivedAt, &t.CreatedAt)
+	return t, rowError(err)
 }
 
 func CreateTeam(ctx context.Context, q Q, t Team) (int64, error) {
@@ -84,10 +76,7 @@ func NextItemNumber(ctx context.Context, q Q, teamID int64) (int64, error) {
 	err := q.QueryRowContext(ctx,
 		`UPDATE teams SET next_number = next_number + 1 WHERE id = ? RETURNING next_number - 1`,
 		teamID).Scan(&n)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrNotFound
-	}
-	return n, err
+	return n, rowError(err)
 }
 
 type Member struct {

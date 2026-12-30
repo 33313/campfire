@@ -64,9 +64,17 @@ func publicUser(u store.User) *User {
 }
 
 func userFor(a Actor, u store.User) *User {
-	out := publicUser(u)
-	if a.IsAdmin || a.UserID == u.ID {
-		on := u.TOTPSecret != ""
+	return withTOTP(a, publicUser(u), u.TOTPSecret != "")
+}
+
+func directoryUser(a Actor, u store.DirectoryUser) *User {
+	out := publicUser(u.User)
+	out.Teams, out.LastSeenAt, out.LastLoginAt = u.Teams, u.LastSeenAt, u.LastLoginAt
+	return withTOTP(a, out, u.TOTPEnabled)
+}
+
+func withTOTP(a Actor, out *User, on bool) *User {
+	if a.IsAdmin || a.UserID == out.ID {
 		out.HasTOTP = &on
 	}
 	return out

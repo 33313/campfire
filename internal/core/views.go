@@ -147,21 +147,11 @@ func (s *Service) column(ctx context.Context, teamID int64, st store.WorkState, 
 		loaded.Count = max(loaded.Count, min(reach, loaded.Count+limit))
 	}
 	limit = max(limit, loaded.Count)
-	items, next, err := store.ListItems(ctx, s.DB.R, sf, cursor, limit)
+	page, err := s.itemPage(ctx, sf, cursor, limit)
 	if err != nil {
-		return Column{}, mapErr(err)
+		return Column{}, err
 	}
-	if err := store.LoadLabels(ctx, s.DB.R, items); err != nil {
-		return Column{}, mapErr(err)
-	}
-	count, err := store.CountItems(ctx, s.DB.R, sf)
-	if err != nil {
-		return Column{}, mapErr(err)
-	}
-	if items == nil {
-		items = []store.Item{}
-	}
-	return Column{State: st, Items: items, Count: count, Cursor: next}, nil
+	return Column{State: st, Items: page.Items, Count: page.Total, Cursor: page.Cursor}, nil
 }
 
 type Page struct {
@@ -178,11 +168,13 @@ func (s *Service) ListItems(ctx context.Context, a Actor, f Filter, cursor strin
 	if err != nil {
 		return nil, err
 	}
-	items, next, err := store.ListItems(ctx, s.DB.R, sf, cursor, clampLimit(limit))
+	return s.itemPage(ctx, sf, cursor, clampLimit(limit))
+}
+
+func (s *Service) itemPage(ctx context.Context, sf store.ItemFilter, cursor string, limit int) (*Page, error) {
+	sf.WithLabels = true
+	items, next, err := store.ListItems(ctx, s.DB.R, sf, cursor, limit)
 	if err != nil {
-		return nil, mapErr(err)
-	}
-	if err := store.LoadLabels(ctx, s.DB.R, items); err != nil {
 		return nil, mapErr(err)
 	}
 	total, err := store.CountItems(ctx, s.DB.R, sf)
@@ -275,17 +267,10 @@ func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64, d
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	inBucket := store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions}
-	var items []store.Item
-	for cursor, more := "", true; more; more = cursor != "" {
-		page, next, err := store.ListItems(ctx, s.DB.R, inBucket, cursor, 500)
-		if err != nil {
-			return nil, mapErr(err)
-		}
-		if err := store.LoadLabels(ctx, s.DB.R, page); err != nil {
-			return nil, mapErr(err)
-		}
-		items, cursor = append(items, page...), next
+	inBucket := store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions, WithLabels: true}
+	items, _, err := store.ListItems(ctx, s.DB.R, inBucket, "", -1)
+	if err != nil {
+		return nil, mapErr(err)
 	}
 	var groups []TeamGroup
 	index := map[int64]int{}

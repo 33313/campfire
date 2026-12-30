@@ -105,11 +105,15 @@ type Item struct {
 }
 
 const itemColumns = `i.id, i.kind, i.origin_team_id, i.number, i.team_id, i.title, i.description,
-	i.reporter_id, i.assignee_id, i.priority, i.icon, i.color, i.bucket_id, i.state_id, i.planned_end,
-	i.actual_start, i.actual_end, i.reject_reason, i.reject_note, i.rank, i.version,
-	i.created_at, i.updated_at,
-	ot.short_code, t.short_code, s.name, s.role, s.rank_epoch, rep.username, asg.username,
-	b.number, bt.short_code, b.title, b.icon, b.color`
+	i.reporter_id, coalesce(i.assignee_id, 0), i.priority, coalesce(i.icon, ''), coalesce(i.color, ''),
+	coalesce(i.bucket_id, 0), i.state_id, coalesce(i.planned_end, ''), coalesce(i.actual_start, 0),
+	coalesce(i.actual_end, 0), coalesce(i.reject_reason, ''), coalesce(i.reject_note, ''), i.rank, i.version,
+	i.created_at, i.updated_at, ot.short_code || '-' || i.number, t.short_code, s.name, coalesce(s.role, ''),
+	s.rank_epoch, rep.username, coalesce(asg.username, ''), coalesce(bt.short_code || '-' || b.number, ''),
+	coalesce(b.title, ''), coalesce(b.icon, ''), coalesce(b.color, ''), `
+
+const itemLabels = `(SELECT json_group_array(l.name ORDER BY l.name_folded)
+	FROM item_labels il JOIN labels l ON l.id = il.label_id WHERE il.item_id = i.id)`
 
 const itemJoins = `
 	FROM items i
@@ -123,37 +127,16 @@ const itemJoins = `
 
 func scanItem(row scanner) (Item, error) {
 	var it Item
-	var assignee, bucket, actualStart, actualEnd, bucketNumber sql.NullInt64
-	var icon, colour, plannedEnd, reason, note sql.NullString
-	var originCode, stateRole, assigneeName sql.NullString
-	var bucketCode, bucketTitle, bucketIcon, bucketColour sql.NullString
 	err := row.Scan(&it.ID, &it.Kind, &it.OriginTeamID, &it.Number, &it.TeamID, &it.Title,
-		&it.Description, &it.ReporterID, &assignee, &it.Priority, &icon, &colour, &bucket, &it.StateID,
-		&plannedEnd, &actualStart, &actualEnd, &reason, &note, &it.Rank, &it.Version,
-		&it.CreatedAt, &it.UpdatedAt,
-		&originCode, &it.TeamShortCode, &it.StateName, &stateRole, &it.rankEpoch, &it.ReporterName, &assigneeName,
-		&bucketNumber, &bucketCode, &bucketTitle, &bucketIcon, &bucketColour)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Item{}, ErrNotFound
+		&it.Description, &it.ReporterID, &it.AssigneeID, &it.Priority, &it.Icon, &it.Color, &it.BucketID, &it.StateID,
+		&it.PlannedEnd, &it.ActualStart, &it.ActualEnd, &it.RejectReason, &it.RejectNote, &it.Rank, &it.Version,
+		&it.CreatedAt, &it.UpdatedAt, &it.Identifier, &it.TeamShortCode, &it.StateName, &it.StateRole,
+		&it.rankEpoch, &it.ReporterName, &it.AssigneeName, &it.BucketIdentifier, &it.BucketTitle,
+		&it.BucketIcon, &it.BucketColor, (*jsonArray[string])(&it.Labels))
+	if it.BucketIdentifier != "" && it.BucketIcon == "" {
+		it.BucketIcon = DefaultBucketIcon
 	}
-	if err != nil {
-		return Item{}, err
-	}
-	it.AssigneeID, it.BucketID = num(assignee), num(bucket)
-	it.ActualStart, it.ActualEnd = num(actualStart), num(actualEnd)
-	it.Icon, it.Color, it.PlannedEnd = text(icon), text(colour), text(plannedEnd)
-	it.RejectReason, it.RejectNote = text(reason), text(note)
-	it.StateRole, it.AssigneeName = text(stateRole), text(assigneeName)
-	it.Identifier = Identifier(text(originCode), it.Number)
-	if bucketCode.Valid && bucketNumber.Valid {
-		it.BucketIdentifier = Identifier(bucketCode.String, bucketNumber.Int64)
-		it.BucketTitle, it.BucketIcon = text(bucketTitle), text(bucketIcon)
-		it.BucketColor = text(bucketColour)
-		if it.BucketIcon == "" {
-			it.BucketIcon = DefaultBucketIcon
-		}
-	}
-	return it, nil
+	return it, rowError(err)
 }
 
 func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
@@ -188,30 +171,21 @@ func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
 }
 
 func IdentifiersOf(ctx context.Context, q Q, id int64) (item, bucket string, err error) {
-	var code string
-	var number int64
-	var bucketCode sql.NullString
-	var bucketNumber sql.NullInt64
 	err = q.QueryRowContext(ctx, `
-		SELECT ot.short_code, i.number, bt.short_code, b.number FROM items i
+		SELECT ot.short_code || '-' || i.number, coalesce(bt.short_code || '-' || b.number, '') FROM items i
 		JOIN teams ot ON ot.id = i.origin_team_id
 		LEFT JOIN items b ON b.id = CASE i.kind WHEN 'bucket' THEN i.id ELSE i.bucket_id END
 		LEFT JOIN teams bt ON bt.id = b.origin_team_id
-		WHERE i.id = ?`, id).Scan(&code, &number, &bucketCode, &bucketNumber)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", ErrNotFound
-	}
-	if err != nil {
-		return "", "", err
-	}
-	if bucketCode.Valid {
-		bucket = Identifier(bucketCode.String, bucketNumber.Int64)
-	}
-	return Identifier(code, number), bucket, nil
+		WHERE i.id = ?`, id).Scan(&item, &bucket)
+	return item, bucket, rowError(err)
+}
+
+func ItemWithLabels(ctx context.Context, q Q, id int64) (Item, error) {
+	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+itemLabels+itemJoins+` WHERE i.id = ?`, id))
 }
 
 func ItemByID(ctx context.Context, q Q, id int64) (Item, error) {
-	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+itemJoins+` WHERE i.id = ?`, id))
+	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+`NULL`+itemJoins+` WHERE i.id = ?`, id))
 }
 
 func ItemByIdentifier(ctx context.Context, q Q, identifier string) (Item, error) {
@@ -219,14 +193,14 @@ func ItemByIdentifier(ctx context.Context, q Q, identifier string) (Item, error)
 	if !ok {
 		return Item{}, ErrNotFound
 	}
-	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+itemJoins+`
+	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+`NULL`+itemJoins+`
 		WHERE ot.short_code_folded = ? AND i.number = ?`, Fold(code), number))
 }
 
 var ErrConflict = errors.New("the item changed while you were editing it")
 
 func UpdateItem(ctx context.Context, q Q, it *Item) error {
-	res, err := q.ExecContext(ctx, `
+	err := requireCurrentVersion(q.ExecContext(ctx, `
 		UPDATE items SET title = ?, description = ?, assignee_id = ?, priority = ?, icon = ?,
 		                 color = ?, bucket_id = ?, state_id = ?, planned_end = ?, actual_start = ?,
 		                 actual_end = ?, reject_reason = ?, reject_note = ?, rank = ?,
@@ -235,16 +209,9 @@ func UpdateItem(ctx context.Context, q Q, it *Item) error {
 		it.Title, it.Description, null(it.AssigneeID), it.Priority, null(it.Icon),
 		null(it.Color), null(it.BucketID), it.StateID, null(it.PlannedEnd), null(it.ActualStart),
 		null(it.ActualEnd), null(it.RejectReason), null(it.RejectNote), it.Rank,
-		it.TeamID, it.UpdatedAt, it.ID, it.Version)
+		it.TeamID, it.UpdatedAt, it.ID, it.Version))
 	if err != nil {
 		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrConflict
 	}
 	it.Version++
 	return nil
@@ -434,13 +401,18 @@ type ItemFilter struct {
 	BucketsDoneSince int64
 	ThroughID        int64
 	NoDescriptions   bool
+	WithLabels       bool
 }
 
 func (f ItemFilter) columns() string {
+	cols := itemColumns
 	if f.NoDescriptions {
-		return strings.Replace(itemColumns, "i.description", "''", 1)
+		cols = strings.Replace(cols, "i.description", "''", 1)
 	}
-	return itemColumns
+	if f.WithLabels {
+		return cols + itemLabels
+	}
+	return cols + "NULL"
 }
 
 func placeholders(n int) string {
@@ -596,10 +568,10 @@ func BucketProgress(ctx context.Context, q Q, buckets []Item) (map[int64]Progres
 		args = append(args, b.ID)
 	}
 	rows, err := q.QueryContext(ctx, `SELECT i.bucket_id,
- count(*) FILTER (WHERE s.role IN (?,?)),
- count(*) FILTER (WHERE s.role IS NULL OR s.role NOT IN (?,?,?)),
- count(*) FROM items i JOIN work_states s ON s.id=i.state_id
- WHERE i.bucket_id IN (`+placeholders(len(buckets))+`) GROUP BY i.bucket_id`, args...)
+		count(*) FILTER (WHERE s.role IN (?, ?)),
+		count(*) FILTER (WHERE s.role IS NULL OR s.role NOT IN (?, ?, ?)),
+		count(*) FROM items i JOIN work_states s ON s.id = i.state_id
+		WHERE i.bucket_id IN (`+placeholders(len(buckets))+`) GROUP BY i.bucket_id`, args...)
 	if err != nil {
 		return nil, err
 	}

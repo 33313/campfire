@@ -2,8 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 )
 
@@ -43,16 +41,11 @@ func CreateWorkState(ctx context.Context, q Q, s WorkState) (int64, error) {
 
 func scanState(row scanner) (WorkState, error) {
 	var s WorkState
-	var role sql.NullString
-	err := row.Scan(&s.ID, &s.TeamID, &s.Name, &role, &s.Position, &s.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return WorkState{}, ErrNotFound
-	}
-	s.Role = text(role)
-	return s, err
+	err := row.Scan(&s.ID, &s.TeamID, &s.Name, &s.Role, &s.Position, &s.CreatedAt)
+	return s, rowError(err)
 }
 
-const stateColumns = `id, team_id, name, role, position, created_at`
+const stateColumns = `id, team_id, name, coalesce(role, ''), position, created_at`
 
 func WorkStateByID(ctx context.Context, q Q, id int64) (WorkState, error) {
 	return scanState(q.QueryRowContext(ctx, `SELECT `+stateColumns+` FROM work_states WHERE id = ?`, id))

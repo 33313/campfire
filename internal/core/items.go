@@ -220,16 +220,11 @@ type Item struct {
 }
 
 func (s *Service) loadItem(ctx context.Context, q store.Q, id int64) (*Item, error) {
-	it, err := store.ItemByID(ctx, q, id)
+	it, err := store.ItemWithLabels(ctx, q, id)
 	if err != nil {
 		return nil, err
 	}
 	out := &Item{Item: it}
-	items := []store.Item{it}
-	if err := store.LoadLabels(ctx, q, items); err != nil {
-		return nil, err
-	}
-	out.Item = items[0]
 	if out.Relations, err = store.ItemRelations(ctx, q, id); err != nil {
 		return nil, err
 	}
@@ -237,7 +232,7 @@ func (s *Service) loadItem(ctx context.Context, q store.Q, id int64) (*Item, err
 		return nil, err
 	}
 	if it.Kind == store.KindBucket {
-		counts, err := store.BucketProgress(ctx, q, items)
+		counts, err := store.BucketProgress(ctx, q, []store.Item{it})
 		if err != nil {
 			return nil, err
 		}
@@ -246,9 +241,6 @@ func (s *Service) loadItem(ctx context.Context, q store.Q, id int64) (*Item, err
 	}
 	if out.Relations == nil {
 		out.Relations = []store.Relation{}
-	}
-	if out.Labels == nil {
-		out.Labels = []string{}
 	}
 	return out, nil
 }

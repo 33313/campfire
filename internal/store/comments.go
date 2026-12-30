@@ -2,8 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"math"
 	"slices"
 )
@@ -30,10 +28,7 @@ func CommentByID(ctx context.Context, q Q, id int64) (Comment, error) {
 		SELECT c.id, c.item_id, c.author_id, u.username, c.body, c.created_at, c.updated_at
 		FROM comments c JOIN users u ON u.id = c.author_id WHERE c.id = ?`, id).
 		Scan(&c.ID, &c.ItemID, &c.AuthorID, &c.AuthorName, &c.Body, &c.CreatedAt, &c.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Comment{}, ErrNotFound
-	}
-	return c, err
+	return c, rowError(err)
 }
 
 func UpdateComment(ctx context.Context, q Q, id int64, body string, now int64) error {
