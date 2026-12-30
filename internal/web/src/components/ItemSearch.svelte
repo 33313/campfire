@@ -2,13 +2,13 @@
 
   import { api } from "../lib/api.js";
   import { quote } from "../lib/csql.js";
+  import { IDENTIFIER } from "../lib/identifier.js";
 
   let { text = $bindable(""), exclude = [], label = "Related item", placeholder = "",
         invalid = false, onpick } = $props();
 
   const WAIT = 200;
   const LEAST = 2;
-  const IDENT = /^[a-z][a-z0-9]*-\d+$/i;
 
   let input;
   let hits = $state([]);
@@ -26,7 +26,7 @@
   async function look(q) {
     const mine = ++issued;
     const [byId, page] = await Promise.all([
-      IDENT.test(q) ? api.lookupItem(q).catch(() => null) : null,
+      IDENTIFIER.test(q) ? api.lookupItem(q).catch(() => null) : null,
       api.listItems({ csql: `text ~ ${quote(q)}` }, "", 6).catch(() => null),
     ]);
     const found = [byId, ...(page?.items || [])].filter((it, i, all) => it && !exclude.includes(it.id)
