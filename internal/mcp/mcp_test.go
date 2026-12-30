@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -222,6 +224,112 @@ func TestInitializeAndToolsList(t *testing.T) {
 		if tl["description"] == "" || tl["inputSchema"] == nil {
 			t.Fatalf("tool %v is missing a description or a schema", tl["name"])
 		}
+		name := tl["name"].(string)
+		if _, ok := toolHints[name]; !ok {
+			t.Errorf("tool %s has no hints", name)
+		}
+		readOnly := strings.HasPrefix(name, "get_") || strings.HasPrefix(name, "list_") || name == "lookup_item"
+		destructive := strings.HasPrefix(name, "delete_") || strings.HasPrefix(name, "remove_") ||
+			strings.HasPrefix(name, "update_") || name == "bulk_edit_items"
+		hint := tl["annotations"].(map[string]any)
+		if hint["readOnlyHint"] != readOnly || hint["destructiveHint"] != destructive {
+			t.Errorf("tool %s is marked %v", name, hint)
+		}
+	}
+	if len(tools) != len(toolHints) {
+		t.Errorf("%d tools and hints for %d", len(tools), len(toolHints))
+	}
+}
+
+func TestAnAgentReadsTheLogForward(t *testing.T) {
+	h := newHarness(t)
+	for _, title := range []string{"one", "two", "three"} {
+		h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": title})
+	}
+	read := func(args map[string]any) (titles []string, cursor any) {
+		t.Helper()
+		args["teamId"] = h.team.ID
+		page := h.call("get_log", args)
+		for _, raw := range page["events"].([]any) {
+			if e := raw.(map[string]any); e["kind"] == "item.created" {
+				titles = append(titles, e["newValue"].(string))
+			}
+		}
+		return titles, page["cursor"]
+	}
+	if got, _ := read(map[string]any{}); !slices.Equal(got, []string{"three", "two", "one"}) {
+		t.Fatalf("the plain log lists %v", got)
+	}
+	if got, cursor := read(map[string]any{"after": 0}); !slices.Equal(got, []string{"one", "two", "three"}) || cursor != nil {
+		t.Fatalf("the log from the start lists %v, cursor %v", got, cursor)
+	}
+	one := h.call("get_log", map[string]any{"itemId": 1})["events"].([]any)[0].(map[string]any)["seq"]
+	got, cursor := read(map[string]any{"after": one, "limit": 1})
+	if !slices.Equal(got, []string{"two"}) || cursor == nil {
+		t.Fatalf("after the first item the log lists %v, cursor %v", got, cursor)
+	}
+	if got, _ = read(map[string]any{"after": cursor}); !slices.Equal(got, []string{"three"}) {
+		t.Fatalf("from the cursor the log lists %v", got)
+	}
+	if msg := h.callErr("get_log", map[string]any{"teamId": h.team.ID, "after": 1, "before": 2}); !strings.Contains(msg, "not both") {
+		t.Fatalf("both directions gave %q", msg)
+	}
+}
+
+func TestAnAgentsEditCanBeRefusedAsAConflict(t *testing.T) {
+	h := newHarness(t)
+	item := h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "one"})
+	theirs := "By hand."
+	if _, err := h.svc.UpdateItem(context.Background(), h.admin, int64(item["id"].(float64)), core.ItemPatch{Description: &theirs}); err != nil {
+		t.Fatal(err)
+	}
+	edit := map[string]any{"itemId": item["id"], "description": "By an agent.", "version": item["version"]}
+	if msg := h.callErr("update_item", edit); !strings.HasPrefix(msg, "conflict") {
+		t.Fatalf("an edit over a newer one gave %q", msg)
+	}
+	now := h.call("get_item", map[string]any{"itemId": item["id"]})
+	if now["description"] != theirs {
+		t.Fatalf("the refused edit left %q", now["description"])
+	}
+	edit["version"] = now["version"]
+	h.call("update_item", edit)
+	delete(edit, "version")
+	if got := h.call("update_item", edit); got["description"] != "By an agent." {
+		t.Fatalf("an edit without a version left %q", got["description"])
+	}
+}
+
+func TestRepliesSayWhatHappened(t *testing.T) {
+	h := newHarness(t)
+	one := h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "a <b> & c"})
+	two := h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "two"})
+	bucket := h.call("create_item", map[string]any{"kind": "bucket", "teamId": h.team.ID, "title": "v1", "icon": "flame"})
+	related := h.call("add_relation", map[string]any{"itemId": one["id"], "toId": two["id"], "kind": "blocks"})
+	relation := related["relations"].([]any)[0].(map[string]any)["id"]
+	view := h.call("create_saved_view", map[string]any{"teamId": h.team.ID, "name": "mine"})["id"]
+
+	text := func(name string, args map[string]any) string {
+		return textOf(h.rpc("tools/call", map[string]any{"name": name, "arguments": args}, h.token)["result"].(map[string]any))
+	}
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"remove_relation", map[string]any{"relationId": relation}, fmt.Sprintf(`{"relationId":%v,"removed":true}`, relation)},
+		{"delete_saved_view", map[string]any{"viewId": view}, fmt.Sprintf(`{"deleted":true,"viewId":%v}`, view)},
+		{"bulk_edit_items", map[string]any{"itemIds": []int{99}, "field": "priority", "value": 1},
+			`{"changed":[],"refused":[{"itemId":99,"reason":"not found"}]}`},
+		{"get_bucket_contents", map[string]any{"bucketId": bucket["id"]}, `[]`},
+		{"get_bucket_contents", map[string]any{"bucketId": 99}, "not_found: there is no bucket with that id"},
+		{"get_bucket_contents", map[string]any{"bucketId": one["id"]}, "not_found: there is no bucket with that id"},
+	} {
+		if got := text(c.tool, c.args); got != c.want {
+			t.Errorf("%s answered %s, want %s", c.tool, got, c.want)
+		}
+	}
+	if got := text("get_item", map[string]any{"itemId": one["id"]}); !strings.Contains(got, `"title":"a <b> & c"`) {
+		t.Errorf("get_item answered %s", got)
 	}
 }
 

@@ -389,6 +389,12 @@ npx -y mcp-remote https://campfire.example.com/mcp --header "Authorization: Bear
 An agent can't create accounts, change teams or membership, delete items, manage backups or issue
 tokens.
 
+- `update_item` takes the `version` the agent read. If someone has changed the item since, the edit is
+  refused instead of overwriting theirs.
+- `get_log` with `after` returns everything since the last change the agent saw, oldest first.
+- Each tool says whether it only reads or can replace or remove something, so your client can ask you
+  first.
+
 ### Tracking agent changes
 
 Every change an agent makes is logged under your name and the token's, as *marta (agent: laptop)*.
