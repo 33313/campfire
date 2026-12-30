@@ -190,11 +190,12 @@
   }
 
   async function addPullRequest() {
-    const res = await openModal(FormDialog, {
+    const linked = await openModal(FormDialog, {
       title: "Link a pull request", action: "Link",
       fields: [{ name: "url", label: "Pull request URL", type: "url", placeholder: "https://github.com/owner/repo/pull/12" }],
+      submit: ({ url }) => api.addManualPull(item.id, url),
     });
-    if (res?.url?.trim()) await guard(() => api.addManualPull(item.id, res.url));
+    if (linked) await load();
   }
 
   async function pickAssignee() {

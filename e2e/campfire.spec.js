@@ -378,8 +378,7 @@ test("the bucket index menu edits a bucket using its owning team's states", asyn
 
   await card.click({ button: "right" });
   await menu.getByRole("button", { name: "Reject…", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Rejected/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
   await expect(card).toHaveCount(0);
 });
 

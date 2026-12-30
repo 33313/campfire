@@ -47,6 +47,7 @@
       e.preventDefault();
       active = (active - 1 + matches.length) % matches.length;
     } else if (e.key === "Escape") {
+      e.stopPropagation();
       shut();
     } else if (e.key === "Backspace" && !draft && labels.length) {
       onremove(labels[labels.length - 1]);

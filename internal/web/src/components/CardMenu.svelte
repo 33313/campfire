@@ -87,7 +87,8 @@
     if (await fn()) onapplied();
   }
 
-  const reject = () => run(() => moveMany(picked, workStates, (s) => s.role === "rejected"));
+  const reject = () => run(() => moveMany(picked, workStates, (s) => s.role === "rejected",
+    one ? target.identifier : ""));
   function apply(value) {
     const { field } = SUBS[sub.name];
     run(() => applyToAll(picked, field, value));

@@ -43,7 +43,7 @@
   }
 
   async function newAccount() {
-    const res = await openModal(FormDialog, {
+    const created = await openModal(FormDialog, {
       title: "New account", action: "Create",
       fields: [
         { name: "username", label: "Username" },
@@ -51,9 +51,9 @@
         { name: "contact", label: "Contact — optional" },
         { name: "isAdmin", label: "Instance administrator", type: "checkbox", value: false },
       ],
+      submit: api.createUser,
     });
-    if (!res) return;
-    try { await api.createUser(res); await people.refresh(); } catch (err) { failure(err); }
+    if (created) await people.refresh();
   }
 
   async function resetTotp(u) {
