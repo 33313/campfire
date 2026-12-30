@@ -250,9 +250,44 @@ func UpdateItem(ctx context.Context, q Q, it *Item) error {
 	return nil
 }
 
+func SetDescription(ctx context.Context, q Q, id int64, description string) error {
+	_, err := q.ExecContext(ctx, `UPDATE items SET description=? WHERE id=?`, description, id)
+	return err
+}
+
 func DeleteItem(ctx context.Context, q Q, id int64) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM items WHERE id = ?`, id)
 	return err
+}
+
+func BucketsTitled(ctx context.Context, q Q, title string) (ids []int64, identifiers []string, err error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT i.id, ot.short_code || '-' || i.number, i.title FROM items i
+		JOIN teams ot ON ot.id = i.origin_team_id
+		WHERE i.kind = 'bucket'`)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var identifier, found string
+		if err := rows.Scan(&id, &identifier, &found); err != nil {
+			return nil, nil, err
+		}
+		if Fold(found) == Fold(title) {
+			ids, identifiers = append(ids, id), append(identifiers, identifier)
+		}
+	}
+	return ids, identifiers, rows.Err()
+}
+
+func ParticipatingBuckets(ctx context.Context, q Q, teamID int64) ([]int64, error) {
+	return idsOf(ctx, q, `
+		SELECT id FROM items WHERE kind = 'bucket' AND team_id = ?
+		UNION
+		SELECT DISTINCT t.bucket_id FROM items t
+		WHERE t.team_id = ? AND t.bucket_id IS NOT NULL`, teamID, teamID)
 }
 
 func BucketImpact(ctx context.Context, q Q, bucketID int64) (items, teams int, err error) {

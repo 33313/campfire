@@ -34,6 +34,11 @@ func ReserveImage(ctx context.Context, q Q, uploaderID int64, kind string, now i
 	return id, nil
 }
 
+func DeletePendingImage(ctx context.Context, q Q, id int64) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM media WHERE id=? AND legacy=1 AND status='pending'`, id)
+	return err
+}
+
 type MediaStream struct {
 	ContentType string
 	Reader      *io.SectionReader

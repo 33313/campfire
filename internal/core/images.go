@@ -41,7 +41,7 @@ func (s *Service) UploadImage(ctx context.Context, a Actor, body io.Reader, max 
 		return 0, mapErr(err)
 	}
 	if err := s.UploadMedia(ctx, a, id, stream, max, 0); err != nil {
-		s.DB.W.Exec(`DELETE FROM media WHERE id=? AND legacy=1 AND status='pending'`, id)
+		store.DeletePendingImage(context.Background(), s.DB.W, id)
 		return 0, err
 	}
 	return id, nil

@@ -22,7 +22,7 @@ func notification(e store.Event) stream.Notification {
 func (s *Server) Publish(e store.Event) { s.bus.Publish(notification(e)) }
 
 func (s *Server) Announce(field string) {
-	s.bus.Publish(stream.Notification{Kind: "instance.status", Field: field})
+	s.bus.Publish(stream.Notification{Kind: store.EvInstanceStatus, Field: field})
 }
 
 func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {

@@ -24,12 +24,7 @@ func (r resolver) Me() int64      { return r.me }
 func (r resolver) Now() time.Time { return r.now }
 
 func (r resolver) StateExists(name string) bool {
-	if r.stored {
-		return true
-	}
-	var one int
-	return r.q.QueryRowContext(r.ctx,
-		`SELECT 1 FROM work_states WHERE name_folded = ? LIMIT 1`, store.Fold(name)).Scan(&one) == nil
+	return r.stored || store.StateNameExists(r.ctx, r.q, name)
 }
 
 func (r resolver) Resolve(field, name string) (int64, error) {
@@ -50,10 +45,8 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 		if t, err := store.TeamByCode(r.ctx, r.q, name); err == nil {
 			return t.ID, nil
 		}
-		var id int64
-		if r.q.QueryRowContext(r.ctx, `SELECT id FROM teams WHERE name_folded = ?`,
-			store.Fold(name)).Scan(&id) == nil {
-			return id, nil
+		if t, err := store.TeamByName(r.ctx, r.q, name); err == nil {
+			return t.ID, nil
 		}
 		return 0, fmt.Errorf("no team has the code or name %q", name)
 	case "bucket":
@@ -67,35 +60,15 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 			}
 			return it.ID, nil
 		}
-		rows, err := r.q.QueryContext(r.ctx, `
-			SELECT i.id, ot.short_code || '-' || i.number, i.title FROM items i
-			JOIN teams ot ON ot.id = i.origin_team_id
-			WHERE i.kind = 'bucket'`)
+		ids, found, err := store.BucketsTitled(r.ctx, r.q, name)
 		if err != nil {
-			return 0, err
-		}
-		defer rows.Close()
-		var id int64
-		var found []string
-		for rows.Next() {
-			var bid int64
-			var ident, title string
-			if err := rows.Scan(&bid, &ident, &title); err != nil {
-				return 0, err
-			}
-			if store.Fold(title) == store.Fold(name) {
-				id = bid
-				found = append(found, ident)
-			}
-		}
-		if err := rows.Err(); err != nil {
 			return 0, err
 		}
 		switch len(found) {
 		case 0:
 			return 0, fmt.Errorf("no bucket is called %q", name)
 		case 1:
-			return id, nil
+			return ids[0], nil
 		}
 		return 0, fmt.Errorf("%d buckets are called %q (%s); use the identifier",
 			len(found), name, strings.Join(found, ", "))

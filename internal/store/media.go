@@ -86,6 +86,149 @@ func MediaID(ctx context.Context, q Q, identifier, name string) (int64, error) {
 	return id, err
 }
 
+func ReserveMedia(ctx context.Context, q Q, it Item, uploaderID int64, filename, key string, now int64) (int64, error) {
+	var id int64
+	err := q.QueryRowContext(ctx, `INSERT INTO media (item_id,uploader_id,filename,content_type,size,status,created_at,touched,owner,request_key)
+		SELECT ?,?,?,'',0,'pending',?,?,?,nullif(?,'') WHERE NOT EXISTS (SELECT 1 FROM legacy_media_items l JOIN media m ON m.id=l.media_id
+		WHERE l.item_id=? AND m.filename=?) ON CONFLICT DO NOTHING RETURNING id`,
+		it.ID, uploaderID, filename, now, now, it.Identifier, key, it.ID, filename).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrConflict
+	}
+	return id, err
+}
+
+func MediaByKey(ctx context.Context, q Q, itemID, uploaderID int64, key string) (id int64, filename, status string, err error) {
+	err = q.QueryRowContext(ctx, `SELECT id,filename,status FROM media WHERE item_id=? AND uploader_id=? AND request_key=?`,
+		itemID, uploaderID, key).Scan(&id, &filename, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return id, filename, status, err
+}
+
+type MediaFilter struct {
+	ItemID       int64
+	UploaderID   int64
+	AllUploaders bool
+}
+
+func (f MediaFilter) where() (string, []any) {
+	if f.ItemID == 0 {
+		return `status!='deleted' AND item_id IS NULL AND (uploader_id=? OR ?) AND NOT EXISTS
+			(SELECT 1 FROM legacy_media_items l WHERE l.media_id=media.id)`, []any{f.UploaderID, f.AllUploaders}
+	}
+	return `status!='deleted' AND (item_id=? OR id IN (SELECT media_id FROM legacy_media_items WHERE item_id=?))`,
+		[]any{f.ItemID, f.ItemID}
+}
+
+func CountMedia(ctx context.Context, q Q, f MediaFilter) (int, error) {
+	filter, args := f.where()
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT count(*) FROM media WHERE `+filter, args...).Scan(&n)
+	return n, err
+}
+
+func MediaIDs(ctx context.Context, q Q, f MediaFilter, after int64) ([]int64, error) {
+	filter, args := f.where()
+	return idsOf(ctx, q, `SELECT id FROM media WHERE `+filter+` AND id>? ORDER BY id LIMIT 50`, append(args, after)...)
+}
+
+func OpenMedia(ctx context.Context, q Q, id int64) (MediaStream, error) {
+	var out MediaStream
+	var size int64
+	err := q.QueryRowContext(ctx, `SELECT content_type,size FROM media WHERE id=? AND status='ready'`, id).Scan(&out.ContentType, &size)
+	if errors.Is(err, sql.ErrNoRows) {
+		return MediaStream{}, ErrNotFound
+	}
+	out.Reader = MediaReader(ctx, q, id, size)
+	return out, err
+}
+
+func DeleteMedia(ctx context.Context, q Q, id int64) error {
+	if _, err := q.ExecContext(ctx, `UPDATE media SET status='deleted',digest=NULL WHERE id=?`, id); err != nil {
+		return err
+	}
+	return deleteChunks(ctx, q, id)
+}
+
+func deleteChunks(ctx context.Context, q Q, id int64) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id=?`, id)
+	return err
+}
+
+type MediaItem struct {
+	ItemID int64
+	TeamID int64
+}
+
+func LegacyMediaItems(ctx context.Context, q Q, mediaID int64) ([]MediaItem, error) {
+	rows, err := q.QueryContext(ctx, `SELECT i.id,i.team_id FROM legacy_media_items l JOIN items i ON l.item_id=i.id WHERE l.media_id=?`, mediaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MediaItem
+	for rows.Next() {
+		var it MediaItem
+		if err := rows.Scan(&it.ItemID, &it.TeamID); err != nil {
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
+func StartUpload(ctx context.Context, q Q, id, now int64) (attempt int64, err error) {
+	err = q.QueryRowContext(ctx, `UPDATE media SET attempt=attempt+1,touched=?,status='pending'
+		WHERE id=? AND status IN ('pending','missing') RETURNING attempt`, now, id).Scan(&attempt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrConflict
+	}
+	if err != nil {
+		return 0, err
+	}
+	return attempt, deleteChunks(ctx, q, id)
+}
+
+func TouchUpload(ctx context.Context, q Q, id, attempt, now int64) error {
+	return mustChange(q.ExecContext(ctx, `UPDATE media SET touched=? WHERE id=? AND attempt=? AND status='pending'`, now, id, attempt))
+}
+
+func AbandonUpload(ctx context.Context, q Q, id, attempt int64) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id=? AND EXISTS
+		(SELECT 1 FROM media WHERE id=? AND attempt=? AND status='pending')`, id, id, attempt)
+	return err
+}
+
+func MediaDigest(ctx context.Context, q Q, id int64) (string, error) {
+	var digest sql.NullString
+	err := q.QueryRowContext(ctx, `SELECT digest FROM media WHERE id=?`, id).Scan(&digest)
+	return text(digest), err
+}
+
+func FinishUpload(ctx context.Context, q Q, m Medium, attempt int64, digest string) error {
+	return mustChange(q.ExecContext(ctx, `UPDATE media SET status='ready',size=?,content_type=?,digest=?
+		WHERE id=? AND status='pending' AND attempt=? AND coalesce(item_id,0)=?`, m.Size, m.ContentType, digest, m.ID, attempt, m.ItemID))
+}
+
+func mustChange(res sql.Result, err error) error {
+	ok, err := changed(res, err)
+	if err == nil && !ok {
+		return ErrConflict
+	}
+	return err
+}
+
+func ExpireUploads(ctx context.Context, q Q, before int64) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id IN
+		(SELECT id FROM media WHERE status='pending' AND touched<?)`, before); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx, `UPDATE media SET status='missing' WHERE status='pending' AND touched<?`, before)
+	return err
+}
+
 var mediaPath = regexp.MustCompile(`/api/images/([0-9]+)\b|/([a-zA-Z0-9]+-[0-9]+)/media/([a-zA-Z0-9._-]+)`)
 
 func SyncMedia(ctx context.Context, q Q, item, comment int64, body string) ([]int64, error) {
