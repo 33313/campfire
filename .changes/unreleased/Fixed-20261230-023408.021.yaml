@@ -1,3 +1,0 @@
-kind: Fixed
-body: Clicking outside a dialog no longer discards what you typed in it, and a form the server refuses stays open with your text. Enter submits a dialog, except in a box for several lines.
-time: 2026-12-30T02:34:08.021895042+01:00
