@@ -17,6 +17,12 @@ export function loadedOf(columns, landed) {
   return out;
 }
 
+export function firstPages(columns) {
+  for (const column of columns) {
+    if (column.items.length > PAGE) { column.items.length = PAGE; column.cursor = ""; }
+  }
+}
+
 export function dropOlderCopies(columns) {
   const newest = new Map();
   for (const column of columns) for (const item of column.items || []) {
