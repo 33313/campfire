@@ -401,7 +401,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           mux,
+		Handler:           web.Secure(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
