@@ -408,6 +408,8 @@ into `dist/`.
   any comment in Go, JS, Svelte, CSS, HTML, SQL, shell, YAML and Dockerfile files. Directives and
   tool config are allowed (`//go:embed`, `svelte-ignore`, `eslint-disable`, a shebang), and so is a
   comment on the line after an `ast-grep-ignore` comment.
+- `npm run vulnerabilities` lists the known vulnerabilities in the client's packages (`npm audit`) and in
+  the Go server, its modules and the installed Go version (`govulncheck`). It needs a network connection.
 
 `npm ci` points git at `.githooks`: a commit runs gofmt, the comment lint, vet and the unit tests,
 except for a change to words alone. `--no-verify` skips them once.
