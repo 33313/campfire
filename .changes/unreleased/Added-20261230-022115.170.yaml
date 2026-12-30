@@ -1,3 +1,0 @@
-kind: Added
-body: Agent tokens are now access tokens, and scripts can use them for the HTTP API, whether MCP is on or off. A token acts as its user, with the same limits as an agent.
-time: 2026-12-30T02:21:15.170285927+01:00

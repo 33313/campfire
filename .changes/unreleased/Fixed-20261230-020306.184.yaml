@@ -1,3 +1,0 @@
-kind: Fixed
-body: The audit log now records rotated webhook secrets, theme changes, snapshot actions, data moves and installed updates.
-time: 2026-12-30T02:03:06.184899435+01:00

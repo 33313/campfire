@@ -1,3 +1,0 @@
-kind: Fixed
-body: Going back to the board or backlog from a ticket returns to the same filter, loaded rows and scroll position, and a ticket opened from the backlog no longer reloads the whole app.
-time: 2026-12-30T01:48:28.806844167+01:00

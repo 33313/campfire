@@ -1,3 +1,0 @@
-kind: Fixed
-body: Two items show "relates to" once, even when it was added from both. Adding a label twice, removing one that isn't there, or archiving a team that is already archived no longer adds a line to the log, and a team or user that doesn't exist is reported as missing.
-time: 2026-12-30T01:55:26.285670302+01:00

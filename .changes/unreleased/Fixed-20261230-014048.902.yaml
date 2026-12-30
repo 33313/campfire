@@ -1,3 +1,0 @@
-kind: Fixed
-body: Archived teams no longer accept new tickets or buckets, and a planned end must be a date that exists. Team and work state names are limited to 60 characters. Longer names that already exist keep working.
-time: 2026-12-30T01:40:48.902835806+01:00

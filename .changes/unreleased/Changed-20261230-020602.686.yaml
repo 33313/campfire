@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Agent tools: an edit can be refused if the item changed since the agent read it, the log can be read forward from the last change seen, every tool is marked as read-only or destructive, and replies are shorter and say what happened.'
-time: 2026-12-30T02:06:02.686133445+01:00
