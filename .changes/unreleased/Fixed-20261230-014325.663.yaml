@@ -1,3 +1,0 @@
-kind: Fixed
-body: Pressing Escape during a drag on the backlog keeps the rows selected, as it does on the board.
-time: 2026-12-30T01:43:25.663663409+01:00

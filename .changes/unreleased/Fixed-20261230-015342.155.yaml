@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'The list of snapshots opens quickly however many there are and however large they get. Each one is checked once in the background, and again if its files change. The integrity check at startup and every hour no longer slows down with uploads: it checks the records and reads uploads 256MB an hour. `campfire check` still checks everything.'
-time: 2026-12-30T01:53:42.155126569+01:00

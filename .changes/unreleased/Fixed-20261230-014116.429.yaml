@@ -1,3 +1,0 @@
-kind: Fixed
-body: Dropping a row on the backlog keeps the rows you had loaded and your place in the list. A long backlog now also updates live after you load more of it, instead of asking you to refresh.
-time: 2026-12-30T01:41:16.429046357+01:00
