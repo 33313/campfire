@@ -394,7 +394,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	mux.Handle("/api/", apiServer)
 	if cfg.MCP.Enabled {
 		mux.Handle("/mcp", mcp.New(svc, buildVersion()))
-		log.Print("agent interface (MCP) on /mcp, authenticated by agent token")
+		log.Print("agent interface (MCP) on /mcp, authenticated by access token")
 	} else {
 		log.Print("agent interface (MCP) is off; enable it in the configuration file")
 	}

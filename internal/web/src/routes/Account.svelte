@@ -53,9 +53,9 @@
 
   async function issueToken() {
     const res = await openModal(FormDialog, {
-      title: "Issue an agent token", action: "Issue",
+      title: "Issue an access token", action: "Issue",
       fields: [{ name: "name", label: "Name", placeholder: "laptop" }],
-      explain: "Agent changes are logged under this name.",
+      explain: "Changes made with the token are logged under this name.",
     });
     if (!res) return;
     guard(async () => {
@@ -129,11 +129,11 @@
   </ScreenHeader>
 
   <div class="body"><div class="manage split">
-    <Section title="Agent tokens" sub="{tokens.length} active">
+    <Section title="Access tokens" sub="{tokens.length} active">
       {#snippet children()}
         <p class="explain">
-          An agent acts as you, with your current permissions. It cannot create accounts,
-          change teams, delete anything, or issue tokens.
+          For agents and scripts. A token acts as you, with your current permissions. It cannot
+          create accounts, change teams, delete tickets or comments, or issue tokens.
         </p>
         <button class="btn small" style="margin:10px 0" onclick={issueToken}>Issue a token</button>
         <table class="table">

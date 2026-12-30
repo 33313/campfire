@@ -21,7 +21,7 @@ Campfire is a free, self-hosted work tracker. Each team shares a kanban board.
 | Term | Definition |
 |---|---|
 | Agent | A program acting on a user's behalf. |
-| Agent token | A revocable credential that identifies an agent and its user. |
+| Access token | A revocable credential for an agent or script, which acts as the user who issued it. |
 | Backlog | A team's default-state view. The web client shows tickets by default. |
 | Board | A team's work grouped by accepted, intermediate and final states. The web client shows tickets. |
 | Bucket | A milestone that can group tickets from multiple teams. |
@@ -121,7 +121,7 @@ account without 2FA. Record every reset in the audit log, with the administrator
 from the command line.
 
 Instance administrators can deactivate any account but their own, and reactivate it. Deactivating
-MUST end the account's sessions, revoke its agent tokens, and delete the invitations and reset links
+MUST end the account's sessions, revoke its access tokens, and delete the invitations and reset links
 it created or was sent, in one transaction. Every later write by that user is refused. Their work,
 history, assignments and team membership stay visible. A deactivated user can't be assigned to
 another item, added to a team or sent a reset link. Reactivating restores neither tokens nor links.
@@ -485,7 +485,7 @@ the log line. Conflict and size errors name the field or the limit in plain word
 
 ### 12.1 Transport
 
-Use same-origin server-sent events at `/api/stream` with the HTTP API's authentication.
+Use same-origin server-sent events at `/api/stream`, authenticated by the session cookie.
 
 ### 12.2 Resume
 
@@ -597,13 +597,16 @@ cloud-synchronised folders are unsupported for the live database.
 - Instance administrators can verify or restore a listed snapshot from the browser. Confirm
   the recovery point and any missing files before replacing data. Prepare and validate the
   restored database separately, keep the previous database and restart the service. Invalidate
-  browser sessions, one-time links and agent tokens on browser restore.
+  browser sessions, one-time links and access tokens on browser restore.
 - Provide a restore command for snapshots and replicas. Exercise restore in continuous integration.
 - Check the integrity of records at startup and periodically. Refuse startup on corruption. Read
   uploads periodically in parts of a fixed size, so no check grows with them. Report recovery
   instructions with the latest snapshot when available.
 
-## 14. Agent interface (MCP)
+## 14. Agents and scripts
+
+Agents use MCP and scripts use the HTTP API. Both authenticate with an access token and have the same
+limits.
 
 ### 14.1 Relationship to the HTTP API
 
@@ -622,8 +625,12 @@ says how many and how to get them.
 ### 14.2 Transport and authentication
 
 Serve stateless JSON-RPC requests over HTTP POST at `/mcp` on the same origin and process as the
-client. Authenticate each request with a bearer agent token. The app's HTTP API uses session
-cookies.
+client. Authenticate each request with an access token, sent as a bearer token.
+
+The HTTP API takes a session cookie or an access token. A request that carries an access token MUST
+be handled as that token's, even with a session cookie, and refused if the token is unknown or
+revoked. A bearer value that doesn't have the form of an access token is ignored, because a proxy may
+add its own.
 
 Users issue and revoke their own named tokens. Instance administrators can revoke any token.
 Store the token hash, name, creation time and last use. Resolve the user's current permissions
@@ -631,7 +638,8 @@ on each call. Revocation MUST take effect on the next call.
 
 ### 14.3 What is exposed
 
-Agents can:
+Over the HTTP API, an access token MUST work only for operations marked `x-agent: true`, so an agent
+and a script can do the same things. They can:
 
 - Read teams, members, users, work states, labels, boards, backlogs, buckets, items, impact and logs.
 - Create, edit, move and rank items; clone and split tickets; apply bulk edits.
@@ -644,15 +652,16 @@ or comments, backup or restore.
 
 ### 14.4 Attribution
 
-Record the user as actor. Store the agent token ID in a separate event column that is empty
-for session actions. The log can filter to agent actions. History shows the token name alongside
-the user.
+Record the user as actor. Store the access token ID in a separate event column that is empty
+for session actions. The log can filter to agent actions, which include those of scripts. History
+shows the token name alongside the user.
 
 ### 14.5 Live updates
 
-MCP is request and response only. Agents read the audit log forward from their last sequence number.
+MCP is request and response only, and access tokens don't open the live stream. Agents and scripts
+read the audit log forward from their last sequence number.
 
 ### 14.6 Enabling and defaults
 
-`mcp.enabled` defaults to false. While disabled, the server MUST NOT expose the MCP endpoint
-or accept agent tokens for authentication.
+`mcp.enabled` defaults to false. While disabled, the server MUST NOT expose the MCP endpoint.
+Access tokens work for the HTTP API either way.

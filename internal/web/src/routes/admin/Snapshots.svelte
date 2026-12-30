@@ -63,7 +63,7 @@
       if (!restore) return;
       const lines = [
         "All teams, items, accounts and files will return to this date. Campfire keeps a separate copy of the current database on the server.",
-        "Everyone will need to sign in again with their credentials from that date. Agent tokens, invites and password reset links will stop working.",
+        "Everyone will need to sign in again with their credentials from that date. Access tokens, invites and password reset links will stop working.",
       ];
       if (missing.length) lines.unshift(`${plural(missing.length, "file")} cannot be recovered. The affected media IDs are ${missing.join(", ")}.`);
       if (!await openModal(ConfirmDialog, {

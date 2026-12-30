@@ -34,7 +34,7 @@
         + (status.lastSnapshot ? ` · last ${ago(micros(status.lastSnapshot))}` : "") },
     { label: "Point-in-time recovery", on: status.replica, tab: "backup",
       note: status.replica ? "on" : "off" },
-    { label: "Agent tokens", on: status.agentTokens > 0, tab: "integrations",
+    { label: "Access tokens", on: status.agentTokens > 0, tab: "integrations",
       note: `${status.agentTokens} active` },
     { label: "Pull requests", on: status.forges > 0, tab: "integrations",
       note: status.forges ? plural(status.forges, "forge") : "no forge" },
