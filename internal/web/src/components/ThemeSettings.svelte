@@ -2,7 +2,7 @@
   import { api } from "../lib/api.js";
   import { choices, loadThemes, themeState } from "../lib/themes.svelte.js";
   import { failure, openModal } from "../lib/ui.svelte.js";
-  import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
+  import { confirmed } from "../lib/confirm.js";
   import ThemeDialog from "../dialogs/ThemeDialog.svelte";
   import Section from "./Section.svelte";
 
@@ -38,10 +38,9 @@
   }
 
   async function remove(theme) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `Delete ${theme.name}`,
+    const ok = await confirmed({
+      title: `Delete ${theme.name}?`,
       lines: ["If this theme is selected, the default theme takes its place."],
-      consequence: "Cannot be undone", action: "Delete",
     });
     if (ok) await save(selected === `${scope}:${theme.key}` ? (scope === "instance" ? "campfire" : "") : selected,
       settings.themes.filter((t) => t.key !== theme.key));

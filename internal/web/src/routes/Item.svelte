@@ -7,6 +7,7 @@
   import { onNotify, touches } from "../lib/stream.svelte.js";
   import { nameTab } from "../lib/tab.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
+  import { confirmed } from "../lib/confirm.js";
   import { copy } from "../lib/clipboard.js";
   import { FIND, assigneeOptions, priorityOptions } from "../lib/options.js";
   import { when, plural } from "../lib/format.js";
@@ -42,7 +43,6 @@
   import TeamMark from "../components/TeamMark.svelte";
   import RelationDialog from "../dialogs/RelationDialog.svelte";
   import FormDialog from "../dialogs/FormDialog.svelte";
-  import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
   import IconPicker from "../components/IconPicker.svelte";
 
   let { identifier = null, bucketId = null } = $props();
@@ -157,14 +157,12 @@
 
   async function removeBucket() {
     const impact = await api.getItemImpact(item.id);
-    const ok = await openModal(ConfirmDialog, {
-      title: `Delete ${item.identifier} — ${item.title}`,
-      lines: ["The identifier is never reissued.",
-        `${plural(impact.items, "ticket")} across ${plural(impact.teams, "team")} lose their ` +
-          "bucket."],
-      counts: [{ value: impact.items, label: "items" }, { value: impact.teams, label: "teams" }],
+    const ok = await confirmed({
+      title: `Delete ${item.identifier}, ${item.title}?`,
+      lines: ["The bucket is deleted with its comments. Its tickets stay, without a bucket.",
+        "The identifier is never reissued."],
+      counts: [{ value: impact.items, label: "tickets" }, { value: impact.teams, label: "teams" }],
       confirmWord: item.identifier,
-      consequence: "Cannot be undone",
     });
     if (!ok) return;
     try {
@@ -175,11 +173,10 @@
   }
 
   async function removeContent(it) {
-    const ok = await openModal(ConfirmDialog, {
-      title: "Remove from bucket",
-      lines: [`Remove ${it.identifier} from ${item.title}?`],
-      consequence: "Recorded on the ticket",
-      action: "Remove",
+    const ok = await confirmed({
+      title: `Remove ${it.identifier} from ${item.title}?`,
+      lines: ["The ticket itself stays. Anyone who can edit it can put it back."],
+      reversible: true, action: "Remove",
     });
     if (ok) guard(() => mediaWrites.updateItem(it.id, { bucketId: 0 }));
   }
@@ -237,7 +234,8 @@
   }
 
   async function deleteComment(c) {
-    if (await openModal(ConfirmDialog, { title: "Delete comment?", consequence: "Deletion is permanent." })) {
+    const who = c.authorId === app.user.id ? "your" : `${c.authorName}'s`;
+    if (await confirmed({ title: `Delete ${who} comment?`, lines: ["It disappears for everyone."] })) {
       await guard(() => mediaWrites.deleteComment(c.id));
     }
   }

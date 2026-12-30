@@ -181,7 +181,9 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
   it to the trigger on closing, or next to where the trigger was. The upload panel stays usable.
   A click outside closes a dialog only while nothing in it has changed. Escape always closes it.
   Enter in a single-line field presses the main button. The footer says what that button will do.
-- **Destructive dialogs:** use a 1px `alert` edge and state the consequence in the footer.
+- **Confirmations:** follow the [rule on when to ask](SPEC.md#52-roles). Use a 1px `alert` edge. The
+  title is a question, the body says what will happen, the footer says whether it can be undone and
+  the button repeats the verb.
 - **Menus and suggestions:** use `surface` with a 1px `border-strong` edge.
 
 ---

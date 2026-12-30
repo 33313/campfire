@@ -2,7 +2,8 @@
   import Dialog from "../components/Dialog.svelte";
 
   let { title, lines = [], counts = null, confirmWord = null, filenames = [], cancel = "Cancel",
-        consequence = "Permanent", action = "Delete", close } = $props();
+        reversible = false, consequence = reversible ? "Can be undone" : "Can't be undone",
+        action = "Delete", close } = $props();
 
   let typed = $state("");
   let wrong = $state(false);

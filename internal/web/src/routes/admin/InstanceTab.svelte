@@ -1,10 +1,10 @@
 <script>
   import { api } from "../../lib/api.js";
   import { liveData } from "../../lib/live.svelte.js";
-  import { openModal, failure, toast } from "../../lib/ui.svelte.js";
+  import { failure, toast } from "../../lib/ui.svelte.js";
+  import { confirmed } from "../../lib/confirm.js";
   import { when, ago, plural } from "../../lib/format.js";
   import Section from "../../components/Section.svelte";
-  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
 
   let { active, ready, updates = $bindable(), onpick } = $props();
 
@@ -46,10 +46,10 @@
   async function installUpdate() {
     const current = updates.current;
     const version = updates.latest.version;
-    const ok = await openModal(ConfirmDialog, {
-      title: `Update to ${version}`,
-      lines: ["Downloads and verifies the release, then restarts Campfire."],
-      consequence: "Everyone is disconnected during the restart", action: "Update",
+    const ok = await confirmed({
+      title: `Update Campfire to ${version}?`,
+      lines: ["Downloads and verifies the release, then restarts Campfire. Everyone is disconnected during the restart."],
+      consequence: "Restarts Campfire", action: "Update",
     });
     if (!ok) return;
     updating = true;
@@ -87,11 +87,11 @@
   async function moveData(e) {
     e.preventDefault();
     const to = moveTo.trim();
-    const ok = await openModal(ConfirmDialog, {
-      title: `Move the data to ${to}`,
-      lines: [`Moves the database${data.movesSnapshots ? " and its snapshots" : ""} and restarts the server.`,
+    const ok = await confirmed({
+      title: `Move the data to ${to}?`,
+      lines: [`Moves the database${data.movesSnapshots ? " and its snapshots" : ""}, then restarts Campfire. Everyone is disconnected during the restart.`,
         `The old files in ${data.directory} are kept. Delete them once everything works.`],
-      consequence: "Everyone is disconnected for a moment", action: "Move",
+      consequence: "Restarts Campfire", action: "Move",
     });
     if (!ok) return;
     const was = data.directory;

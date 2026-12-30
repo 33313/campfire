@@ -1,9 +1,9 @@
 <script>
   import Section from "../../components/Section.svelte";
-  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
   import { api } from "../../lib/api.js";
+  import { confirmed } from "../../lib/confirm.js";
   import { closeStream, openStream } from "../../lib/stream.svelte.js";
-  import { failure, openModal, toast } from "../../lib/ui.svelte.js";
+  import { failure, toast } from "../../lib/ui.svelte.js";
   import { plural } from "../../lib/format.js";
 
   let { snapshots, reload, restoring = $bindable("") } = $props();
@@ -43,11 +43,10 @@
   }
 
   async function remove(s) {
-    if (!await openModal(ConfirmDialog, {
+    if (!await confirmed({
       title: `Delete the snapshot from ${taken(s)}?`,
       filenames: [name(s)],
       lines: ["Your current data and other snapshots stay intact."],
-      consequence: "Cannot be undone", action: "Delete",
     })) return;
     busy = "delete";
     try { await api.deleteSnapshot(name(s)); } catch (err) { failure(err); }
@@ -66,7 +65,7 @@
         "Everyone will need to sign in again with their credentials from that date. Access tokens, invites and password reset links will stop working.",
       ];
       if (missing.length) lines.unshift(`${plural(missing.length, "file")} cannot be recovered. The affected media IDs are ${missing.join(", ")}.`);
-      if (!await openModal(ConfirmDialog, {
+      if (!await confirmed({
         title: `Restore Campfire to ${taken(s)}?`, lines, filenames: [name(s)], confirmWord: "RESTORE",
         consequence: "Restarts Campfire", action: missing.length ? "Restore without missing files" : "Restore snapshot",
       })) return;

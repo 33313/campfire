@@ -8,6 +8,7 @@
   import { app, reloadContext } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { announce, openModal, failure } from "../lib/ui.svelte.js";
+  import { confirmed } from "../lib/confirm.js";
   import { FIND, userOptions } from "../lib/options.js";
   import { gapAt } from "../lib/drag.svelte.js";
   import { NAV } from "../lib/icons.js";
@@ -22,7 +23,6 @@
   import ErrorPanel from "../components/ErrorPanel.svelte";
   import PickDialog from "../dialogs/PickDialog.svelte";
   import FormDialog from "../dialogs/FormDialog.svelte";
-  import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
 
   const SECTIONS = [
     { id: "states", label: "Work states" },
@@ -133,17 +133,63 @@
   }
 
   async function addMember() {
-    const picked = await openModal(PickDialog,
-      { title: "Add a member", options: userOptions(), find: FIND.Assignee });
-    if (picked) guard(() => api.setMember(teamId, picked, "member"));
+    const others = userOptions().filter((o) => !members.some((m) => m.userId === o.value));
+    const picked = await openModal(PickDialog, { title: "Add a member", options: others, find: FIND.Assignee });
+    if (!picked) return;
+    const name = others.find((o) => o.value === picked).label;
+    const ok = await confirmed({
+      title: `Add ${name} to ${team.name}?`,
+      lines: [`${name} can then create and edit this team's tickets, buckets and views.`],
+      reversible: true, action: "Add",
+    });
+    if (ok) guard(() => api.setMember(teamId, picked, "member"));
+  }
+
+  async function setRole(m, select) {
+    const role = select.value;
+    const manage = "the team's members, name, picture, description and work states";
+    const ok = await confirmed(role === "admin" ? {
+      title: `Make ${m.username} an administrator of ${team.name}?`,
+      lines: [`${m.username} can then change ${manage}.`],
+      reversible: true, action: "Make administrator",
+    } : {
+      title: `Make ${m.username} a member of ${team.name}?`,
+      lines: [`${m.username} can no longer change ${manage}, but can still create and edit its tickets, buckets and views.`,
+        ...unlessInstanceAdmin(m)],
+      reversible: true, action: "Make member",
+    });
+    if (ok) await guard(() => api.setMember(teamId, m.userId, role));
+    select.value = members.find((x) => x.userId === m.userId)?.role;
+  }
+
+  async function removeMember(m) {
+    const ok = await confirmed({
+      title: `Remove ${m.username} from ${team.name}?`,
+      lines: [`${m.username} can no longer create or edit this team's tickets, buckets and views. Tickets assigned to them stay assigned.`,
+        ...unlessInstanceAdmin(m)],
+      reversible: true, action: "Remove",
+    });
+    if (ok) guard(() => api.removeMember(teamId, m.userId));
+  }
+
+  const unlessInstanceAdmin = (m) => (app.users.find((u) => u.id === m.userId)?.isAdmin
+    ? ["As an instance administrator, they can still do all of this."] : []);
+
+  async function deleteState(s) {
+    const ok = await confirmed({
+      title: `Delete ${s.name}?`,
+      lines: ["Its column leaves the board. A state that still has tickets or buckets can't be deleted."],
+    });
+    if (ok) guard(() => api.deleteWorkState(s.id));
   }
 
   async function toggleArchive() {
     if (!team.archivedAt) {
-      const ok = await openModal(ConfirmDialog, {
-        title: `Archive ${team.name}`,
-        lines: ["The short code is never reused afterwards."],
-        consequence: "Reversible", action: "Archive",
+      const ok = await confirmed({
+        title: `Archive ${team.name}?`,
+        lines: ["The team leaves the team switcher and accepts no new tickets or buckets. Existing ones stay and can be edited.",
+          "Its short code can't be used by another team."],
+        reversible: true, action: "Archive",
       });
       if (!ok) return;
     }
@@ -210,7 +256,7 @@
                                 </button>
                                 {#if !s.role}
                                   <button class="btn quiet small" title="Delete"
-                                          onclick={() => guard(() => api.deleteWorkState(s.id))}>
+                                          onclick={() => deleteState(s)}>
                                     <Icon body={NAV.close} size={11} />
                                   </button>
                                 {/if}
@@ -279,17 +325,14 @@
                         <td>
                           <select class="input" style="height:26px" aria-label="Role for {m.username}"
                                   disabled={m.deactivated}
-                                  onchange={(e) => guard(() => api.setMember(teamId, m.userId, e.currentTarget.value))}>
+                                  onchange={(e) => setRole(m, e.currentTarget)}>
                             {#each ["member", "admin"] as r}
                               <option value={r} selected={m.role === r}>{r}</option>
                             {/each}
                           </select>
                         </td>
                         <td>
-                          <button class="btn quiet small"
-                                  onclick={() => guard(() => api.removeMember(teamId, m.userId))}>
-                            Remove
-                          </button>
+                          <button class="btn quiet small" onclick={() => removeMember(m)}>Remove</button>
                         </td>
                       {:else}
                         <td>{m.role}</td>

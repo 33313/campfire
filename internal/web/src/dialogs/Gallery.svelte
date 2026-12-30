@@ -1,11 +1,11 @@
 <script>
   import Dialog from "../components/Dialog.svelte";
-  import ConfirmDialog from "./ConfirmDialog.svelte";
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
-  import { failure, openModal } from "../lib/ui.svelte.js";
+  import { failure } from "../lib/ui.svelte.js";
+  import { confirmed } from "../lib/confirm.js";
   import { copy } from "../lib/clipboard.js";
-  import { when } from "../lib/format.js";
+  import { when, plural } from "../lib/format.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { acceptedName, insert, queue, transfers } from "../lib/uploads.svelte.js";
 
@@ -68,10 +68,10 @@
   }
   async function remove(f) {
     const used = f.references.length;
-    const ok = await openModal(ConfirmDialog, {
-      title: "Delete file?", filenames: [f.name],
-      lines: used ? [`${used} reference${used === 1 ? "" : "s"} will show missing media. The text will be kept.`] : [],
-      consequence: "Deletion is permanent.",
+    const ok = await confirmed({
+      title: "Delete this file?", filenames: [f.name],
+      lines: used ? [`${plural(used, "reference")} will show missing media. The text is kept.`]
+        : ["Nothing refers to it."],
     });
     if (!ok) return;
     try {

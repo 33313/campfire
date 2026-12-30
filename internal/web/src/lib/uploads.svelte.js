@@ -1,7 +1,8 @@
 import { app } from "./state.svelte.js";
 import { api } from "./api.js";
-import { toast, failure, openModal } from "./ui.svelte.js";
-import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
+import { toast, failure } from "./ui.svelte.js";
+import { confirmed } from "./confirm.js";
+import { plural } from "./format.js";
 
 export const transfers = $state({ files: [], hidden: false, revision: 0 });
 const drafts = new Map();
@@ -85,13 +86,11 @@ async function saveMedia(send, body, cleanup = offerDeletion) {
 
 export async function offerDeletion(files) {
   if (!files?.length) return;
-  const ok = await openModal(ConfirmDialog, {
-    title: "Delete unused files?",
-    lines: ["These media files are no longer referenced:"],
+  const ok = await confirmed({
+    title: `Delete ${plural(files.length, "unused file")}?`,
+    lines: ["Nothing refers to these files any more:"],
     filenames: files.map((f) => f.name),
     cancel: "Keep files",
-    action: `Delete ${files.length} file${files.length === 1 ? "" : "s"}`,
-    consequence: "Deletion is permanent.",
   });
   if (ok) {
     try {
