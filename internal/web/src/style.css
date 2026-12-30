@@ -13,6 +13,7 @@
 .table tbody tr:hover { background: var(--accent-tint-weak); }
 .table tbody tr.selected { background: var(--accent-tint-weak); }
 .table tbody tr.focused { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); }
+.table tbody tr:focus-visible { outline-offset: -1px; }
 .table .pick { position: relative; }
 .table .pick > label::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
 .table .pick .check { position: relative; z-index: 1; }

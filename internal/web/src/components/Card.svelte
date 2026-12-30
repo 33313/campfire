@@ -6,9 +6,10 @@
   import { colourOf, NAV } from "../lib/icons.js";
   import { whenDay, daysUntil } from "../lib/format.js";
   import { hug } from "../lib/hug.js";
+  import { REORDER_KEYS } from "../lib/reorder.js";
 
   let { item, selected = false, focused = false, dragging = false,
-         onpick, ongrab, onpreview, onmenu } = $props();
+         onpick, ongrab, onreorder, onpreview, onmenu } = $props();
 
   let tint = $derived(colourOf(item.bucketColor));
   let done = $derived(item.stateRole === "final");
@@ -18,7 +19,8 @@
 </script>
 
 <a class="card" class:selected class:focused class:dragging data-id={item.id}
-  href="/{item.identifier}"
+  href="/{item.identifier}" aria-keyshortcuts={onreorder ? REORDER_KEYS : null}
+  onkeydown={(e) => onreorder?.(e, item)}
   onpointerdown={(e) => ongrab?.(item, e)}
   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
   onclick={(e) => {

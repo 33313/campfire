@@ -117,6 +117,9 @@ A long column on the board loads more cards as you scroll down.
 - **Drag** a card to another column, or within one to reorder it. A line shows where it will land.
   Hold it near the edge of the screen to scroll. Escape cancels.
 - **Drag** a row in the backlog to reorder it.
+- **Without a mouse,** reach a card or row with Tab and press Alt+↑ or Alt+↓ (Option on a Mac) to
+  move it one place. A selection moves together. To change its state, open the card menu with the
+  menu key.
 - Any item can move to any state at any time. The log records every move.
 - Items done for more than three days are hidden unless **Show old done** is on.
 
@@ -249,8 +252,8 @@ them. Click a view to turn it on or off.
 - **Save as view** saves the current filter. **+** beside *Views* starts an empty one.
 - **Pin** a view to the board, the backlog, or both. Turning it on elsewhere opens the board, or
   the backlog if pinned only there.
-- **Right-click** a view to edit or delete it. Anyone in the team can, and the change applies to
-  everyone.
+- **⋯** beside a view, or a right-click, edits or deletes it. Anyone in the team can, and the change
+  applies to everyone.
 - A view marked **!** refers to something since deleted. That condition matches nothing until the
   view is edited.
 
@@ -262,13 +265,14 @@ or starts a new item in the current team. Use the arrow keys to choose a result 
 | Where | Input | Does |
 |---|---|---|
 | Anywhere | Escape | Closes the top dialog, menu or list; cancels a drag |
-| A card | Click | Opens it in the preview |
+| A card or backlog row | Click, or Enter | Opens it in the preview, or closes it |
+| A card, backlog row or work state | Alt+↑ / Alt+↓ | Moves it one place up or down |
 | A card | Ctrl-click / ⌘-click | Adds it to or removes it from the selection |
 | The board or backlog | Escape, or a click on empty space | Clears the selection |
-| A card | Right-click | Opens the card menu |
+| A card or backlog row | Right-click, or the menu key | Opens the card menu |
 | The card menu | → / ← | Opens a submenu / goes back |
 | A backlog row | Double-click | Opens the item |
-| A view | Right-click, or the menu key | *Edit…* and *Delete…* |
+| A view | **⋯**, right-click, or the menu key | *Edit…* and *Delete…* |
 | The search box | ↑ ↓, Enter | Picks a match and opens it; Enter with none picked searches |
 | The query box | Tab, ↑ ↓, Enter | Takes a suggestion, moves between them, runs the query |
 | A filter chip's list | ↑ ↓, Space, Enter | Moves, cycles a value, applies |

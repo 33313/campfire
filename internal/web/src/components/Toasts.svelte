@@ -1,7 +1,7 @@
 <script>
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
-  import { toasts } from "../lib/ui.svelte.js";
+  import { spoken, toasts } from "../lib/ui.svelte.js";
   import { ms, easeOut, QUICK, GLIDE } from "../lib/motion.js";
 </script>
 
@@ -12,3 +12,4 @@
          out:fly={{ y: 10, duration: ms(QUICK), easing: easeOut }}>{t.message}</div>
   {/each}
 </div>
+<p class="unseen" role="status">{spoken.text}</p>
