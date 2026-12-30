@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	signInAttempts = 10
-	signInWindow   = int64(15 * time.Minute / time.Microsecond)
-	maxPassword    = 1024
+	signInAttempts        = 10
+	accountSignInAttempts = 50
+	signInWindow          = int64(15 * time.Minute / time.Microsecond)
+	maxPassword           = 1024
 )
 
 type SignInResult struct {
@@ -24,7 +25,23 @@ type SignInResult struct {
 	RecoveryCodesLeft *int   `json:"recoveryCodesLeft,omitempty"`
 }
 
-func signInBucket(username string) string { return "signin:" + store.Fold(username) }
+type attemptLimit struct {
+	bucket string
+	most   int
+}
+
+func signInLimits(ctx context.Context, username string, u store.User) []attemptLimit {
+	name := store.Fold(username)
+	if u.ID != 0 {
+		if id, ok := auth.BrowserID(u.PasswordHash, auth.Browser(ctx)); ok {
+			return []attemptLimit{{store.SignInBucket("browser "+id, name), signInAttempts}}
+		}
+	}
+	return []attemptLimit{
+		{store.SignInBucket("from "+auth.Source(ctx), name), signInAttempts},
+		{store.SignInBucket("anywhere", name), accountSignInAttempts},
+	}
+}
 
 type User struct {
 	ID          int64             `json:"id"`
@@ -93,14 +110,15 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 		return SignInResult{}, err
 	}
 	defer turn.Done()
-	if err := s.countAttempt(ctx, signInBucket(username)); err != nil {
-		return SignInResult{}, err
-	}
 
 	u, err := store.UserByUsername(ctx, s.DB.R, username)
 	unknown := errors.Is(err, store.ErrNotFound)
 	if err != nil && !unknown {
 		return SignInResult{}, mapErr(err)
+	}
+	limits := signInLimits(ctx, username, u)
+	if err := s.countAttempt(ctx, limits...); err != nil {
+		return SignInResult{}, err
 	}
 	if unknown {
 		u.PasswordHash = auth.DecoyHash
@@ -120,19 +138,50 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 			return err
 		}
 		var err error
-		out, err = openSession(ctx, t, u, code)
-		return err
+		if out, err = openSession(ctx, t, u, code); err != nil {
+			return err
+		}
+		for _, l := range limits {
+			if err := store.ClearAttempts(ctx, t.Tx, l.bucket); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return out, err
 }
 
-func (s *Service) countAttempt(ctx context.Context, bucket string) error {
+func (s *Service) BrowserMark(ctx context.Context, a Actor) (string, error) {
+	u, err := store.UserByID(ctx, s.DB.R, a.UserID)
+	if err != nil {
+		return "", mapErr(err)
+	}
+	if mark := auth.Browser(ctx); mark != "" {
+		if _, ok := auth.BrowserID(u.PasswordHash, mark); ok {
+			return mark, nil
+		}
+	}
+	return auth.NewBrowserMark(u.PasswordHash)
+}
+
+func (s *Service) countAttempt(ctx context.Context, limits ...attemptLimit) error {
 	now := s.Clock()
 	var over bool
 	if err := s.DB.Write(ctx, func(tx *sql.Tx) error {
-		var err error
-		over, err = store.RateLimit(ctx, tx, bucket, signInAttempts, now, signInWindow)
-		return err
+		over = false
+		if err := store.ReapAttempts(ctx, tx, now-signInWindow); err != nil {
+			return err
+		}
+		for _, l := range limits {
+			n, err := store.CountAttempt(ctx, tx, l.bucket, now)
+			if err != nil {
+				return err
+			}
+			if over = n > l.most; over {
+				return nil
+			}
+		}
+		return nil
 	}); err != nil {
 		return err
 	}
@@ -162,9 +211,6 @@ func openSession(ctx context.Context, t *wtx, u store.User, code string) (SignIn
 		return SignInResult{}, err
 	}
 	if err := store.ReapExpiredSessions(ctx, t.Tx, t.now); err != nil {
-		return SignInResult{}, err
-	}
-	if err := store.ClearRateLimit(ctx, t.Tx, signInBucket(u.Username)); err != nil {
 		return SignInResult{}, err
 	}
 	return SignInResult{Token: token, User: publicUser(u), RecoveryCodesLeft: codesLeft}, nil

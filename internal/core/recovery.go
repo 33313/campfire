@@ -90,7 +90,7 @@ func unlock(ctx context.Context, t *wtx, u store.User, how string) error {
 	if err := store.DeleteResetLinks(ctx, t.Tx, u.ID); err != nil {
 		return err
 	}
-	return store.ClearRateLimit(ctx, t.Tx, signInBucket(u.Username))
+	return store.ClearSignInAttempts(ctx, t.Tx, u.Username)
 }
 
 func (s *Service) ResetTOTP(ctx context.Context, a Actor, userID int64) error {

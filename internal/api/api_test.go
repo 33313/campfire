@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
@@ -41,14 +42,12 @@ func newTestServer(t *testing.T) (*client, *core.Service, *Server) {
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
 
-	jar := &jar{cookies: map[string][]*http.Cookie{}}
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &client{t: t, base: srv.URL, http: &http.Client{Jar: jar}}, svc, api
 }
-
-type jar struct{ cookies map[string][]*http.Cookie }
-
-func (j *jar) SetCookies(u *url.URL, cs []*http.Cookie) { j.cookies[u.Host] = cs }
-func (j *jar) Cookies(u *url.URL) []*http.Cookie        { return j.cookies[u.Host] }
 
 func (c *client) do(method, path string, body any) (int, map[string]any) {
 	c.t.Helper()
@@ -270,6 +269,32 @@ func TestSignInDoesNotEchoTheToken(t *testing.T) {
 	if out["token"] != nil {
 		t.Fatal("the sign-in response carries the session token in its body")
 	}
+}
+
+func TestAKnownBrowserSignsInDuringAnAttack(t *testing.T) {
+	c, _, _ := newTestServer(t)
+	root := map[string]string{"username": "root", "password": "correct horse battery"}
+	c.must("POST", "/api/instance/bootstrap", root)
+	c.must("POST", "/api/auth/signin", root)
+	c.must("GET", "/api/auth/session", nil)
+	c.must("POST", "/api/auth/password", map[string]string{
+		"current": root["password"], "next": "a whole new passphrase"})
+	c.must("POST", "/api/auth/signout", nil)
+	root["password"] = "a whole new passphrase"
+
+	stranger := &client{t: t, base: c.base, http: &http.Client{}}
+	code := 0
+	for i := 0; i < 20 && code != http.StatusTooManyRequests; i++ {
+		code, _ = stranger.do("POST", "/api/auth/signin", map[string]string{
+			"username": "root", "password": "wrong password here"})
+	}
+	if code != http.StatusTooManyRequests {
+		t.Fatalf("a stranger's 20 wrong passwords ended in %d", code)
+	}
+	if code, _ := stranger.do("POST", "/api/auth/signin", root); code != http.StatusTooManyRequests {
+		t.Fatalf("a blocked address signed in: %d", code)
+	}
+	c.must("POST", "/api/auth/signin", root)
 }
 
 func TestAResetLinkReplacesTheSessionInTheBrowser(t *testing.T) {

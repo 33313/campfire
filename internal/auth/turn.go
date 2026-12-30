@@ -18,6 +18,11 @@ func WithSource(ctx context.Context, source string) context.Context {
 	return context.WithValue(ctx, sourceKey{}, source)
 }
 
+func Source(ctx context.Context) string {
+	source, _ := ctx.Value(sourceKey{}).(string)
+	return source
+}
+
 type Turn struct {
 	line *line
 	once sync.Once
@@ -52,7 +57,7 @@ type waiter struct {
 var passwords = &line{free: Turns, room: 512, wait: 5 * time.Second}
 
 func (l *line) take(ctx context.Context) (*Turn, error) {
-	source, _ := ctx.Value(sourceKey{}).(string)
+	source := Source(ctx)
 	l.mu.Lock()
 	if l.free > 0 {
 		l.free--
