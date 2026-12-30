@@ -44,10 +44,8 @@ func (s *Service) relate(ctx context.Context, t *wtx, it, other store.Item, kind
 }
 
 func (s *Service) addRelation(ctx context.Context, t *wtx, from, to store.Item, kind string) error {
-	if _, err := store.AddRelation(ctx, t.Tx, from.ID, to.ID, kind, t.actor.UserID, t.now); err != nil {
-		if store.IsUniqueViolation(err) {
-			return nil
-		}
+	added, err := store.AddRelation(ctx, t.Tx, from.ID, to.ID, kind, t.actor.UserID, t.now)
+	if err != nil || !added {
 		return err
 	}
 	return t.log(ctx, store.Event{Kind: store.EvRelationAdded, Entity: "item",

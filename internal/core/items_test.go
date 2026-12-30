@@ -248,6 +248,61 @@ func TestARelationIsAddedFromEitherEnd(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
+func TestChangesThatChangeNothingAreNotLogged(t *testing.T) {
+	w := newWorld(t)
+	one, two := w.ticket(w.sol, w.marta, "one"), w.ticket(w.sol, w.marta, "two")
+	quiet := func(what string, logged int, change func() error) {
+		t.Helper()
+		w.events = nil
+		if err := change(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if len(w.events) != logged {
+			t.Errorf("%s logged %d events, want %d: %+v", what, len(w.events), logged, w.events)
+		}
+	}
+	relate := func(from, to int64) func() error {
+		return func() error {
+			it, err := w.AddRelation(w.ctx, w.marta, from, to, store.RelRelatesTo)
+			if err == nil && len(it.Relations) != 1 {
+				t.Errorf("one link shows as %+v", it.Relations)
+			}
+			return err
+		}
+	}
+	quiet("relating two items", 1, relate(one.ID, two.ID))
+	quiet("relating them again", 0, relate(one.ID, two.ID))
+	quiet("relating them from the other end", 0, relate(two.ID, one.ID))
+
+	add := func(id int64) func() error {
+		return func() error { _, err := w.AddLabel(w.ctx, w.marta, id, "Garden"); return err }
+	}
+	remove := func(id int64) func() error {
+		return func() error { _, err := w.RemoveLabel(w.ctx, w.marta, id, "garden"); return err }
+	}
+	quiet("adding a label", 1, add(one.ID))
+	quiet("adding it again", 0, add(one.ID))
+	quiet("removing it from an item without it", 0, remove(two.ID))
+	quiet("removing it", 1, remove(one.ID))
+
+	archive := func(archived bool) func() error {
+		return func() error { return w.ArchiveTeam(w.ctx, w.admin, w.ter.ID, archived) }
+	}
+	quiet("restoring an active team", 0, archive(false))
+	quiet("archiving it", 1, archive(true))
+	quiet("archiving it again", 0, archive(true))
+	admin := func() error { return w.SetUserAdmin(w.ctx, w.admin, w.sam.UserID, true) }
+	quiet("making an administrator", 1, admin)
+	quiet("making the same user an administrator", 0, admin)
+
+	w.events = nil
+	requireCode(t, w.ArchiveTeam(w.ctx, w.admin, 999, true), CodeNotFound)
+	requireCode(t, w.SetUserAdmin(w.ctx, w.admin, 999, true), CodeNotFound)
+	if len(w.events) != 0 {
+		t.Errorf("a missing team or user logged %+v", w.events)
+	}
+}
+
 func TestAnItemIsCreatedWithItsRelations(t *testing.T) {
 	w := newWorld(t)
 	dup := w.ticket(w.sol, w.marta, "the first report")

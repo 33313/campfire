@@ -29,7 +29,8 @@ func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.Item, name s
 	if err != nil {
 		return err
 	}
-	if err := store.AddItemLabel(ctx, t.Tx, it.ID, l.ID); err != nil {
+	added, err := store.AddItemLabel(ctx, t.Tx, it.ID, l.ID)
+	if err != nil || !added {
 		return err
 	}
 	return t.log(ctx, store.Event{Kind: store.EvLabelAdded, Entity: "item",
@@ -69,13 +70,16 @@ func (s *Service) RemoveLabel(ctx context.Context, a Actor, itemID int64, name s
 		if err != nil {
 			return err
 		}
-		if err := store.RemoveItemLabel(ctx, t.Tx, itemID, l.ID); err != nil {
+		removed, err := store.RemoveItemLabel(ctx, t.Tx, itemID, l.ID)
+		if err != nil {
 			return err
 		}
-		if err := t.log(ctx, store.Event{Kind: store.EvLabelRemoved, Entity: "item",
-			EntityID: itemID, ItemID: itemID, TeamID: it.TeamID,
-			Field: "label", OldValue: l.Name}); err != nil {
-			return err
+		if removed {
+			if err := t.log(ctx, store.Event{Kind: store.EvLabelRemoved, Entity: "item",
+				EntityID: itemID, ItemID: itemID, TeamID: it.TeamID,
+				Field: "label", OldValue: l.Name}); err != nil {
+				return err
+			}
 		}
 		out, err = s.loadItem(ctx, t.Tx, itemID)
 		return err

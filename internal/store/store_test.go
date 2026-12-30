@@ -321,6 +321,37 @@ func TestMigrationShortensRanksInTheSameOrder(t *testing.T) {
 	}
 }
 
+func TestMigrationShowsADoubledRelationOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	old, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{schemaAt(t, 11), `PRAGMA user_version = 11`,
+		`INSERT INTO users (id, username, username_folded, password_hash, created_at) VALUES (1, 'marta', 'marta', 'x', 1)`,
+		`INSERT INTO teams (id, name, name_folded, short_code, short_code_folded, created_at) VALUES (1, 'Solstice', 'solstice', 'SOL', 'sol', 1)`,
+		`INSERT INTO work_states (id, team_id, name, name_folded, role, position, created_at) VALUES (1, 1, 'Backlog', 'backlog', 'default', 1, 1)`,
+		`INSERT INTO items (id, kind, origin_team_id, number, team_id, title, reporter_id, state_id, rank, created_at, updated_at)
+			VALUES (1, 'ticket', 1, 1, 1, 'a', 1, 1, 'A', 1, 1), (2, 'ticket', 1, 2, 1, 'b', 1, 1, 'B', 1, 1)`,
+		`INSERT INTO relations (id, from_item_id, to_item_id, kind, created_by, created_at)
+			VALUES (1, 2, 1, 'relates_to', 1, 1), (2, 1, 2, 'relates_to', 1, 2), (3, 1, 2, 'blocks', 1, 3), (4, 2, 1, 'blocks', 1, 4)`} {
+		if _, err := old.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	left, err := idsOf(t.Context(), db.R, `SELECT id FROM relations ORDER BY id`)
+	if err != nil || !slices.Equal(left, []int64{1, 3, 4}) {
+		t.Fatalf("relations %v are left, want 1, 3 and 4: %v", left, err)
+	}
+}
+
 func schemaAt(t *testing.T, v int) string {
 	t.Helper()
 	if v == Version() {

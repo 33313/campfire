@@ -284,6 +284,13 @@ func (s *Service) SetUserAdmin(ctx context.Context, a Actor, userID int64, isAdm
 		return errf(CodeInvalid, "you cannot remove your own administrator role")
 	}
 	return s.write(ctx, a, func(t *wtx) error {
+		u, err := store.UserByID(ctx, t.Tx, userID)
+		if errors.Is(err, store.ErrNotFound) {
+			return errf(CodeNotFound, "that user does not exist")
+		}
+		if err != nil || u.IsAdmin == isAdmin {
+			return err
+		}
 		if err := store.SetAdmin(ctx, t.Tx, userID, isAdmin); err != nil {
 			return err
 		}
