@@ -1,0 +1,3 @@
+kind: Fixed
+body: Signing out, or a session that expires or is ended elsewhere, now stops live updates for it. The app then asks you to sign in and returns you to the same screen, with unsaved text.
+time: 2026-12-30T01:49:25.320703083+01:00

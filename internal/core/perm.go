@@ -8,7 +8,7 @@ import (
 
 func requireUser(a Actor) error {
 	if !a.authenticated() {
-		return &Error{Code: CodeUnauthenticated, Message: "sign in first"}
+		return errSignedOut
 	}
 	return nil
 }

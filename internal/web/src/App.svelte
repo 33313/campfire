@@ -1,9 +1,9 @@
 <script>
 
-  import { api, ApiError, forget } from "./lib/api.js";
+  import { api, ApiError, forget, onSessionEnd } from "./lib/api.js";
   import { app, reloadContext, followTeam, setIconSets } from "./lib/state.svelte.js";
   import { route, navigate } from "./lib/router.svelte.js";
-  import { stream, openStream, configure } from "./lib/stream.svelte.js";
+  import { stream, openStream, closeStream, configure } from "./lib/stream.svelte.js";
   import { applyTheme, currentTheme, loadThemes, themeState } from "./lib/themes.svelte.js";
   import { createItem } from "./lib/create.js";
   import { IDENTIFIER } from "./lib/identifier.js";
@@ -35,6 +35,7 @@
   let booted = $state(false);
   let bootError = $state(null);
   let needsBootstrap = $state(false);
+  let resume = $state.raw(null);
 
   async function boot() {
     bootError = null;
@@ -54,6 +55,7 @@
       try {
         const session = await api.getSession();
         app.user = session.user;
+        onSessionEnd(signInAgain);
         openStream();
         await reloadContext();
         await loadThemes().catch(() => {});
@@ -68,14 +70,28 @@
     }
   }
 
+  function signInAgain() {
+    closeStream();
+    document.activeElement?.blur();
+    return new Promise((resolve) => { resume = resolve; });
+  }
+
   async function afterSignIn() {
+    const arrived = route.path.startsWith("/invite/") ? "/" : route.path;
+    if (resume && (await api.getSession()).user.id !== app.user.id) {
+      location.assign(arrived);
+      return;
+    }
     needsBootstrap = false;
     forget();
-    forgetPlaces();
+    if (!resume) forgetPlaces();
+    onSessionEnd(signInAgain);
     openStream();
-    await reloadContext();
+    await reloadContext(resume ? app.team?.id : undefined);
     await loadThemes().catch(() => {});
-    navigate("/", true);
+    if (arrived !== route.path) navigate(arrived, true);
+    resume?.();
+    resume = null;
   }
 
   boot();
@@ -128,7 +144,7 @@
   nameTab(() => booted && app.user && lost && !invited && "Page not found");
 </script>
 
-<svelte:window onkeydown={quickKey} />
+<svelte:window onkeydown={quickKey} onkeydowncapture={(e) => { if (resume) e.stopPropagation(); }} />
 
 {#if !booted}
   <div class="signin"><div class="loader" role="status" aria-label="Loading">
@@ -143,34 +159,37 @@
 {:else if !app.user}
   <SignIn onsignedin={afterSignIn} />
 {:else}
-  <Sidebar />
-  <Uploads />
-  <div class="main" inert={modals.length > 0}>
-    {#if stream.status === "reconnecting"}
-      <div class="banner">
-        <span class="pip waiting"></span>
-        <span class="grow explain">
-          Reconnecting… Live updates resume automatically.
-        </span>
-      </div>
-    {/if}
-
-    {#if screen}
-      {@const Screen = screen.c}
-      {#key route.path}
-        <Screen {...screen.p} />
-      {/key}
-    {:else if lost}
-      <div class="signin">
-        <div class="signin-card">
-          <h1>Page not found</h1>
-          <p class="explain">{route.path}</p>
-          <a href="/">Back to the board</a>
+  {#if resume}<SignIn resuming={app.user.username} onsignedin={afterSignIn} />{/if}
+  <div style:display={resume ? "none" : "contents"}>
+    <Sidebar />
+    <Uploads />
+    <div class="main" inert={modals.length > 0}>
+      {#if stream.status === "reconnecting"}
+        <div class="banner">
+          <span class="pip waiting"></span>
+          <span class="grow explain">
+            Reconnecting… Live updates resume automatically.
+          </span>
         </div>
-      </div>
-    {/if}
+      {/if}
+
+      {#if screen}
+        {@const Screen = screen.c}
+        {#key route.path}
+          <Screen {...screen.p} />
+        {/key}
+      {:else if lost}
+        <div class="signin">
+          <div class="signin-card">
+            <h1>Page not found</h1>
+            <p class="explain">{route.path}</p>
+            <a href="/">Back to the board</a>
+          </div>
+        </div>
+      {/if}
+    </div>
+    <Modals />
   </div>
 {/if}
 
-<Modals />
 <Toasts />

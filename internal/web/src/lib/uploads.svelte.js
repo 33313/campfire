@@ -128,6 +128,7 @@ function transfer(job) {
     req.onerror = req.onabort = () => reject(new Error("Connection lost. Check your connection and retry."));
     req.onload = () => {
       if (req.status === 204) resolve();
+      else if (req.status === 401) resolve(api.getSession().then(() => transfer(job)));
       else reject(new Error(req.response?.error?.message || "Upload failed. Contact an instance administrator."));
     };
     req.send(job.file);

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -45,22 +46,29 @@ func (s *Service) LatestSeq(ctx context.Context) (int64, error) {
 
 const MaxStreamReplay = 2000
 
-func (s *Service) NotificationFilter(a Actor) func(context.Context, int64) (bool, error) {
+func (s *Service) NotificationFilter(sessionToken string) func(context.Context, int64) (bool, error) {
 	var (
-		checked      time.Time
-		alive, admin bool
+		checked time.Time
+		admin   bool
 	)
+	hash := auth.HashToken(sessionToken)
 	return func(ctx context.Context, teamID int64) (bool, error) {
 		if now := time.Now(); now.Sub(checked) >= time.Second {
-			u, err := store.UserByID(ctx, s.DB.R, a.UserID)
-			if err != nil && !errors.Is(err, store.ErrNotFound) {
+			sess, err := store.SessionByToken(ctx, s.DB.R, hash, s.Clock())
+			if errors.Is(err, store.ErrNotFound) {
+				return false, errSignedOut
+			}
+			if err != nil {
+				return false, err
+			}
+			u, err := store.UserByID(ctx, s.DB.R, sess.UserID)
+			if err != nil {
 				return false, err
 			}
 			checked = now
-			alive = err == nil
-			admin = err == nil && u.IsAdmin
+			admin = u.IsAdmin
 		}
-		return alive && (teamID != 0 || admin), nil
+		return teamID != 0 || admin, nil
 	}
 }
 

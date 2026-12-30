@@ -1,3 +1,4 @@
+import { api } from "./api.js";
 import { notice, staleAll } from "./catalog.svelte.js";
 
 export const stream = $state({ status: "connecting", beat: 0 });
@@ -78,8 +79,17 @@ export function openStream() {
     source.close();
     source = null;
     stream.status = "reconnecting";
-    retry = setTimeout(openStream, Math.min(30000, 1000 * 2 ** attempt++) * (0.5 + Math.random()));
+    api.getSession().catch(() => {});
+    retry =setTimeout(openStream, Math.min(30000, 1000 * 2 ** attempt++) * (0.5 + Math.random()));
   };
+}
+
+export function closeStream() {
+  started = false;
+  clearTimeout(retry);
+  clearTimeout(sleep);
+  source?.close();
+  source = null;
 }
 
 function schedule() {

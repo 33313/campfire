@@ -55,11 +55,17 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	sent := int64(0)
-	canSee := s.svc.NotificationFilter(a)
-	send := func(id int64, n stream.Notification) bool {
-		visible, err := canSee(ctx, n.TeamID)
+	filter := s.svc.NotificationFilter(cookie(r, sessionCookie))
+	check := func(teamID int64) (visible, open bool) {
+		visible, err := filter(ctx, teamID)
 		if err != nil {
 			core.Report(ctx, r.Pattern, a, err)
+		}
+		return visible, err == nil
+	}
+	send := func(id int64, n stream.Notification) bool {
+		visible, open := check(n.TeamID)
+		if !open {
 			return false
 		}
 		if visible {
@@ -120,6 +126,9 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
+			if _, open := check(0); !open {
+				return
+			}
 			fmt.Fprint(w, ": heartbeat\n\n")
 			flusher.Flush()
 		}
