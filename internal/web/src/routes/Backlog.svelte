@@ -8,7 +8,9 @@
   import { navigate } from "../lib/router.svelte.js";
   import { PAGE, append } from "../lib/pages.js";
   import { onNotify } from "../lib/stream.svelte.js";
-  import { failure } from "../lib/ui.svelte.js";
+  import { rememberFocus } from "../lib/focus.js";
+  import { REORDER_KEYS, onReorderKey, placeAfter, positionOf, stepTarget } from "../lib/reorder.js";
+  import { announce, failure } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
   import { clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
@@ -55,6 +57,11 @@
     if (e.target.closest("a")) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey) list.choose(item.id, e.shiftKey && !e.metaKey && !e.ctrlKey);
     else list.preview(item);
+  }
+
+  function rowKey(item, e) {
+    if (e.key === "Enter" && e.target === e.currentTarget) list.preview(item);
+    else reorder(e, item);
   }
 
   let allSelected = $derived(list.rows.length > 0 && list.rows.every((i) => list.selected.includes(i.id)));
@@ -118,15 +125,32 @@
     settling = [];
   }
 
+  const reorder = onReorderKey(async (item, by) => {
+    const ids = list.carried(item.id);
+    const order = () => list.rows.map((i) => i.id);
+    let target = stepTarget(order(), ids, by);
+    if (!target && by > 0 && column.cursor) {
+      await loadOlder();
+      target = stepTarget(order(), ids, by);
+    }
+    if (target) {
+      const refocus = rememberFocus();
+      const dropped = drop(target, ids);
+      await tick();
+      refocus();
+      document.querySelector(`.backlog-rows [data-id="${item.id}"]`)?.scrollIntoView({ block: "nearest" });
+      await dropped;
+      refocus();
+    }
+    announce(positionOf(item.identifier, order(), ids, column.count));
+  });
+
   async function drop(target, ids) {
     const was = rowTops();
     const still = ids.filter((id) => list.rows.some((i) => i.id === id));
     if (!target || !still.length) { await settle(was, still); return; }
     let { after, before } = target;
-    const moving = list.rows.filter((i) => still.includes(i.id));
-    const rest = list.rows.filter((i) => !still.includes(i.id));
-    const at = after ? rest.findIndex((i) => i.id === after) + 1 : 0;
-    column.items = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    column.items = placeAfter(list.rows, still, after);
     settle(was, still);
     await list.rearrange(async () => {
       if (!before && column.cursor) {
@@ -202,7 +226,8 @@
               <tr class:selected={list.selected.includes(item.id)} class:focused={list.focused?.item.id === item.id}
                   class:held class:settling={settling.includes(item.id)}
                   style:transform={held ? `translateY(${dy}px)` : null}
-                  data-id={item.id} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
+                  data-id={item.id} tabindex="0" aria-keyshortcuts="Enter {REORDER_KEYS}"
+                  onkeydown={(e) => rowKey(item, e)} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
                   onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
                   onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
                   oncontextmenu={(e) => openMenu(item, e)}>

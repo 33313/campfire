@@ -55,6 +55,7 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
 button, input, select, textarea { font: inherit; color: inherit; }
 
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 input:focus-visible, textarea:focus-visible, select:focus-visible,
 .dialog:focus-visible, .main:focus-visible { outline: none; }
 .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
@@ -183,6 +184,11 @@ a, .btn, .chip, .nav-item, .card, .bucket-card, .input, .bare, .label-input, .to
 .nav-item.view-switch.lit .count:last-child { color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; font-size: 9.5px; }
 .nav-item .count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .nav-item span.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row { position: relative; }
+.view-row:has(.view-more) .view-switch { padding-right: 32px; }
+.btn.view-more {
+  position: absolute; right: 5px; top: 50%; height: 20px; margin-top: -10px; padding: 0 5px;
+}
 .nav-section { display: flex; align-items: center; gap: 8px; padding: 10px 9px 6px; }
 .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding: 8px; }
 .whoami { display: flex; align-items: center; gap: 9px; margin-top: 7px;

@@ -9,7 +9,9 @@
   import { PAGE, append, dropOlderCopies, hidden } from "../lib/pages.js";
   import { near } from "../lib/near.js";
   import { onNotify } from "../lib/stream.svelte.js";
-  import { failure } from "../lib/ui.svelte.js";
+  import { rememberFocus } from "../lib/focus.js";
+  import { onReorderKey, placeAfter, positionOf, stepTarget } from "../lib/reorder.js";
+  import { announce, failure } from "../lib/ui.svelte.js";
   import { clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { NAV } from "../lib/icons.js";
@@ -189,6 +191,38 @@
     return { stateId: +body.dataset.state, after, before, top };
   }
 
+  async function rank({ stateId, after, before }, ids) {
+    before ||= await follower(stateId, after, ids);
+    for (const id of ids) {
+      await api.rankItem(id, stateId, after, before);
+      after = id;
+    }
+  }
+
+  const reorder = onReorderKey(async (item, by) => {
+    const stateId = board.columns.find((c) => c.items?.some((i) => i.id === item.id))?.state.id;
+    if (!stateId) return;
+    const order = () => columnOf(stateId).items.map((i) => i.id);
+    const ids = list.carried(item.id).filter((id) => order().includes(id));
+    let target = stepTarget(order(), ids, by);
+    if (!target && by > 0 && hidden(columnOf(stateId))) {
+      await loadMore(stateId);
+      target = stepTarget(order(), ids, by);
+    }
+    if (target) {
+      const refocus = rememberFocus();
+      const col = columnOf(stateId);
+      col.items = placeAfter(col.items, ids, target.after);
+      await tick();
+      refocus();
+      document.querySelector(`.board .card[data-id="${item.id}"]`)?.scrollIntoView({ block: "nearest" });
+      await list.rearrange(() => rank({ stateId, ...target }, ids));
+      refocus();
+    }
+    const col = columnOf(stateId);
+    if (col) announce(positionOf(item.identifier, order(), ids, col.count));
+  });
+
   async function drop(target, ids) {
     const copy = ghost;
     const home = ids.includes(+card.dataset.id) ? +card.dataset.id : ids[0];
@@ -196,15 +230,8 @@
     ghost = null;
     if (target) {
       landing = ids;
-      let { stateId, after, before } = target;
       await list.rearrange(async () => {
-        try {
-          before ||= await follower(stateId, after, ids);
-          for (const id of ids) {
-            await api.rankItem(id, stateId, after, before);
-            after = id;
-          }
-        } finally { landed = { stateId, ids }; }
+        try { await rank(target, ids); } finally { landed = { stateId: target.stateId, ids }; }
       });
       landed = null;
       await tick();
@@ -269,7 +296,7 @@
                     <Card {item} selected={list.selected.includes(item.id)}
                           focused={list.focused?.item.id === item.id}
                           dragging={drag.carries(item.id)}
-                          onpick={list.choose} ongrab={grab} onpreview={list.preview} onmenu={list.openMenu} />
+                          onpick={list.choose} ongrab={grab} onreorder={reorder} onpreview={list.preview} onmenu={list.openMenu} />
                   </div>
                 {/each}
                 {#if !col.items?.length}

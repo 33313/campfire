@@ -187,7 +187,10 @@ the following order. Paths are in [icons.js](internal/web/src/lib/icons.js).
 - In item detail, the main column holds the title, dates and actions on one line, description,
   a bucket's tickets, relations, pull requests, then comments and history. The property box holds
   only fields and ends with its content.
-- A plain click on a card or row opens an editable preview. The identifier opens the full item.
+- A plain click on a card or row, or Enter, opens an editable preview. The identifier opens the full
+  item.
+- Anything reordered by dragging also moves with Alt+↑ and Alt+↓. Keep focus on it and announce its
+  new position.
 - Document new shortcuts under *Keyboard and mouse* on the Docs page.
 
 ---
