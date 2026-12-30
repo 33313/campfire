@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,6 +115,67 @@ func TestMovingARoleTakesItFromTheStateThatHadIt(t *testing.T) {
 	if after.Role != "" {
 		t.Fatalf("the old state kept the role %q", after.Role)
 	}
+}
+
+func TestWorkStatesKeepAClearOrder(t *testing.T) {
+	f := newFixture(t)
+	team := f.team("Solstice", "SOL", f.admin)
+	add := func(name string) *store.WorkState {
+		t.Helper()
+		st, err := f.CreateWorkState(f.ctx, f.admin, team.ID, name, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	inOrder := func(want ...string) {
+		t.Helper()
+		states, err := f.ListWorkStates(f.ctx, f.admin, team.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for i, st := range states {
+			got = append(got, st.Name)
+			if st.Position != int64(i+1) {
+				t.Errorf("%s is at position %d, want %d", st.Name, st.Position, i+1)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("order %v, want %v", got, want)
+		}
+	}
+	move := func(st *store.WorkState, position int64) {
+		t.Helper()
+		if err := f.UpdateWorkState(f.ctx, f.admin, st.ID, "", st.Role, position); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	testing := add("Testing")
+	inOrder("Backlog", "To Do", "In Progress", "In Review", "Testing", "Done", "Rejected")
+	move(testing, 7)
+	inOrder("Backlog", "To Do", "In Progress", "In Review", "Done", "Rejected", "Testing")
+	f.events = nil
+	move(testing, 99)
+	if len(f.events) != 0 {
+		t.Fatalf("a move to the same place logged %+v", f.events)
+	}
+	move(testing, 2)
+	inOrder("Backlog", "Testing", "To Do", "In Progress", "In Review", "Done", "Rejected")
+	if len(f.events) != 1 || f.events[0].OldValue != "Testing 7" || f.events[0].NewValue != "Testing 2" {
+		t.Fatalf("one move logged %+v", f.events)
+	}
+	if err := f.DeleteWorkState(f.ctx, f.admin, testing.ID); err != nil {
+		t.Fatal(err)
+	}
+	inOrder("Backlog", "To Do", "In Progress", "In Review", "Done", "Rejected")
+
+	if _, err := f.DB.W.Exec(`UPDATE work_states SET position = 6 WHERE team_id = ? AND name IN ('Done', 'Rejected')`, team.ID); err != nil {
+		t.Fatal(err)
+	}
+	add("Shipping")
+	inOrder("Backlog", "To Do", "In Progress", "In Review", "Shipping", "Done", "Rejected")
 }
 
 func TestDeletingAStateHoldingARoleIsRefused(t *testing.T) {

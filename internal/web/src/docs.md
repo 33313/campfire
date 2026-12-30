@@ -325,7 +325,10 @@ links. Agent tokens keep working. Each reset is in the log of all teams.
 
 **Team** in the sidebar opens the team's page: its members and recent activity. Team administrators
 find **Settings** there: *Work states*, *Members*, *Identity* (name, picture and description) and
-*Archive*.
+*Archive*. Members see the same screens without the controls.
+
+Drag a work state to change its place on the board. A new one starts after your last state for work in
+progress.
 
 An archived team is hidden from the team switcher. Its tickets and buckets stay and can be edited, but
 new ones are refused until an instance administrator restores the team.

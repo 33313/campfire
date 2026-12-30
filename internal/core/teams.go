@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -236,18 +237,31 @@ func (s *Service) CreateWorkState(ctx context.Context, a Actor, teamID int64, na
 				}
 			}
 		}
+		at := afterWorkInProgress(existing)
 		st := store.WorkState{TeamID: teamID, Name: name, Role: role,
-			Position: int64(len(existing) + 1), CreatedAt: t.now}
+			Position: int64(at + 1), CreatedAt: t.now}
 		id, err := store.CreateWorkState(ctx, t.Tx, st)
 		if err != nil {
 			return err
 		}
 		st.ID = id
+		if err := store.NumberWorkStates(ctx, t.Tx, slices.Insert(existing, at, st)); err != nil {
+			return err
+		}
 		out = &st
 		return t.log(ctx, store.Event{Kind: store.EvStateCreated, Entity: "work_state",
 			EntityID: id, TeamID: teamID, NewValue: name})
 	})
 	return out, err
+}
+
+func afterWorkInProgress(states []store.WorkState) int {
+	for i, st := range slices.Backward(states) {
+		if st.Role == "" || st.Role == store.RoleAccepted {
+			return i + 1
+		}
+	}
+	return len(states)
 }
 
 func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, name, role string, position int64) error {
@@ -274,8 +288,10 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 			}
 		}
 		st.Role = role
+		at := slices.IndexFunc(before, func(e store.WorkState) bool { return e.ID == st.ID })
+		to := at
 		if position > 0 {
-			st.Position = position
+			to = int(min(position, int64(len(before)))) - 1
 		}
 		if role != "" {
 			for _, e := range before {
@@ -293,11 +309,20 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 		if err := s.requireAllRoles(ctx, t, st.TeamID); err != nil {
 			return err
 		}
+		if to != at {
+			inOrder := slices.Insert(slices.Delete(before, at, at+1), to, st)
+			if err := store.NumberWorkStates(ctx, t.Tx, inOrder); err != nil {
+				return err
+			}
+		}
 		field, oldValue, newValue := "state", old.Name+" "+old.Role, st.Name+" "+st.Role
 		if old.Name == st.Name && old.Role == st.Role {
+			if to == at {
+				return nil
+			}
 			field = "order"
-			oldValue = st.Name + " " + strconv.FormatInt(old.Position, 10)
-			newValue = st.Name + " " + strconv.FormatInt(st.Position, 10)
+			oldValue = st.Name + " " + strconv.Itoa(at+1)
+			newValue = st.Name + " " + strconv.Itoa(to+1)
 		}
 		return t.log(ctx, store.Event{Kind: store.EvStateUpdated, Entity: "work_state",
 			EntityID: st.ID, TeamID: st.TeamID, Field: field,
@@ -320,6 +345,13 @@ func (s *Service) DeleteWorkState(ctx context.Context, a Actor, stateID int64) e
 		}
 		if err := store.DeleteWorkState(ctx, t.Tx, stateID); err != nil {
 			return errf(CodeConflict, "%s", err.Error())
+		}
+		left, err := store.ListWorkStates(ctx, t.Tx, st.TeamID)
+		if err != nil {
+			return err
+		}
+		if err := store.NumberWorkStates(ctx, t.Tx, left); err != nil {
+			return err
 		}
 		return t.log(ctx, store.Event{Kind: store.EvStateDeleted, Entity: "work_state",
 			EntityID: stateID, TeamID: st.TeamID, OldValue: st.Name})
