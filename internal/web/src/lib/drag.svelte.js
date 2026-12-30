@@ -5,10 +5,10 @@ const EDGE_SPEED = 1100;
 
 export const grabs = (e) => e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey);
 
-function pull(at, lo, hi, beyond) {
+function pull(at, lo, hi) {
   const zone = Math.min(EDGE, (hi - lo) / 4);
   const depth = at < lo + zone ? (at - lo - zone) / zone : at > hi - zone ? (at - hi + zone) / zone : 0;
-  if (!beyond && Math.abs(depth) > 1 + EDGE / zone) return 0;
+  if (Math.abs(depth) > 1 + EDGE / zone) return 0;
   return Math.sign(depth) * Math.min(1, Math.abs(depth)) ** 2;
 }
 
@@ -36,12 +36,12 @@ export function createDrag({ edges, aim, lift, move, drop }) {
     const dt = last ? Math.min(now - last, 50) / 1000 : 0;
     last = now;
     let moved = false;
-    for (const { el, axis, beyond, rounded } of edges()) {
+    for (const { el, axis } of edges()) {
       const r = el.getBoundingClientRect();
-      const speed = axis === "y" ? pull(pointer.y, r.top, r.bottom, beyond) : pull(pointer.x, r.left, r.right, beyond);
+      const speed = axis === "y" ? pull(pointer.y, r.top, r.bottom) : pull(pointer.x, r.left, r.right);
       const want = speed * EDGE_SPEED * dt + carry[axis];
-      const by = rounded ? Math.round(want) : Math.trunc(want);
-      carry[axis] = speed && !rounded ? want - by : 0;
+      const by = Math.trunc(want);
+      carry[axis] = speed ? want - by : 0;
       if (!by) continue;
       const side = axis === "y" ? "scrollTop" : "scrollLeft";
       const was = el[side];
