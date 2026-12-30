@@ -42,7 +42,7 @@ func (s *Service) ApplyBulkEdit(ctx context.Context, a Actor, in BulkEdit) (*Bul
 		return nil, invalidField("itemIds", "at most 500 items at a time")
 	}
 
-	out := &BulkResult{}
+	out := &BulkResult{Changed: []*Item{}, Refused: []BulkRefusal{}}
 	for _, id := range in.ItemIDs {
 		var it *Item
 		var err error

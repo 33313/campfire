@@ -80,6 +80,7 @@ type EventFilter struct {
 	Field     string
 	AgentOnly bool
 	InAnyTeam bool
+	After     *int64
 }
 
 const eventColumns = `e.seq, e.at, e.actor_id, e.agent_token_id, e.kind, e.entity, e.entity_id,
@@ -107,6 +108,10 @@ func ListEvents(ctx context.Context, q Q, f EventFilter, beforeSeq int64, limit 
 	if beforeSeq > 0 {
 		where = append(where, "e.seq < ?")
 		args = append(args, beforeSeq)
+	}
+	direction := "DESC"
+	if f.After != nil {
+		where, args, direction = append(where, "e.seq > ?"), append(args, *f.After), "ASC"
 	}
 	if f.ItemID != 0 {
 		where = append(where, "e.item_id = ?")
@@ -137,7 +142,7 @@ func ListEvents(ctx context.Context, q Q, f EventFilter, beforeSeq int64, limit 
 	args = append(args, limit)
 
 	rows, err := q.QueryContext(ctx,
-		`SELECT `+eventColumns+eventJoins+clause+` ORDER BY e.seq DESC LIMIT ?`, args...)
+		`SELECT `+eventColumns+eventJoins+clause+` ORDER BY e.seq `+direction+` LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

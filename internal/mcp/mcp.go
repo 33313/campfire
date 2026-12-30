@@ -138,8 +138,8 @@ func (s *Server) dispatch(ctx context.Context, a core.Actor, req request) (any, 
 			"instructions": "Campfire is a kanban work tracker. You act as " + a.Username +
 				" with exactly that user's permissions. Items are tickets and buckets in one " +
 				"namespace: SOL-42 may be either. Any item may move to any work state at any " +
-				"time; rejecting one needs a reason. To find what changed, read the log from " +
-				"your last sequence number.",
+				"time; rejecting one needs a reason. To find what changed, call get_log for a team " +
+				"or an item with after set to the highest seq you have seen.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -164,6 +164,7 @@ func (s *Server) list() []map[string]any {
 			"name":        t.Name,
 			"description": t.Description,
 			"inputSchema": t.Schema,
+			"annotations": toolHints[name],
 		})
 	}
 	return out
@@ -218,7 +219,11 @@ func withoutAvatars(result any) ([]byte, error) {
 		return nil, err
 	}
 	dropAvatars(v)
-	return json.MarshalIndent(v, "", "  ")
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	err = enc.Encode(v)
+	return bytes.TrimSpace(out.Bytes()), err
 }
 
 func dropAvatars(v any) {
