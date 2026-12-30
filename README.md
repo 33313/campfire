@@ -243,6 +243,17 @@ and the snapshots if they are in the data directory, are copied there, the confi
 updated, and the server restarts. The old files are kept until you delete them. In the container
 image, mount a different volume instead.
 
+**Deleting uploads doesn't shrink `campfire.db`.** Campfire uses the space again for new uploads
+and records. To give it back to the disk, do one of these, both of which write a compact copy:
+
+- Move the data to another directory as above, then delete the old files.
+- Stop the server, run `campfire snapshot`, then `campfire restore <snapshot>` with the path it
+  printed, and start the server. Nobody has to sign in again. Then delete
+  `campfire.db.replaced-<time>`, the old database.
+
+Leave room for the copy, and for the new snapshot. Snapshots keep a deleted upload until they are
+rotated out.
+
 ## Backup and restore
 
 - **Snapshots** are taken every `snapshots.interval` into `snapshots.dir`, and the newest
