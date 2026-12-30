@@ -13,7 +13,7 @@ export const app = $state({
   backlogCount: 0,
   imageMaxSize: 0,
   videoMaxSize: 0,
-  appearance: { colourMode: "palette", hiddenGroups: [], hiddenColours: [], title: "", icon: "" },
+  appearance: { colorMode: "palette", hiddenGroups: [], hiddenColors: [], title: "", icon: "" },
   iconSets: [],
   customIcons: {},
 });

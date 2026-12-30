@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The HTTP API''s instance appearance uses "color" in every field name: `colorMode` and `hiddenColors` replace `colourMode` and `hiddenColours`. Settings are kept.'
+time: 2026-12-30T02:58:51.949442752+01:00

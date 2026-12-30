@@ -192,9 +192,9 @@ CREATE INDEX comments_item ON comments (item_id, id);
 
 CREATE TABLE appearance (
     id             INTEGER PRIMARY KEY CHECK (id = 1),
-    colour_mode    TEXT    NOT NULL CHECK (colour_mode IN ('palette', 'hex', 'off')),
+    color_mode     TEXT    NOT NULL CHECK (color_mode IN ('palette', 'hex', 'off')),
     hidden_groups  TEXT    NOT NULL,
-    hidden_colours TEXT    NOT NULL,
+    hidden_colors  TEXT    NOT NULL,
     theme_settings TEXT    NOT NULL DEFAULT '{}',
     title          TEXT    NOT NULL DEFAULT '',
     icon_type      TEXT    NOT NULL DEFAULT '',
