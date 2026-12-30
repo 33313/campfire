@@ -27,11 +27,15 @@ func validateUsername(name string) error {
 	return notReserved("username", name)
 }
 
-func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, email string, isAdmin bool) (*User, error) {
+func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, contact string, isAdmin bool) (*User, error) {
 	if err := RequireInstanceAdmin(a); err != nil {
 		return nil, err
 	}
 	if err := validateUsername(username); err != nil {
+		return nil, err
+	}
+	contact, err := validContact(contact)
+	if err != nil {
 		return nil, err
 	}
 	if err := validatePassword(password); err != nil {
@@ -49,13 +53,13 @@ func (s *Service) CreateUser(ctx context.Context, a Actor, username, password, e
 			return errForbidden
 		}
 		u := store.User{Username: strings.TrimSpace(username), PasswordHash: hash,
-			Email: strings.TrimSpace(email), IsAdmin: isAdmin, CreatedAt: t.now}
+			Contact: contact, IsAdmin: isAdmin, CreatedAt: t.now}
 		id, err := store.CreateUser(ctx, t.Tx, u)
 		if err != nil {
 			return err
 		}
 		u.ID = id
-		out = publicUser(u)
+		out = userFor(a, u)
 		return t.log(ctx, store.Event{Kind: store.EvUserCreated, Entity: "user",
 			EntityID: id, NewValue: u.Username})
 	})
@@ -229,7 +233,7 @@ func (s *Service) ListUsers(ctx context.Context, a Actor, afterID int64, limit i
 	}
 	out := make([]*User, 0, len(users))
 	for _, u := range users {
-		p := publicUser(u)
+		p := userFor(a, u)
 		p.Teams = badges[u.ID]
 		p.LastSeenAt = seen[u.ID]
 		p.LastLoginAt = u.LastLoginAt
@@ -262,10 +266,25 @@ func validateAvatar(avatar string) error {
 	return invalidField("avatar", "a picture is an inline PNG, JPEG or WebP")
 }
 
-const maxBio = 1000
+const (
+	maxBio     = 1000
+	maxContact = 300
+)
 
-func (s *Service) UpdateProfile(ctx context.Context, a Actor, email, avatar, bio string) error {
+func validContact(contact string) (string, error) {
+	contact = strings.TrimSpace(contact)
+	if len([]rune(contact)) > maxContact {
+		return "", invalidField("contact", "a contact is at most %d characters", maxContact)
+	}
+	return contact, nil
+}
+
+func (s *Service) UpdateProfile(ctx context.Context, a Actor, contact, avatar, bio string) error {
 	if err := requireUser(a); err != nil {
+		return err
+	}
+	contact, err := validContact(contact)
+	if err != nil {
 		return err
 	}
 	if err := validateAvatar(avatar); err != nil {
@@ -276,7 +295,7 @@ func (s *Service) UpdateProfile(ctx context.Context, a Actor, email, avatar, bio
 		return invalidField("bio", "a bio is at most %d characters", maxBio)
 	}
 	return s.write(ctx, a, func(t *wtx) error {
-		if err := store.SetProfile(ctx, t.Tx, a.UserID, strings.TrimSpace(email), avatar, bio); err != nil {
+		if err := store.SetProfile(ctx, t.Tx, a.UserID, contact, avatar, bio); err != nil {
 			return err
 		}
 		return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",
@@ -447,7 +466,7 @@ func (s *Service) Profile(ctx context.Context, a Actor, username string) (*Profi
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	out := publicUser(u)
+	out := userFor(a, u)
 
 	badges, err := store.MembershipBadges(ctx, s.DB.R)
 	if err != nil {

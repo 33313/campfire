@@ -36,22 +36,23 @@
   let isMe = $derived(user && user.id === app.user.id);
 
   const BIO = 1000;
+  const CONTACT = 300;
 
   let editing = $state(false);
-  let draftEmail = $state("");
+  let draftContact = $state("");
   let draftBio = $state("");
 
   function startEditing() {
-    draftEmail = user.email || "";
+    draftContact = user.contact || "";
     draftBio = user.bio || "";
     editing = true;
   }
 
   async function write(avatar) {
-    const email = editing ? draftEmail : user.email || "";
+    const contact = editing ? draftContact : user.contact || "";
     const bio = editing ? draftBio : user.bio || "";
     try {
-      await api.updateProfile(email, avatar, bio);
+      await api.updateProfile(contact, avatar, bio);
       await load();
       await reloadContext(app.team?.id);
       return true;
@@ -122,12 +123,12 @@
         <div class="profile-facts">
           <h1>{user.username}</h1>
           {#if editing}
-            <input class="input" type="email" aria-label="Email" placeholder="you@example.com"
-                   style="max-width:320px" bind:value={draftEmail} />
-          {:else if user.email}
-            <a class="profile-email" href="mailto:{user.email}">{user.email}</a>
+            <input class="input" aria-label="Contact" placeholder="Contact, such as an email or chat name"
+                   style="max-width:320px" maxlength={CONTACT} bind:value={draftContact} />
+          {:else if user.contact}
+            <span class="profile-contact">{user.contact}</span>
           {:else}
-            <span class="explain">No email address.</span>
+            <span class="explain">No contact.</span>
           {/if}
           <div class="profile-meta">
             <span class="field-label">Last login</span>
