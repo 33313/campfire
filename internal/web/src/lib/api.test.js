@@ -17,6 +17,18 @@ test("a revalidated response and a preview each read a fresh copy", async (t) =>
   assert.equal(fetch.mock.calls[1].arguments[1].headers["If-None-Match"], '"v1"');
 });
 
+test("the list of users goes on past the server's page size", async (t) => {
+  t.after(forget);
+  const people = Array.from({ length: 400 }, (_, i) => ({ id: 2 * i + 1 }));
+  const fetch = t.mock.method(globalThis, "fetch", async (path) => {
+    const query = new URL(path, "http://campfire").searchParams;
+    const after = people.filter((u) => u.id > +query.get("after"));
+    return Response.json(after.slice(0, +query.get("limit")));
+  });
+  assert.deepEqual(await api.listUsers(), people);
+  assert.equal(fetch.mock.callCount(), 3);
+});
+
 test("a failed refresh removes the previous preview", async (t) => {
   t.after(forget);
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json(

@@ -12,6 +12,7 @@ export { ApiError };
 
 const memo = new Map();
 const MEMO = 64;
+const USERS = 200;
 let peeking = false;
 
 const SESSION = "/api/auth/session";
@@ -144,7 +145,14 @@ export const api = {
   createRecoveryCodes: (password) => post("/api/auth/totp/recovery-codes", { password }),
   resetTotp: (userId) => del(`/api/users/${userId}/totp`),
 
-  listUsers: (after = 0, limit = 200) => get(`/api/users?after=${after}&limit=${limit}`),
+  listUsers: async () => {
+    const everyone = [];
+    for (let page = null; !page || page.length === USERS; ) {
+      page = await get(`/api/users?after=${everyone.at(-1)?.id || 0}&limit=${USERS}`);
+      everyone.push(...page);
+    }
+    return everyone;
+  },
   createUser: (body) => post("/api/users", body),
   updateUser: (id, body) => patch(`/api/users/${id}`, body),
   createPasswordReset: (id) => post(`/api/users/${id}/reset`),

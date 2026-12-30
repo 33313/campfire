@@ -8,7 +8,7 @@
   import { nameTab } from "../lib/tab.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
   import { copy } from "../lib/clipboard.js";
-  import { assigneeOptions, priorityOptions } from "../lib/options.js";
+  import { FIND, assigneeOptions, priorityOptions } from "../lib/options.js";
   import { when, plural } from "../lib/format.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
@@ -199,7 +199,7 @@
 
   async function pickAssignee() {
     const picked = await openModal(PickDialog, {
-      title: isBucket ? "Owner" : "Assignee", options: assigneeOptions(),
+      title: isBucket ? "Owner" : "Assignee", options: assigneeOptions(), find: FIND.Assignee,
     });
     if (picked !== undefined) patch({ assigneeId: picked });
   }

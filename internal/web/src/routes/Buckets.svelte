@@ -11,7 +11,7 @@
   import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure } from "../lib/ui.svelte.js";
   import { createItem } from "../lib/create.js";
-  import { ownerFilterOptions } from "../lib/options.js";
+  import { FIND, ownerFilterOptions } from "../lib/options.js";
   import { whenDay } from "../lib/format.js";
   import { NAV } from "../lib/icons.js";
 
@@ -138,7 +138,8 @@
 
   async function pickOwner() {
     if (ownerId) { ownerId = 0; return; }
-    const picked = await openModal(PickDialog, { title: "Owner", options: ownerFilterOptions() });
+    const picked = await openModal(PickDialog,
+      { title: "Owner", options: ownerFilterOptions(), find: FIND.Assignee });
     if (picked) ownerId = picked;
   }
 
