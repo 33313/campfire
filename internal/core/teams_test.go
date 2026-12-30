@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/33313/campfire/internal/store"
@@ -22,6 +23,60 @@ func TestShortCodeValidation(t *testing.T) {
 		if _, err := f.CreateTeam(f.ctx, f.admin, "T "+bad, bad); err == nil {
 			t.Fatalf("short code %q was accepted", bad)
 		}
+	}
+}
+
+func TestAnArchivedTeamTakesNoNewItems(t *testing.T) {
+	w := newWorld(t)
+	src := w.ticket(w.sol, w.marta, "Fit the boiler")
+	if err := w.ArchiveTeam(w.ctx, w.admin, w.sol.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	create := func() error {
+		_, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID, Title: "Lost"})
+		return err
+	}
+	_, cloned := w.Clone(w.ctx, w.marta, src.ID)
+	_, split := w.Split(w.ctx, w.marta, src.ID, []string{"Lost"}, true)
+	for how, err := range map[string]error{"create": create(), "clone": cloned, "split": split} {
+		if err == nil || !strings.Contains(err.Error(), "Solstice is archived") {
+			t.Errorf("%s in an archived team: %v", how, err)
+		}
+	}
+	if got, _ := w.GetItem(w.ctx, w.marta, src.ID); got.StateRole != store.RoleDefault {
+		t.Fatal("the refused split rejected its source")
+	}
+	if err := w.ArchiveTeam(w.ctx, w.admin, w.sol.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := create(); err != nil {
+		t.Fatalf("a restored team refused a ticket: %v", err)
+	}
+}
+
+func TestTeamAndStateNamesAreBounded(t *testing.T) {
+	f := newFixture(t)
+	fits, long := strings.Repeat("ż", maxName), strings.Repeat("ż", maxName+1)
+	team := f.team(fits, "SOL", f.admin)
+	_, err := f.CreateTeam(f.ctx, f.admin, long, "TER")
+	requireCode(t, err, CodeInvalid)
+	requireCode(t, f.RenameTeam(f.ctx, f.admin, team.ID, long), CodeInvalid)
+	_, err = f.CreateWorkState(f.ctx, f.admin, team.ID, long, "")
+	requireCode(t, err, CodeInvalid)
+	st, err := f.CreateWorkState(f.ctx, f.admin, team.ID, fits, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireCode(t, f.UpdateWorkState(f.ctx, f.admin, st.ID, long, "", 0), CodeInvalid)
+
+	if _, err := f.DB.W.Exec(`UPDATE work_states SET name = ?, name_folded = ? WHERE id = ?`, long, long, st.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.UpdateWorkState(f.ctx, f.admin, st.ID, long, "", 2); err != nil {
+		t.Fatalf("a state whose name was already too long can't be moved: %v", err)
+	}
+	if err := f.UpdateWorkState(f.ctx, f.admin, st.ID, "Blocked", "", 0); err != nil {
+		t.Fatalf("a state whose name was already too long can't be renamed: %v", err)
 	}
 }
 

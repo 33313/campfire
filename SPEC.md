@@ -134,7 +134,9 @@ A user MAY belong to multiple teams with a different role in each.
 
 Each team has a name, short code, members and [work states](#7-work-states-and-lifecycle).
 The name and short code MUST each be unique. The short code MUST remain unchanged after creation.
-A picture and description are optional.
+A picture and description are optional. Team and work state names have at most 60 characters.
+
+An archived team keeps its items, which can still be edited, and accepts no new ones.
 
 ## 6. Items
 

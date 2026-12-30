@@ -208,6 +208,9 @@ func (s *Service) Split(ctx context.Context, a Actor, itemID int64, titles []str
 }
 
 func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sourceField string) (store.Item, error) {
+	if err := requireActiveTeam(ctx, t.Tx, src.TeamID); err != nil {
+		return store.Item{}, err
+	}
 	def, err := store.WorkStateByRole(ctx, t.Tx, src.TeamID, store.RoleDefault)
 	if err != nil {
 		return store.Item{}, err
