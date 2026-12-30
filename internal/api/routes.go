@@ -15,103 +15,103 @@ import (
 
 func (s *Server) routes() {
 	s.handle("GET /api/instance", s.getInstance)
-	s.handle("POST /api/instance/bootstrap", s.bootstrap)
+	s.handle("POST /api/instance/bootstrap", withBody(s.bootstrap))
 	s.handle("GET /api/instance/status", s.getInstanceStatus)
 	s.handle("GET /api/instance/updates", s.getUpdates)
 	s.handle("POST /api/instance/updates", s.installUpdate)
 	s.handle("PUT /api/instance/updates", s.setUpdates)
 	s.handle("POST /api/instance/updates/check", s.checkUpdates)
 	s.handle("GET /api/themes", s.getThemes)
-	s.handle("PUT /api/themes/{scope}", s.setThemes)
-	s.handle("PUT /api/instance/appearance", s.setAppearance)
+	s.handle("PUT /api/themes/{scope}", withBody(s.setThemes))
+	s.handle("PUT /api/instance/appearance", withBody(s.setAppearance))
 	s.handle("GET /api/instance/icon", s.getTabIcon)
 	s.handle("PUT /api/instance/icon", s.setTabIcon)
 	s.handle("DELETE /api/instance/icon", s.removeTabIcon)
 	s.handle("GET /api/instance/data", s.getData)
 	s.handle("POST /api/instance/data", s.moveData)
-	s.handle("POST /api/icon-sets", s.createIconSet)
-	s.handle("PATCH /api/icon-sets/{id}", s.updateIconSet)
-	s.handle("DELETE /api/icon-sets/{id}", s.deleteIconSet)
-	s.handle("POST /api/auth/signin", s.signIn)
+	s.handle("POST /api/icon-sets", withBody(s.createIconSet))
+	s.handle("PATCH /api/icon-sets/{id}", withIDBody(s.updateIconSet))
+	s.handle("DELETE /api/icon-sets/{id}", withID(s.deleteIconSet))
+	s.handle("POST /api/auth/signin", withBody(s.signIn))
 	s.handle("POST /api/auth/signout", s.signOut)
 	s.handle("GET /api/auth/session", s.session)
-	s.handle("POST /api/auth/link", s.checkLink)
-	s.handle("POST /api/auth/redeem", s.redeem)
-	s.handle("POST /api/auth/password", s.changePassword)
+	s.handle("POST /api/auth/link", withBody(s.checkLink))
+	s.handle("POST /api/auth/redeem", withBody(s.redeem))
+	s.handle("POST /api/auth/password", withBody(s.changePassword))
 	s.handle("POST /api/auth/totp/setup", s.setupTOTP)
-	s.handle("POST /api/auth/totp/enable", s.enableTOTP)
-	s.handle("POST /api/auth/totp/disable", s.disableTOTP)
+	s.handle("POST /api/auth/totp/enable", withBody(s.enableTOTP))
+	s.handle("POST /api/auth/totp/disable", withBody(s.disableTOTP))
 	s.handle("GET /api/auth/totp/recovery-codes", s.countRecoveryCodes)
-	s.handle("POST /api/auth/totp/recovery-codes", s.createRecoveryCodes)
+	s.handle("POST /api/auth/totp/recovery-codes", withBody(s.createRecoveryCodes))
 
 	s.handle("GET /api/users", s.listUsers)
 	s.handle("GET /api/users/{username}/profile", s.profile)
-	s.handle("POST /api/users", s.createUser)
-	s.handle("PATCH /api/users/{id}", s.updateUser)
-	s.handle("POST /api/users/{id}/reset", s.createReset)
-	s.handle("DELETE /api/users/{id}/totp", s.resetTOTP)
-	s.handle("PATCH /api/profile", s.updateProfile)
+	s.handle("POST /api/users", withBody(s.createUser))
+	s.handle("PATCH /api/users/{id}", withIDBody(s.updateUser))
+	s.handle("POST /api/users/{id}/reset", withID(s.createReset))
+	s.handle("DELETE /api/users/{id}/totp", withID(s.resetTOTP))
+	s.handle("PATCH /api/profile", withBody(s.updateProfile))
 	s.handle("POST /api/invitations", s.createInvitation)
 	s.handle("GET /api/agent-tokens", s.listAgentTokens)
-	s.handle("POST /api/agent-tokens", s.issueAgentToken)
-	s.handle("DELETE /api/agent-tokens/{id}", s.revokeAgentToken)
+	s.handle("POST /api/agent-tokens", withBody(s.issueAgentToken))
+	s.handle("DELETE /api/agent-tokens/{id}", withID(s.revokeAgentToken))
 
 	s.handle("GET /api/teams", s.listTeams)
-	s.handle("POST /api/teams", s.createTeam)
-	s.handle("GET /api/teams/{id}", s.getTeam)
-	s.handle("PATCH /api/teams/{id}", s.updateTeam)
-	s.handle("POST /api/teams/{id}/archive", s.archiveTeam)
-	s.handle("GET /api/teams/{id}/members", s.listMembers)
+	s.handle("POST /api/teams", withBody(s.createTeam))
+	s.handle("GET /api/teams/{id}", withID(s.getTeam))
+	s.handle("PATCH /api/teams/{id}", withIDBody(s.updateTeam))
+	s.handle("POST /api/teams/{id}/archive", withIDBody(s.archiveTeam))
+	s.handle("GET /api/teams/{id}/members", withID(s.listMembers))
 	s.handle("PUT /api/teams/{id}/members/{userId}", s.setMember)
 	s.handle("DELETE /api/teams/{id}/members/{userId}", s.removeMember)
-	s.handle("GET /api/teams/{id}/states", s.listStates)
-	s.handle("POST /api/teams/{id}/states", s.createState)
-	s.handle("PATCH /api/states/{id}", s.updateState)
-	s.handle("DELETE /api/states/{id}", s.deleteState)
+	s.handle("GET /api/teams/{id}/states", withID(s.listStates))
+	s.handle("POST /api/teams/{id}/states", withIDBody(s.createState))
+	s.handle("PATCH /api/states/{id}", withIDBody(s.updateState))
+	s.handle("DELETE /api/states/{id}", withID(s.deleteState))
 
-	s.handle("GET /api/teams/{id}/board", s.board)
-	s.handle("GET /api/teams/{id}/board/{stateId}", s.boardColumn)
-	s.handle("GET /api/teams/{id}/backlog", s.backlog)
-	s.handle("GET /api/teams/{id}/views", s.listViews)
-	s.handle("POST /api/views", s.createView)
-	s.handle("PATCH /api/views/{id}", s.updateView)
-	s.handle("DELETE /api/views/{id}", s.deleteView)
+	s.handle("GET /api/teams/{id}/board", withID(s.board))
+	s.handle("GET /api/teams/{id}/board/{stateId}", withID(s.boardColumn))
+	s.handle("GET /api/teams/{id}/backlog", withID(s.backlog))
+	s.handle("GET /api/teams/{id}/views", withID(s.listViews))
+	s.handle("POST /api/views", withBody(s.createView))
+	s.handle("PATCH /api/views/{id}", withIDBody(s.updateView))
+	s.handle("DELETE /api/views/{id}", withID(s.deleteView))
 	s.handle("GET /api/buckets", s.bucketIndex)
 	s.handle("GET /api/buckets/states", s.bucketStates)
 
 	s.handle("GET /api/items", s.listItems)
 	s.handle("GET /api/items/suggestions", s.suggestItems)
-	s.handle("POST /api/items", s.createItem)
-	s.handle("POST /api/items/bulk", s.bulkEdit)
-	s.handle("GET /api/items/{id}", s.getItem)
-	s.handle("PATCH /api/items/{id}", s.updateItem)
-	s.handle("DELETE /api/items/{id}", s.deleteItem)
-	s.handle("GET /api/items/{id}/impact", s.itemImpact)
-	s.handle("POST /api/items/{id}/move", s.moveItem)
-	s.handle("POST /api/items/{id}/rank", s.rankItem)
-	s.handle("POST /api/items/{id}/clone", s.cloneItem)
-	s.handle("POST /api/items/{id}/split", s.splitItem)
-	s.handle("POST /api/items/{id}/reassign", s.reassignBucket)
-	s.handle("GET /api/items/{id}/contents", s.bucketContents)
-	s.handle("POST /api/items/{id}/labels", s.addLabel)
-	s.handle("DELETE /api/items/{id}/labels/{name}", s.removeLabel)
-	s.handle("POST /api/items/{id}/relations", s.addRelation)
-	s.handle("POST /api/items/{id}/pull-requests", s.addManualPull)
-	s.handle("DELETE /api/items/{id}/pull-requests/{pullId}", s.removeManualPull)
-	s.handle("DELETE /api/relations/{id}", s.removeRelation)
-	s.handle("GET /api/items/{id}/comments", s.listComments)
-	s.handle("POST /api/items/{id}/comments", s.addComment)
-	s.handle("GET /api/items/{id}/history", s.itemHistory)
-	s.handle("PATCH /api/comments/{id}", s.updateComment)
-	s.handle("DELETE /api/comments/{id}", s.deleteComment)
+	s.handle("POST /api/items", withBody(s.createItem))
+	s.handle("POST /api/items/bulk", withBody(s.bulkEdit))
+	s.handle("GET /api/items/{id}", withID(s.getItem))
+	s.handle("PATCH /api/items/{id}", withIDBody(s.updateItem))
+	s.handle("DELETE /api/items/{id}", withID(s.deleteItem))
+	s.handle("GET /api/items/{id}/impact", withID(s.itemImpact))
+	s.handle("POST /api/items/{id}/move", withIDBody(s.moveItem))
+	s.handle("POST /api/items/{id}/rank", withIDBody(s.rankItem))
+	s.handle("POST /api/items/{id}/clone", withID(s.cloneItem))
+	s.handle("POST /api/items/{id}/split", withIDBody(s.splitItem))
+	s.handle("POST /api/items/{id}/reassign", withIDBody(s.reassignBucket))
+	s.handle("GET /api/items/{id}/contents", withID(s.bucketContents))
+	s.handle("POST /api/items/{id}/labels", withIDBody(s.addLabel))
+	s.handle("DELETE /api/items/{id}/labels/{name}", withID(s.removeLabel))
+	s.handle("POST /api/items/{id}/relations", withIDBody(s.addRelation))
+	s.handle("POST /api/items/{id}/pull-requests", withIDBody(s.addManualPull))
+	s.handle("DELETE /api/items/{id}/pull-requests/{pullId}", withID(s.removeManualPull))
+	s.handle("DELETE /api/relations/{id}", withID(s.removeRelation))
+	s.handle("GET /api/items/{id}/comments", withID(s.listComments))
+	s.handle("POST /api/items/{id}/comments", withIDBody(s.addComment))
+	s.handle("GET /api/items/{id}/history", withID(s.itemHistory))
+	s.handle("PATCH /api/comments/{id}", withIDBody(s.updateComment))
+	s.handle("DELETE /api/comments/{id}", withID(s.deleteComment))
 	s.handle("POST /api/images", s.uploadImage)
-	s.handle("GET /api/images/{id}", s.getImage)
+	s.handle("GET /api/images/{id}", withID(s.getImage))
 	s.handle("GET /{identifier}/media/{filename}", s.getMedium)
 	s.handle("GET /api/items/{id}/media", s.gallery)
 	s.handle("GET /api/unassigned-media", s.gallery)
-	s.handle("POST /api/items/{id}/media", s.reserveMedium)
-	s.handle("PUT /api/uploads/{id}", s.uploadMedium)
-	s.handle("POST /api/media/delete", s.deleteMedia)
+	s.handle("POST /api/items/{id}/media", withIDBody(s.reserveMedium))
+	s.handle("PUT /api/uploads/{id}", withID(s.uploadMedium))
+	s.handle("POST /api/media/delete", withBody(s.deleteMedia))
 	s.handle("GET /api/upload-errors", s.listUploadErrors)
 	s.handle("DELETE /api/upload-errors/{id}", s.dismissUploadError)
 	s.handle("GET /api/lookup/{identifier}", s.lookup)
@@ -127,12 +127,12 @@ func (s *Server) routes() {
 	s.handle("POST /api/restore", s.restoreSnapshot)
 
 	s.handle("GET /api/forges", s.listForges)
-	s.handle("POST /api/forges", s.addForge)
-	s.handle("PATCH /api/forges/{id}", s.setForgeToken)
-	s.handle("DELETE /api/forges/{id}", s.deleteForge)
-	s.handle("POST /api/forges/{id}/secret", s.rotateForgeSecret)
-	s.handle("POST /api/forges/{id}/sync", s.syncForge)
-	s.handle("POST /api/forges/{id}/webhook", s.forgeWebhook)
+	s.handle("POST /api/forges", withBody(s.addForge))
+	s.handle("PATCH /api/forges/{id}", withIDBody(s.setForgeToken))
+	s.handle("DELETE /api/forges/{id}", withID(s.deleteForge))
+	s.handle("POST /api/forges/{id}/secret", withID(s.rotateForgeSecret))
+	s.handle("POST /api/forges/{id}/sync", withID(s.syncForge))
+	s.handle("POST /api/forges/{id}/webhook", withID(s.forgeWebhook))
 
 	s.handle("GET /api/log", s.log)
 	s.patterns = append(s.patterns, "GET /api/stream")
@@ -184,19 +184,11 @@ func (s *Server) getThemes(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return s.svc.Themes(r.Context(), a)
 }
 
-func (s *Server) setThemes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in store.ThemeSettings
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) setThemes(w http.ResponseWriter, r *http.Request, a core.Actor, in store.ThemeSettings) (any, error) {
 	return nil, s.svc.SetThemeSettings(r.Context(), a, r.PathValue("scope"), in)
 }
 
-func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in core.AppearancePatch
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Actor, in core.AppearancePatch) (any, error) {
 	return s.svc.SetAppearance(r.Context(), a, in)
 }
 
@@ -220,31 +212,15 @@ func (s *Server) removeTabIcon(w http.ResponseWriter, r *http.Request, a core.Ac
 	return s.svc.RemoveTabIcon(r.Context(), a)
 }
 
-func (s *Server) createIconSet(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in core.NewIconSet
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) createIconSet(w http.ResponseWriter, r *http.Request, a core.Actor, in core.NewIconSet) (any, error) {
 	return s.svc.CreateIconSet(r.Context(), a, in)
 }
 
-func (s *Server) updateIconSet(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ Hidden bool }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) updateIconSet(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Hidden bool }) (any, error) {
 	return nil, s.svc.SetIconSetHidden(r.Context(), a, id, in.Hidden)
 }
 
-func (s *Server) deleteIconSet(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) deleteIconSet(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return nil, s.svc.DeleteIconSet(r.Context(), a, id)
 }
 
@@ -339,19 +315,11 @@ func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request, a core.Ac
 	return nil, nil
 }
 
-func (s *Server) bootstrap(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Username, Password string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) bootstrap(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Username, Password string }) (any, error) {
 	return s.svc.Bootstrap(r.Context(), in.Username, in.Password)
 }
 
-func (s *Server) signIn(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Username, Password, Code string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) signIn(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Username, Password, Code string }) (any, error) {
 	res, err := s.svc.SignIn(withBrowser(r), in.Username, in.Password, in.Code)
 	if err != nil {
 		return nil, err
@@ -414,11 +382,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	}, nil
 }
 
-func (s *Server) checkLink(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Token string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) checkLink(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Token string }) (any, error) {
 	kind, err := s.svc.LinkKind(r.Context(), in.Token)
 	if err != nil {
 		return nil, err
@@ -426,11 +390,7 @@ func (s *Server) checkLink(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return map[string]any{"kind": kind}, nil
 }
 
-func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Token, Username, Password, Code string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Token, Username, Password, Code string }) (any, error) {
 	res, err := s.svc.RedeemInvitation(r.Context(), a, in.Token, in.Username, in.Password, in.Code)
 	if err != nil {
 		return nil, err
@@ -439,11 +399,7 @@ func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor) (a
 	return res, nil
 }
 
-func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Current, Next string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Current, Next string }) (any, error) {
 	if err := s.svc.ChangePassword(r.Context(), a, in.Current, in.Next); err != nil {
 		return nil, err
 	}
@@ -458,11 +414,7 @@ func (s *Server) setupTOTP(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return map[string]string{"secret": secret, "uri": uri}, nil
 }
 
-func (s *Server) enableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Secret, Code string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) enableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Secret, Code string }) (any, error) {
 	codes, err := s.svc.EnableTOTP(r.Context(), a, in.Secret, in.Code)
 	if err != nil {
 		return nil, err
@@ -478,11 +430,7 @@ func (s *Server) countRecoveryCodes(w http.ResponseWriter, r *http.Request, a co
 	return map[string]int{"left": left}, nil
 }
 
-func (s *Server) createRecoveryCodes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Password string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) createRecoveryCodes(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Password string }) (any, error) {
 	codes, err := s.svc.CreateRecoveryCodes(r.Context(), a, in.Password)
 	if err != nil {
 		return nil, err
@@ -490,19 +438,11 @@ func (s *Server) createRecoveryCodes(w http.ResponseWriter, r *http.Request, a c
 	return map[string][]string{"recoveryCodes": codes}, nil
 }
 
-func (s *Server) resetTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) resetTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return nil, s.svc.ResetTOTP(r.Context(), a, id)
 }
 
-func (s *Server) disableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Password string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) disableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Password string }) (any, error) {
 	return nil, s.svc.DisableTOTP(r.Context(), a, in.Password)
 }
 
@@ -510,26 +450,14 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return s.svc.ListUsers(r.Context(), a, queryInt(r, "after"), int(queryInt(r, "limit")))
 }
 
-func (s *Server) createUser(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct {
-		Username, Password, Contact string
-		IsAdmin                     bool
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) createUser(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
+	Username, Password, Contact string
+	IsAdmin                     bool
+}) (any, error) {
 	return s.svc.CreateUser(r.Context(), a, in.Username, in.Password, in.Contact, in.IsAdmin)
 }
 
-func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ IsAdmin, Deactivated *bool }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ IsAdmin, Deactivated *bool }) (any, error) {
 	if in.IsAdmin != nil {
 		if err := s.svc.SetUserAdmin(r.Context(), a, id, *in.IsAdmin); err != nil {
 			return nil, err
@@ -541,19 +469,11 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, a core.Actor
 	return nil, nil
 }
 
-func (s *Server) createReset(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) createReset(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.CreatePasswordReset(r.Context(), a, id)
 }
 
-func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Contact, Avatar, Bio string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Contact, Avatar, Bio string }) (any, error) {
 	return nil, s.svc.UpdateProfile(r.Context(), a, in.Contact, in.Avatar, in.Bio)
 }
 
@@ -573,18 +493,10 @@ func (s *Server) listAgentTokens(w http.ResponseWriter, r *http.Request, a core.
 	return s.svc.ListAgentTokens(r.Context(), a, userID)
 }
 
-func (s *Server) issueAgentToken(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Name string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) issueAgentToken(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Name string }) (any, error) {
 	return s.svc.IssueAgentToken(r.Context(), a, in.Name)
 }
 
-func (s *Server) revokeAgentToken(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) revokeAgentToken(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return nil, s.svc.RevokeAgentToken(r.Context(), a, id)
 }

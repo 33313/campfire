@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 )
 
@@ -22,34 +21,23 @@ type User struct {
 	Deactivated  bool   `json:"-"`
 }
 
-const userColumns = `id, username, password_hash, contact, totp_secret, avatar, bio, is_admin, created_at, last_login_at, deactivated_at IS NOT NULL`
+const userColumns = `id, username, password_hash, coalesce(contact, ''), coalesce(totp_secret, ''),
+	coalesce(avatar, ''), coalesce(bio, ''), is_admin, created_at, last_login_at, deactivated_at IS NOT NULL`
 
-func scanUser(row interface{ Scan(...any) error }) (User, error) {
+func scanUser(row scanner) (User, error) {
 	var u User
-	var contact, secret, avatar, bio sql.NullString
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &contact, &secret, &avatar, &bio,
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Contact, &u.TOTPSecret, &u.Avatar, &u.Bio,
 		&u.IsAdmin, &u.CreatedAt, &u.LastLoginAt, &u.Deactivated)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, ErrNotFound
-	}
-	if err != nil {
-		return User{}, err
-	}
-	u.Contact, u.TOTPSecret, u.Avatar, u.Bio = text(contact), text(secret), text(avatar), text(bio)
-	return u, nil
+	return u, rowError(err)
 }
 
 func CreateUser(ctx context.Context, q Q, u User) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO users (username, username_folded, password_hash, contact,
 		                   totp_secret, avatar, is_admin, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.Username, Fold(u.Username), u.PasswordHash,
-		null(u.Contact), null(u.TOTPSecret), null(u.Avatar), u.IsAdmin, u.CreatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		null(u.Contact), null(u.TOTPSecret), null(u.Avatar), u.IsAdmin, u.CreatedAt))
 }
 
 func UserByID(ctx context.Context, q Q, id int64) (User, error) {
@@ -61,72 +49,44 @@ func UserByUsername(ctx context.Context, q Q, username string) (User, error) {
 		`SELECT `+userColumns+` FROM users WHERE username_folded = ?`, Fold(username)))
 }
 
-func ListUsers(ctx context.Context, q Q, afterID int64, limit int) ([]User, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT `+userColumns+` FROM users WHERE id > ? ORDER BY id LIMIT ?`, afterID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []User
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, u)
-	}
-	return out, rows.Err()
-}
-
 type TeamBadge struct {
 	ShortCode string `json:"shortCode"`
 	Role      string `json:"role"`
 }
 
-func MembershipBadges(ctx context.Context, q Q) (map[int64][]TeamBadge, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT m.user_id, t.short_code, m.role
-		FROM team_members m JOIN teams t ON t.id = m.team_id
-		WHERE t.archived_at IS NULL
-		ORDER BY t.short_code`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64][]TeamBadge{}
-	for rows.Next() {
-		var userID int64
-		var b TeamBadge
-		if err := rows.Scan(&userID, &b.ShortCode, &b.Role); err != nil {
-			return nil, err
-		}
-		out[userID] = append(out[userID], b)
-	}
-	return out, rows.Err()
+type DirectoryUser struct {
+	User
+	Teams       []TeamBadge
+	LastSeenAt  int64
+	TOTPEnabled bool
+}
+
+const directoryQuery = `SELECT id, username, coalesce(contact,''), coalesce(avatar,''), coalesce(bio,''),
+ is_admin, deactivated_at IS NOT NULL, coalesce(totp_secret,'') <> '', last_login_at,
+ coalesce((SELECT max(last_used_at) FROM sessions WHERE user_id = users.id), 0),
+ (SELECT json_group_array(json_object('shortCode', t.short_code, 'role', m.role) ORDER BY t.short_code)
+  FROM team_members m JOIN teams t ON t.id = m.team_id
+  WHERE m.user_id = users.id AND t.archived_at IS NULL)
+ FROM users`
+
+func scanDirectoryUser(row scanner) (DirectoryUser, error) {
+	var u DirectoryUser
+	err := row.Scan(&u.ID, &u.Username, &u.Contact, &u.Avatar, &u.Bio, &u.IsAdmin, &u.Deactivated,
+		&u.TOTPEnabled, &u.LastLoginAt, &u.LastSeenAt, (*jsonArray[TeamBadge])(&u.Teams))
+	return u, rowError(err)
+}
+
+func ListUsers(ctx context.Context, q Q, afterID int64, limit int) ([]DirectoryUser, error) {
+	return queryList(ctx, q, scanDirectoryUser, directoryQuery+` WHERE id > ? ORDER BY id LIMIT ?`, afterID, limit)
+}
+
+func ProfileByUsername(ctx context.Context, q Q, username string) (DirectoryUser, error) {
+	return scanDirectoryUser(q.QueryRowContext(ctx, directoryQuery+` WHERE username_folded = ?`, Fold(username)))
 }
 
 func RecordLogin(ctx context.Context, q Q, userID, now int64) error {
 	_, err := q.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now, userID)
 	return err
-}
-
-func LastSeen(ctx context.Context, q Q) (map[int64]int64, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT user_id, max(last_used_at) FROM sessions GROUP BY user_id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64]int64{}
-	for rows.Next() {
-		var userID, at int64
-		if err := rows.Scan(&userID, &at); err != nil {
-			return nil, err
-		}
-		out[userID] = at
-	}
-	return out, rows.Err()
 }
 
 func CountUsers(ctx context.Context, q Q) (int, error) {
@@ -152,19 +112,8 @@ func SetTOTPSecret(ctx context.Context, q Q, userID int64, secret string) error 
 }
 
 func UseTOTPStep(ctx context.Context, q Q, userID, step int64) error {
-	res, err := q.ExecContext(ctx,
-		`UPDATE users SET totp_step = ?1 WHERE id = ?2 AND totp_step < ?1`, step, userID)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return requireExisting(q.ExecContext(ctx,
+		`UPDATE users SET totp_step = ?1 WHERE id = ?2 AND totp_step < ?1`, step, userID))
 }
 
 func SetProfile(ctx context.Context, q Q, userID int64, contact, avatar, bio string) error {

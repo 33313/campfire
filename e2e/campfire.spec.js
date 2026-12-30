@@ -707,3 +707,33 @@ test("an administrator can switch sections without losing an appearance draft", 
   await rail.getByRole("button", { name: "Appearance" }).click();
   await expect(title).toHaveValue("Draft title");
 });
+
+test("changing the log filter while an older page loads discards that page", async ({ page }) => {
+  const team = await newTeam(page);
+  await team.ticket("First");
+  const latest = await team.ticket("Second");
+  await page.goto(team.board);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route("**/api/log?*", async (route) => {
+    const url = new URL(route.request().url());
+    if (+url.searchParams.get("before")) await held;
+    url.searchParams.set("limit", "1");
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  });
+  await page.getByRole("link", { name: "Log", exact: true }).click();
+  const rows = page.locator("tbody tr");
+  await expect(rows).toContainText([latest.identifier]);
+  const older = page.waitForRequest(/\/api\/log\?.*before=[1-9]/);
+  await page.getByRole("button", { name: "Load older" }).click();
+  const request = await older;
+  const agent = page.getByRole("button", { name: "Agent", exact: true });
+  await agent.click();
+  await expect(rows).toHaveCount(0);
+  release();
+  await (await request.response()).finished();
+  await expect(rows).toHaveCount(0);
+  await agent.click();
+  await page.getByRole("button", { name: "Load older" }).click();
+  await expect(rows).toHaveCount(2);
+});

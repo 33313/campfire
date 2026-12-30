@@ -1,10 +1,6 @@
 package store
 
-import (
-	"context"
-	"database/sql"
-	"errors"
-)
+import "context"
 
 const (
 	RelBlocks     = "blocks"
@@ -62,10 +58,7 @@ func AddRelation(ctx context.Context, q Q, from, to int64, kind string, by, now 
 func RelationByID(ctx context.Context, q Q, id int64) (from, to int64, kind string, err error) {
 	err = q.QueryRowContext(ctx,
 		`SELECT from_item_id, to_item_id, kind FROM relations WHERE id = ?`, id).Scan(&from, &to, &kind)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, 0, "", ErrNotFound
-	}
-	return
+	return from, to, kind, rowError(err)
 }
 
 func RemoveRelation(ctx context.Context, q Q, id int64) error {
@@ -74,36 +67,21 @@ func RemoveRelation(ctx context.Context, q Q, id int64) error {
 }
 
 func ItemRelations(ctx context.Context, q Q, itemID int64) ([]Relation, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT r.id, r.kind, r.from_item_id = ?, o.id, ot.short_code, o.number, o.title,
-		       o.kind, s.name, s.role, r.created_at
+	return queryList(ctx, q, func(row scanner) (Relation, error) {
+		var rel Relation
+		err := row.Scan(&rel.ID, &rel.Kind, &rel.Outgoing, &rel.ItemID, &rel.Identifier,
+			&rel.Title, &rel.ItemKind, &rel.StateName, &rel.StateRole, &rel.CreatedAt)
+		if !rel.Outgoing {
+			rel.Kind = inverseLabel[rel.Kind]
+		}
+		return rel, err
+	}, `
+		SELECT r.id, r.kind, r.from_item_id = ?, o.id, ot.short_code || '-' || o.number, o.title,
+		       o.kind, s.name, coalesce(s.role, ''), r.created_at
 		FROM relations r
 		JOIN items o ON o.id = CASE WHEN r.from_item_id = ? THEN r.to_item_id ELSE r.from_item_id END
 		JOIN teams ot ON ot.id = o.origin_team_id
 		JOIN work_states s ON s.id = o.state_id
 		WHERE r.from_item_id = ? OR r.to_item_id = ?
 		ORDER BY r.id`, itemID, itemID, itemID, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Relation
-	for rows.Next() {
-		var rel Relation
-		var stored, code string
-		var number int64
-		var role sql.NullString
-		if err := rows.Scan(&rel.ID, &stored, &rel.Outgoing, &rel.ItemID, &code, &number,
-			&rel.Title, &rel.ItemKind, &rel.StateName, &role, &rel.CreatedAt); err != nil {
-			return nil, err
-		}
-		rel.Kind = stored
-		if !rel.Outgoing {
-			rel.Kind = inverseLabel[stored]
-		}
-		rel.StateRole = text(role)
-		rel.Identifier = Identifier(code, number)
-		out = append(out, rel)
-	}
-	return out, rows.Err()
 }

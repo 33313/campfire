@@ -1,14 +1,10 @@
 <script>
-
-  import { untrack } from "svelte";
-
+  import { createCollection } from "../lib/collection.svelte.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { api } from "../lib/api.js";
   import { conjoin, quote } from "../lib/csql.js";
   import { latest } from "../lib/latest.js";
-  import { createPager } from "../lib/pages.js";
   import { app } from "../lib/state.svelte.js";
-  import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure } from "../lib/ui.svelte.js";
   import { createItem } from "../lib/create.js";
   import { FIND, ownerFilterOptions } from "../lib/options.js";
@@ -28,8 +24,6 @@
   import PickDialog from "../dialogs/PickDialog.svelte";
 
   let team = $derived(app.team);
-  let page = $state(null);
-  let error = $state(null);
   let scope = $state(pref("bucketScope", "participation"));
   let all = $state(pref("bucketsAll", false));
 
@@ -41,8 +35,6 @@
   let query = $derived({ ...index, text, csql: conjoin("",
     stateName && `state = ${quote(stateName)}`,
     ownerId && `assignee = ${ownerId === -1 ? "none" : `#${ownerId}`}`).query });
-  let stale = $state(false);
-  let paged = $state(false);
   let menu = $state(null);
   const askMenu = latest();
 
@@ -62,35 +54,9 @@
     { id: "instance", label: "Whole instance" },
   ]);
 
-  const ask = latest();
-  let answered = null;
-  const pager = createPager(() => load());
-  const load = () => pager.during(async () => {
-    const asked = query;
-    const res = await ask((signal) => api.listBuckets(asked, "", signal));
-    if (res.superseded) return;
-    if (res.error) {
-      if (answered === asked) failure(res.error); else error = res.error;
-      return;
-    }
-    answered = asked;
-    page = res.value;
-    paged = false;
-    stale = false;
-    error = null;
-  });
-
-  async function loadMore() {
-    try {
-      const next = await pager.next(() => page.cursor && api.listBuckets(query, page.cursor));
-      if (!next) return;
-      page = { buckets: page.buckets.concat(next.buckets), cursor: next.cursor };
-      paged = true;
-    } catch (err) { failure(err); }
-  }
-
-  $effect(() => { if (query) untrack(load); });
-  $effect(() => onNotify(() => (paged ? (stale = true) : load()), changesBuckets));
+  const { view, load, more: loadMore, current } = createCollection(
+    () => query, api.listBuckets, "buckets", changesBuckets,
+  );
 
   function changesBuckets(n) {
     if (/^(team|work_state)\.(updated|deleted)$/.test(n.kind)) return true;
@@ -99,7 +65,7 @@
     if (n.bucket === n.identifier) return /^item\.(created|updated|state_changed)$/.test(n.kind);
     if (n.kind === "item.created" || n.field === "team") return true;
     return n.kind === "item.state_changed"
-      && (answered !== query || buckets.some((b) => b.identifier === n.bucket));
+      && (!current() || buckets.some((b) => b.identifier === n.bucket));
   }
 
   function setScope(id) {
@@ -112,9 +78,9 @@
     setPref("bucketsAll", on);
   }
 
-  let buckets = $derived(page?.buckets || []);
+  let buckets = $derived(view.rows);
 
-  let more = $derived(!!page?.cursor);
+  let more = $derived(!!view.cursor);
   let description = $derived(scope === "participation"
     ? `${buckets.length}${more ? "+" : ""} that ${team ? team.name : "this team"} takes part in`
     : scope === "owned"
@@ -149,9 +115,9 @@
   }
 </script>
 
-{#if error}
-  <ErrorPanel {error} retry={load} />
-{:else if page}
+{#if view.error}
+  <ErrorPanel error={view.error} retry={load} />
+{:else if view.ready}
   <ScreenHeader title="Buckets" sub={description}>
     {#snippet right()}
       <SearchBox value={text} onsearch={(t) => (text = t)} />
@@ -180,7 +146,7 @@
   </div>
 
   <div class="body">
-    {#if stale}
+    {#if view.stale}
       <LoadOlder label="New activity — refresh" onclick={load} />
     {/if}
     {#if buckets.length}

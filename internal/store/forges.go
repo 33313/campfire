@@ -23,23 +23,16 @@ type Forge struct {
 }
 
 func CreateForge(ctx context.Context, q Q, f Forge) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO forges (kind, mode, url, account, token, webhook_secret, poll_minutes, created_by, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		f.Kind, f.Mode, f.URL, f.Account, f.Token, f.WebhookSecret, f.PollMinutes, f.CreatedBy, f.CreatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		f.Kind, f.Mode, f.URL, f.Account, f.Token, f.WebhookSecret, f.PollMinutes, f.CreatedBy, f.CreatedAt))
 }
 
 func SetForgeToken(ctx context.Context, q Q, id int64, account, token string) error {
-	res, err := q.ExecContext(ctx, `UPDATE forges SET account = ?, token = ? WHERE id = ?`, account, token, id)
+	err := requireExisting(q.ExecContext(ctx, `UPDATE forges SET account = ?, token = ? WHERE id = ?`, account, token, id))
 	if err != nil {
 		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
 	}
 	_, err = q.ExecContext(ctx, `UPDATE forge_repos SET all_read_at = 0, denied_at = 0 WHERE forge_id = ?`, id)
 	return err
@@ -82,29 +75,16 @@ func SaveForgeRepo(ctx context.Context, q Q, forgeID int64, r ForgeRepo) error {
 }
 
 func SetForgeSecret(ctx context.Context, q Q, id int64, secret string) error {
-	res, err := q.ExecContext(ctx, `UPDATE forges SET webhook_secret = ? WHERE id = ? AND mode = 'webhook'`, secret, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return requireExisting(q.ExecContext(ctx, `UPDATE forges SET webhook_secret = ? WHERE id = ? AND mode = 'webhook'`, secret, id))
 }
 
-const forgeColumns = `id, kind, mode, url, account, token, webhook_secret, poll_minutes, created_by, created_at, synced_at, sync_error`
+const forgeColumns = `id, kind, mode, url, account, token, webhook_secret, poll_minutes, created_by, created_at, coalesce(synced_at, 0), coalesce(sync_error, '')`
 
-func scanForge(row interface{ Scan(...any) error }) (Forge, error) {
+func scanForge(row scanner) (Forge, error) {
 	var f Forge
-	var synced sql.NullInt64
-	var syncErr sql.NullString
 	err := row.Scan(&f.ID, &f.Kind, &f.Mode, &f.URL, &f.Account, &f.Token, &f.WebhookSecret, &f.PollMinutes,
-		&f.CreatedBy, &f.CreatedAt, &synced, &syncErr)
-	if errors.Is(err, sql.ErrNoRows) {
-		return f, ErrNotFound
-	}
-	f.SyncedAt, f.SyncError = num(synced), text(syncErr)
-	return f, err
+		&f.CreatedBy, &f.CreatedAt, &f.SyncedAt, &f.SyncError)
+	return f, rowError(err)
 }
 
 func LoadForge(ctx context.Context, q Q, id int64) (Forge, error) {
@@ -112,29 +92,13 @@ func LoadForge(ctx context.Context, q Q, id int64) (Forge, error) {
 }
 
 func ListForges(ctx context.Context, q Q) ([]Forge, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+forgeColumns+` FROM forges ORDER BY created_at, id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Forge
-	for rows.Next() {
-		f, err := scanForge(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, f)
-	}
-	return out, rows.Err()
+	return queryList(ctx, q, scanForge, `SELECT `+forgeColumns+` FROM forges ORDER BY created_at, id`)
 }
 
 func DeleteForge(ctx context.Context, q Q, id int64) (string, error) {
 	var url string
 	err := q.QueryRowContext(ctx, `DELETE FROM forges WHERE id = ? RETURNING url`, id).Scan(&url)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return url, err
+	return url, rowError(err)
 }
 
 func MarkSynced(ctx context.Context, q Q, id, at int64, syncErr string) error {
@@ -222,24 +186,15 @@ func DeletePullRequestIfUnlinked(ctx context.Context, q Q, prID int64) error {
 }
 
 func ItemPullRequests(ctx context.Context, q Q, itemID int64) ([]PullRequest, error) {
-	rows, err := q.QueryContext(ctx, `
+	return queryList(ctx, q, func(row scanner) (PullRequest, error) {
+		var p PullRequest
+		err := row.Scan(&p.ID, &p.Repo, &p.Number, &p.Title, &p.URL, &p.State, &p.Author, &p.UpdatedAt, &p.Manual)
+		return p, err
+	}, `
 		SELECT p.id, p.repo, p.number, p.title, p.url, p.state, p.author, p.updated_at, 0
 		FROM item_pull_requests ip JOIN pull_requests p ON p.id = ip.pull_request_id
 		WHERE ip.item_id = ? AND NOT EXISTS (SELECT 1 FROM manual_pull_requests m WHERE m.item_id = ? AND m.url = p.url)
 		UNION ALL
 		SELECT id, repo, number, title, url, state, author, updated_at, 1
 		FROM manual_pull_requests WHERE item_id = ? ORDER BY updated_at DESC`, itemID, itemID, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []PullRequest
-	for rows.Next() {
-		var p PullRequest
-		if err := rows.Scan(&p.ID, &p.Repo, &p.Number, &p.Title, &p.URL, &p.State, &p.Author, &p.UpdatedAt, &p.Manual); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
 }

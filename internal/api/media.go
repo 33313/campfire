@@ -37,40 +37,24 @@ func (s *Server) gallery(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	return s.svc.Gallery(r.Context(), a, id, queryInt(r, "after"), queryBool(r, "countOnly"))
 }
 
-func (s *Server) reserveMedium(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ Name, Key string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) reserveMedium(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Name, Key string }) (any, error) {
 	u, err := s.svc.ReserveUpload(r.Context(), a, id, core.Upload{Name: in.Name, Key: in.Key})
 	return u, s.uploadError(r.Context(), err, a, 0)
 }
 
-func (s *Server) uploadMedium(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) uploadMedium(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	upload := s.svc.UploadMedia
 	if queryBool(r, "replace") {
 		upload = s.svc.ReplaceMedia
 	}
-	err = upload(r.Context(), a, id, r.Body, s.MaxImage, s.MaxVideo)
+	err := upload(r.Context(), a, id, r.Body, s.MaxImage, s.MaxVideo)
 	return nil, s.uploadError(r.Context(), err, a, id)
 }
 
-func (s *Server) deleteMedia(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct {
-		IDs   []int64
-		Force bool
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) deleteMedia(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
+	IDs   []int64
+	Force bool
+}) (any, error) {
 	return nil, s.svc.DeleteMedia(r.Context(), a, in.IDs, in.Force)
 }
 

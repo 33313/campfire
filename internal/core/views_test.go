@@ -287,7 +287,10 @@ func TestBucketContentsHoldEveryTicket(t *testing.T) {
 	}
 	seen := map[int64]bool{}
 	for _, it := range groups[0].Items {
-		seen[it.ID] = len(it.Labels) == 1
+		if !slices.Equal(it.Labels, []string{"kept"}) {
+			t.Fatalf("ticket %s has labels %v", it.Identifier, it.Labels)
+		}
+		seen[it.ID] = true
 	}
 	if len(groups) != 1 || len(groups[0].Items) != 520 || len(seen) != 520 {
 		t.Fatalf("%d groups, %d items, %d distinct", len(groups), len(groups[0].Items), len(seen))
@@ -493,9 +496,21 @@ func TestBucketProgressCountsStartedWorkSeparately(t *testing.T) {
 	move(done, w.state(w.sol, store.RoleFinal).ID, "")
 	move(dropped, w.state(w.sol, store.RoleRejected).ID, store.ReasonCancelled)
 
-	p, err := progress(w.ctx, w.DB.R, milestone.ID)
+	empty := w.bucket(w.sol, w.marta, "Empty")
+	cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, ScopeOwned, Filter{}, "", 50)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(cards) != 2 || cards[0].ID != empty.ID || cards[0].Progress != (store.Progress{}) || cards[1].ID != milestone.ID {
+		t.Fatalf("unexpected bucket cards: %+v", cards)
+	}
+	p := cards[1].Progress
+	detail, err := w.GetItem(w.ctx, w.marta, milestone.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Progress == nil || *detail.Progress != p {
+		t.Fatalf("bucket detail has progress %v, index has %v", detail.Progress, p)
 	}
 	if p.Total != 5 {
 		t.Fatalf("total %d, want 5", p.Total)

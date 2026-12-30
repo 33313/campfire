@@ -12,23 +12,15 @@
   import { REORDER_KEYS, onReorderKey, placeAfter, positionOf, stepTarget } from "../lib/reorder.js";
   import { announce, failure } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
-  import { clearAway } from "../lib/bulk.js";
   import { pref, setPref } from "../lib/prefs.js";
   import { whenDay } from "../lib/format.js";
-  import { NAV } from "../lib/icons.js";
 
-  import Icon from "../components/Icon.svelte";
-  import ScreenHeader from "../components/ScreenHeader.svelte";
-  import SearchBox from "../components/SearchBox.svelte";
-  import FilterBar from "../components/FilterBar.svelte";
-  import SelectionBar from "../components/SelectionBar.svelte";
-  import CardMenu from "../components/CardMenu.svelte";
   import PriorityGlyph from "../components/PriorityGlyph.svelte";
   import BucketIcon from "../components/BucketIcon.svelte";
   import Avatar from "../components/Avatar.svelte";
   import LoadOlder from "../components/LoadOlder.svelte";
-  import ItemPreview from "../components/ItemPreview.svelte";
-  import ErrorPanel from "../components/ErrorPanel.svelte";
+
+  import Listing from "../components/Listing.svelte";
 
   let { teamId } = $props();
 
@@ -46,7 +38,6 @@
   $effect(() => onNotify(list.refresh,
     (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item.")),
     { reorders: list.reordered }));
-  $effect(() => clearAway(() => { if (!drag.held) list.selected = []; }));
 
   function setShowBuckets(on) {
     showBuckets = on;
@@ -170,121 +161,83 @@
   }
 </script>
 
-{#if list.error}
-  <ErrorPanel error={list.error} retry={() => list.load()} />
-{:else if column}
-  <ScreenHeader title="Backlog" tab="Backlog · {list.team.name}" sub="{list.team.shortCode} · {column.count} items">
-    {#snippet right()}
-      <SearchBox value={list.applied.text} {teamId}
-                 onsearch={(t) => list.apply({ ...list.applied, text: t })} />
-      <button class="btn primary" onclick={list.create}>
-        <Icon body={NAV.plus} size={13} />
-        <span>Create</span>
-      </button>
-    {/snippet}
-  </ScreenHeader>
-
-  <div class="toolbar">
-    <div inert={list.selected.length > 0}>
-      <FilterBar {teamId} applied={list.applied} apply={list.apply} {showBuckets} {setShowBuckets} />
-    </div>
-    {#if list.selected.length}
-      <SelectionBar ids={list.selected} states={list.states}
-                    onapplied={list.afterChange}
-                    onclear={() => (list.selected = [])} />
+<Listing {list} {teamId} {drag} title="Backlog" {showBuckets} {setShowBuckets}
+         summary="{column?.count} items">
+  <div class="backlog-rows">
+    {#if drag.target}
+      <i class="drop-line" style:top="{drag.target.top}px"></i>
+    {/if}
+    <table class="table backlog-table">
+      <thead>
+        <tr>
+          <th class="pick" style="width:34px">
+            <label>
+              <input class="check" type="checkbox" aria-label="Select every row"
+                     checked={allSelected} indeterminate={someSelected && !allSelected}
+                     onchange={toggleAll} />
+            </label>
+          </th>
+          <th style="width:26px" aria-label="Priority"></th>
+          <th style="width:84px">Key</th>
+          <th style="width:560px">Title</th>
+          <th style="width:200px">Bucket</th>
+          <th style="width:150px">Assignee</th>
+          <th style="width:90px">Planned</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each list.rows as item (item.id)}
+          {@const held = drag.carries(item.id)}
+          <tr class:selected={list.selected.includes(item.id)} class:focused={list.focused?.item.id === item.id}
+              class:held class:settling={settling.includes(item.id)}
+              style:transform={held ? `translateY(${dy}px)` : null}
+              data-id={item.id} tabindex="0" aria-keyshortcuts="Enter {REORDER_KEYS}"
+              onkeydown={(e) => rowKey(item, e)} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
+              onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
+              onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
+              oncontextmenu={(e) => openMenu(item, e)}>
+            <td class="pick" onclick={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}>
+              <label>
+                <input class="check" type="checkbox" aria-label="Select {item.identifier}"
+                       checked={list.selected.includes(item.id)}
+                       onchange={() => list.choose(item.id, false, true)} />
+              </label>
+            </td>
+            <td><PriorityGlyph level={item.priority} /></td>
+            <td class="num">
+              <a class="ident" href="/{item.identifier}">{item.identifier}</a>
+            </td>
+            <td class="cell-title">{item.title}</td>
+            <td>
+              {#if item.bucketIdentifier}
+                <a style="display:flex;align-items:center;gap:6px;color:var(--text)"
+                   href="/{item.bucketIdentifier}">
+                  <BucketIcon name={item.bucketIcon} size={11} color={item.bucketColor} />
+                  <span style="font-size:12px">{item.bucketTitle}</span>
+                </a>
+              {:else}
+                <span class="dash">—</span>
+              {/if}
+            </td>
+            <td>
+              <span class="cell-assignee">
+                <Avatar name={item.assigneeName} />
+                {#if item.assigneeName}<span>{item.assigneeName}</span>{/if}
+              </span>
+            </td>
+            <td class="num">
+              {#if item.plannedEnd}{whenDay(item.plannedEnd)}{:else}<span class="dash">—</span>{/if}
+            </td>
+            <td></td>
+          </tr>
+        {:else}
+          <tr><td colspan="8"><div class="empty-note">Nothing in the backlog.</div></td></tr>
+        {/each}
+      </tbody>
+    </table>
+    {#if older > 0 && column.cursor}
+      <LoadOlder label="Load {older} older" onclick={loadOlder} />
     {/if}
   </div>
-
-  <div class="preview-layout">
-    <div class="body">
-      <div class="backlog-rows">
-        {#if drag.target}
-          <i class="drop-line" style:top="{drag.target.top}px"></i>
-        {/if}
-        <table class="table backlog-table">
-          <thead>
-            <tr>
-              <th class="pick" style="width:34px">
-                <label>
-                  <input class="check" type="checkbox" aria-label="Select every row"
-                         checked={allSelected} indeterminate={someSelected && !allSelected}
-                         onchange={toggleAll} />
-                </label>
-              </th>
-              <th style="width:26px" aria-label="Priority"></th>
-              <th style="width:84px">Key</th>
-              <th style="width:560px">Title</th>
-              <th style="width:200px">Bucket</th>
-              <th style="width:150px">Assignee</th>
-              <th style="width:90px">Planned</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each list.rows as item (item.id)}
-              {@const held = drag.carries(item.id)}
-              <tr class:selected={list.selected.includes(item.id)} class:focused={list.focused?.item.id === item.id}
-                  class:held class:settling={settling.includes(item.id)}
-                  style:transform={held ? `translateY(${dy}px)` : null}
-                  data-id={item.id} tabindex="0" aria-keyshortcuts="Enter {REORDER_KEYS}"
-                  onkeydown={(e) => rowKey(item, e)} onpointerdown={(e) => grab(item, e)} ondragstart={(e) => e.preventDefault()}
-                  onmousedown={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) e.preventDefault(); }}
-                  onclick={(e) => clickRow(item, e)} ondblclick={() => navigate(`/${item.identifier}`)}
-                  oncontextmenu={(e) => openMenu(item, e)}>
-                <td class="pick" onclick={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}>
-                  <label>
-                    <input class="check" type="checkbox" aria-label="Select {item.identifier}"
-                           checked={list.selected.includes(item.id)}
-                           onchange={() => list.choose(item.id, false, true)} />
-                  </label>
-                </td>
-                <td><PriorityGlyph level={item.priority} /></td>
-                <td class="num">
-                  <a class="ident" href="/{item.identifier}">{item.identifier}</a>
-                </td>
-                <td class="cell-title">{item.title}</td>
-                <td>
-                  {#if item.bucketIdentifier}
-                    <a style="display:flex;align-items:center;gap:6px;color:var(--text)"
-                       href="/{item.bucketIdentifier}">
-                      <BucketIcon name={item.bucketIcon} size={11} color={item.bucketColor} />
-                      <span style="font-size:12px">{item.bucketTitle}</span>
-                    </a>
-                  {:else}
-                    <span class="dash">—</span>
-                  {/if}
-                </td>
-                <td>
-                  <span class="cell-assignee">
-                    <Avatar name={item.assigneeName} />
-                    {#if item.assigneeName}<span>{item.assigneeName}</span>{/if}
-                  </span>
-                </td>
-                <td class="num">
-                  {#if item.plannedEnd}{whenDay(item.plannedEnd)}{:else}<span class="dash">—</span>{/if}
-                </td>
-                <td></td>
-              </tr>
-            {:else}
-              <tr><td colspan="8"><div class="empty-note">Nothing in the backlog.</div></td></tr>
-            {/each}
-          </tbody>
-        </table>
-        {#if older > 0 && column.cursor}
-          <LoadOlder label="Load {older} older" onclick={loadOlder} />
-        {/if}
-      </div>
-    </div>
-
-    {#if list.focused}
-      <ItemPreview item={list.focused.item} activity={list.focused.activity} onolder={list.previewOlder}
-                   onclose={() => (list.focused = null)}
-                   onchange={() => list.load()} />
-    {/if}
-  </div>
-
-  {#if list.menu}
-    <CardMenu ids={list.menu.ids} item={list.menu.item} states={list.states} x={list.menu.x} y={list.menu.y}
-              onclose={() => (list.menu = null)} onapplied={list.afterChange} />
-  {/if}
-{/if}
+</Listing>

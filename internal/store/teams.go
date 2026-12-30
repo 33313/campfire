@@ -17,33 +17,21 @@ type Team struct {
 	CreatedAt   int64  `json:"createdAt"`
 }
 
-const teamColumns = `id, name, short_code, avatar, description, next_number,
-	archived_at, created_at`
+const teamColumns = `id, name, short_code, coalesce(avatar, ''), coalesce(description, ''), next_number,
+	coalesce(archived_at, 0), created_at`
 
-func scanTeam(row interface{ Scan(...any) error }) (Team, error) {
+func scanTeam(row scanner) (Team, error) {
 	var t Team
-	var archived sql.NullInt64
-	var avatar, description sql.NullString
-	err := row.Scan(&t.ID, &t.Name, &t.ShortCode, &avatar, &description,
-		&t.NextNumber, &archived, &t.CreatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Team{}, ErrNotFound
-	}
-	t.ArchivedAt = num(archived)
-	t.Avatar, t.Description = text(avatar), text(description)
-	return t, err
+	err := row.Scan(&t.ID, &t.Name, &t.ShortCode, &t.Avatar, &t.Description, &t.NextNumber, &t.ArchivedAt, &t.CreatedAt)
+	return t, rowError(err)
 }
 
 func CreateTeam(ctx context.Context, q Q, t Team) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO teams (name, name_folded, short_code, short_code_folded,
 		                   next_number, created_at)
 		VALUES (?, ?, ?, ?, 1, ?)`,
-		t.Name, Fold(t.Name), t.ShortCode, Fold(t.ShortCode), t.CreatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		t.Name, Fold(t.Name), t.ShortCode, Fold(t.ShortCode), t.CreatedAt))
 }
 
 func TeamByID(ctx context.Context, q Q, id int64) (Team, error) {
@@ -61,22 +49,9 @@ func TeamByName(ctx context.Context, q Q, name string) (Team, error) {
 }
 
 func ListTeams(ctx context.Context, q Q, includeArchived bool) ([]Team, error) {
-	rows, err := q.QueryContext(ctx,
+	return queryList(ctx, q, scanTeam,
 		`SELECT `+teamColumns+` FROM teams WHERE (? OR archived_at IS NULL) ORDER BY name_folded`,
 		includeArchived)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Team
-	for rows.Next() {
-		t, err := scanTeam(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
 }
 
 func RenameTeam(ctx context.Context, q Q, id int64, name string) error {
@@ -101,10 +76,7 @@ func NextItemNumber(ctx context.Context, q Q, teamID int64) (int64, error) {
 	err := q.QueryRowContext(ctx,
 		`UPDATE teams SET next_number = next_number + 1 WHERE id = ? RETURNING next_number - 1`,
 		teamID).Scan(&n)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrNotFound
-	}
-	return n, err
+	return n, rowError(err)
 }
 
 type Member struct {
@@ -142,44 +114,26 @@ func MemberRole(ctx context.Context, q Q, teamID, userID int64) (string, error) 
 }
 
 func ListMembers(ctx context.Context, q Q, teamID int64) ([]Member, error) {
-	rows, err := q.QueryContext(ctx, `
+	return queryList(ctx, q, func(row scanner) (Member, error) {
+		var m Member
+		err := row.Scan(&m.TeamID, &m.UserID, &m.Username, &m.Role, &m.AddedAt, &m.Deactivated)
+		return m, err
+	}, `
 		SELECT m.team_id, m.user_id, u.username, m.role, m.added_at, u.deactivated_at IS NOT NULL
 		FROM team_members m JOIN users u ON u.id = m.user_id
 		WHERE m.team_id = ? ORDER BY u.username_folded`, teamID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Member
-	for rows.Next() {
-		var m Member
-		if err := rows.Scan(&m.TeamID, &m.UserID, &m.Username, &m.Role, &m.AddedAt, &m.Deactivated); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
 }
 
 func ListUserTeams(ctx context.Context, q Q, userID int64) ([]Member, error) {
-	rows, err := q.QueryContext(ctx, `
+	return queryList(ctx, q, func(row scanner) (Member, error) {
+		var m Member
+		err := row.Scan(&m.TeamID, &m.UserID, &m.Username, &m.Role, &m.AddedAt)
+		return m, err
+	}, `
 		SELECT m.team_id, m.user_id, u.username, m.role, m.added_at
 		FROM team_members m
 		JOIN users u ON u.id = m.user_id
 		JOIN teams t ON t.id = m.team_id
 		WHERE m.user_id = ? AND t.archived_at IS NULL
 		ORDER BY t.name_folded`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Member
-	for rows.Next() {
-		var m Member
-		if err := rows.Scan(&m.TeamID, &m.UserID, &m.Username, &m.Role, &m.AddedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
 }

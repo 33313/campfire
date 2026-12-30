@@ -88,8 +88,12 @@ func TestMediaReferencesAndPermissions(t *testing.T) {
 		t.Fatal(comment.Body)
 	}
 	gallery, err := f.Gallery(f.ctx, guest, item.ID, 0, false)
-	if err != nil || gallery.Count != 1 || gallery.CanUpload || len(gallery.Files[0].References) != 2 {
+	if err != nil || gallery.Count != 1 || gallery.CanUpload || len(gallery.Files) != 1 || len(gallery.Files[0].References) != 2 {
 		t.Fatalf("gallery: %+v %v", gallery, err)
+	}
+	refs := gallery.Files[0].References
+	if refs[0] != (store.MediaRef{Identifier: item.Identifier}) || refs[1] != (store.MediaRef{Identifier: bucket.Identifier, CommentID: comment.ID}) {
+		t.Fatalf("unexpected media references: %+v", refs)
 	}
 	remove := &MediaEdit{}
 	text := "changed"

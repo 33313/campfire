@@ -216,26 +216,15 @@ type Item struct {
 	store.Item
 	Relations    []store.Relation    `json:"relations,omitempty"`
 	PullRequests []store.PullRequest `json:"pullRequests,omitempty"`
-	Progress     *Progress           `json:"progress,omitempty"`
-}
-
-type Progress struct {
-	Done     int `json:"done"`
-	Accepted int `json:"accepted"`
-	Total    int `json:"total"`
+	Progress     *store.Progress     `json:"progress,omitempty"`
 }
 
 func (s *Service) loadItem(ctx context.Context, q store.Q, id int64) (*Item, error) {
-	it, err := store.ItemByID(ctx, q, id)
+	it, err := store.ItemWithLabels(ctx, q, id)
 	if err != nil {
 		return nil, err
 	}
 	out := &Item{Item: it}
-	items := []store.Item{it}
-	if err := store.LoadLabels(ctx, q, items); err != nil {
-		return nil, err
-	}
-	out.Item = items[0]
 	if out.Relations, err = store.ItemRelations(ctx, q, id); err != nil {
 		return nil, err
 	}
@@ -243,17 +232,15 @@ func (s *Service) loadItem(ctx context.Context, q store.Q, id int64) (*Item, err
 		return nil, err
 	}
 	if it.Kind == store.KindBucket {
-		p, err := progress(ctx, q, id)
+		counts, err := store.BucketProgress(ctx, q, []store.Item{it})
 		if err != nil {
 			return nil, err
 		}
+		p := counts[id]
 		out.Progress = &p
 	}
 	if out.Relations == nil {
 		out.Relations = []store.Relation{}
-	}
-	if out.Labels == nil {
-		out.Labels = []string{}
 	}
 	return out, nil
 }
@@ -511,4 +498,23 @@ func (s *Service) matchingState(ctx context.Context, t *wtx, teamID int64, from 
 		role = store.RoleDefault
 	}
 	return store.WorkStateByRole(ctx, t.Tx, teamID, role)
+}
+
+func (s *Service) editItem(ctx context.Context, a Actor, itemID int64, edit func(*wtx, store.Item) error) (*Item, error) {
+	var out *Item
+	err := s.write(ctx, a, func(t *wtx) error {
+		it, err := store.ItemByID(ctx, t.Tx, itemID)
+		if err != nil {
+			return err
+		}
+		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
+			return err
+		}
+		if err := edit(t, it); err != nil {
+			return err
+		}
+		out, err = s.loadItem(ctx, t.Tx, itemID)
+		return err
+	})
+	return out, err
 }

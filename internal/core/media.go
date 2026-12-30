@@ -157,11 +157,13 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 		return out, err
 	}
 	defer tx.Rollback()
+	var identifier string
 	if item != 0 {
 		it, err := store.ItemByID(ctx, tx, item)
 		if err != nil {
 			return out, mapErr(err)
 		}
+		identifier = it.Identifier
 		out.CanUpload, err = s.isTeamMember(ctx, tx, a, it.TeamID)
 		if err != nil {
 			return out, err
@@ -171,23 +173,14 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 	if out.Count, err = store.CountMedia(ctx, tx, filter); err != nil || countOnly {
 		return out, err
 	}
-	ids, err := store.MediaIDs(ctx, tx, filter, after)
+	out.Files, err = list(store.ListMedia(ctx, tx, filter, after))
 	if err != nil {
 		return out, err
 	}
-	for _, id := range ids {
-		m, err := store.MediaByID(ctx, tx, id)
-		if err != nil {
-			return out, err
-		}
+	for i, m := range out.Files {
 		if m.ItemID == 0 && item != 0 {
-			ident, _, err := store.IdentifiersOf(ctx, tx, item)
-			if err != nil {
-				return out, err
-			}
-			m.URL = "/" + ident + "/media/" + m.Name
+			out.Files[i].URL = "/" + identifier + "/media/" + m.Name
 		}
-		out.Files = append(out.Files, m)
 	}
 	return out, nil
 }

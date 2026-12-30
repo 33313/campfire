@@ -17,11 +17,6 @@ const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export function createListing({
   teamId, option, kind, fetch, columns, landed = () => null, merge = (shown, next) => next, shown = () => {},
 }) {
-  let team = $state(null);
-  let states = $state([]);
-  let data = $state(null);
-  let error = $state(null);
-  let applied = $state({ csql: "", text: "" });
   let selected = $state([]);
   let focused = $state(null);
   let menu = $state(null);
@@ -36,18 +31,24 @@ export function createListing({
   const composed = (filter) => conjoin(filter.csql, filter.text && `text ~ ${quote(filter.text)}`, kind());
   const asked = (filter) => ({ csql: composed(filter).query, viewIds: viewsOn().map((v) => v.id), tz: TZ });
 
-  let known = false;
-  let paged = false;
   const left = returnedContents();
-  if (left) {
-    ({ team, states, data, applied } = left);
-    paged = true;
-  } else {
-    const was = [peek(() => api.getTeam(teamId)), peek(() => api.listWorkStates(teamId)),
-      peek(() => fetch(asked(applied), []))];
-    if (was.every(Boolean)) {
-      firstPages(columns(was[2]));
-      [team, states, data] = was;
+  let known = false;
+  let paged = !!left;
+  let applied = $state(left?.applied ?? { csql: "", text: "" });
+  let team = $state(left?.team ?? null);
+  let states = $state(left?.states ?? []);
+  let data = $state(left?.data ?? null);
+  let error = $state(null);
+
+  if (!left) {
+    const cachedTeam = peek(() => api.getTeam(teamId));
+    const cachedStates = peek(() => api.listWorkStates(teamId));
+    const cached = peek(() => fetch(asked(applied), []));
+    if (cachedTeam && cachedStates && cached) {
+      firstPages(columns(cached));
+      team = cachedTeam;
+      states = cachedStates;
+      data = cached;
     }
   }
 

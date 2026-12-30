@@ -12,35 +12,19 @@ func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return s.svc.ListTeams(r.Context(), a, queryBool(r, "includeArchived"))
 }
 
-func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Name, ShortCode string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Name, ShortCode string }) (any, error) {
 	return s.svc.CreateTeam(r.Context(), a, in.Name, in.ShortCode)
 }
 
-func (s *Server) getTeam(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) getTeam(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.Team(r.Context(), a, id)
 }
 
-func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct {
-		Name        *string
-		Avatar      *string
-		Description *string
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct {
+	Name        *string
+	Avatar      *string
+	Description *string
+}) (any, error) {
 	if in.Name != nil {
 		if err := s.svc.RenameTeam(r.Context(), a, id, *in.Name); err != nil {
 			return nil, err
@@ -64,23 +48,11 @@ func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, a core.Actor
 	return s.svc.Team(r.Context(), a, id)
 }
 
-func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ Archived bool }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Archived bool }) (any, error) {
 	return nil, s.svc.ArchiveTeam(r.Context(), a, id, in.Archived)
 }
 
-func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.ListMembers(r.Context(), a, id)
 }
 
@@ -112,46 +84,22 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, a core.Act
 	return nil, s.svc.RemoveMember(r.Context(), a, teamID, userID)
 }
 
-func (s *Server) listStates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) listStates(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.ListWorkStates(r.Context(), a, id)
 }
 
-func (s *Server) createState(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct{ Name, Role string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) createState(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Name, Role string }) (any, error) {
 	return s.svc.CreateWorkState(r.Context(), a, id, in.Name, in.Role)
 }
 
-func (s *Server) updateState(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in struct {
-		Name, Role string
-		Position   int64
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) updateState(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct {
+	Name, Role string
+	Position   int64
+}) (any, error) {
 	return nil, s.svc.UpdateWorkState(r.Context(), a, id, in.Name, in.Role, in.Position)
 }
 
-func (s *Server) deleteState(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) deleteState(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return nil, s.svc.DeleteWorkState(r.Context(), a, id)
 }
 
@@ -179,19 +127,11 @@ func loadedFrom(r *http.Request) map[int64]core.Loaded {
 	return out
 }
 
-func (s *Server) board(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) board(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.Board(r.Context(), a, id, filterFrom(r), queryBool(r, "allDone"), int(queryInt(r, "limit")))
 }
 
-func (s *Server) boardColumn(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) boardColumn(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	stateID, err := pathID(r, "stateId")
 	if err != nil {
 		return nil, err
@@ -200,47 +140,23 @@ func (s *Server) boardColumn(w http.ResponseWriter, r *http.Request, a core.Acto
 		r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
 }
 
-func (s *Server) backlog(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) backlog(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.Backlog(r.Context(), a, id, filterFrom(r), r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
 }
 
-func (s *Server) listViews(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) listViews(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return s.svc.ListSavedViews(r.Context(), a, id)
 }
 
-func (s *Server) createView(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in core.ViewInput
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) createView(w http.ResponseWriter, r *http.Request, a core.Actor, in core.ViewInput) (any, error) {
 	return s.svc.CreateSavedView(r.Context(), a, in)
 }
 
-func (s *Server) updateView(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
-	var in core.ViewInput
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) updateView(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in core.ViewInput) (any, error) {
 	return s.svc.UpdateSavedView(r.Context(), a, id, in)
 }
 
-func (s *Server) deleteView(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	id, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) deleteView(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	return nil, s.svc.DeleteSavedView(r.Context(), a, id)
 }
 

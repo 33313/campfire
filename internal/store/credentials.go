@@ -1,10 +1,6 @@
 package store
 
-import (
-	"context"
-	"database/sql"
-	"errors"
-)
+import "context"
 
 type Session struct {
 	ID         int64
@@ -15,13 +11,9 @@ type Session struct {
 }
 
 func CreateSession(ctx context.Context, q Q, userID int64, tokenHash string, now, expires int64) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at)
-		VALUES (?, ?, ?, ?, ?)`, tokenHash, userID, now, now, expires)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		VALUES (?, ?, ?, ?, ?)`, tokenHash, userID, now, now, expires))
 }
 
 func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Session, error) {
@@ -30,10 +22,7 @@ func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Sess
 		SELECT id, user_id, created_at, last_used_at, expires_at
 		FROM sessions WHERE token_hash = ? AND expires_at > ?`, tokenHash, now).
 		Scan(&s.ID, &s.UserID, &s.CreatedAt, &s.LastUsedAt, &s.ExpiresAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Session{}, ErrNotFound
-	}
-	return s, err
+	return s, rowError(err)
 }
 
 func TouchSession(ctx context.Context, q Q, id, now, expires int64) error {
@@ -79,41 +68,26 @@ type AgentToken struct {
 }
 
 func CreateAgentToken(ctx context.Context, q Q, userID int64, name, tokenHash string, now int64) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO agent_tokens (token_hash, user_id, name, created_at)
-		VALUES (?, ?, ?, ?)`, tokenHash, userID, name, now)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		VALUES (?, ?, ?, ?)`, tokenHash, userID, name, now))
+}
+
+const tokenQuery = `SELECT id, user_id, name, created_at, coalesce(last_used_at, 0), coalesce(revoked_at, 0)
+	FROM agent_tokens`
+
+func scanToken(row scanner) (AgentToken, error) {
+	var t AgentToken
+	err := row.Scan(&t.ID, &t.UserID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.RevokedAt)
+	return t, rowError(err)
 }
 
 func AgentTokenByHash(ctx context.Context, q Q, tokenHash string) (AgentToken, error) {
-	var t AgentToken
-	var lastUsed, revoked sql.NullInt64
-	err := q.QueryRowContext(ctx, `
-		SELECT id, user_id, name, created_at, last_used_at, revoked_at
-		FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL`, tokenHash).
-		Scan(&t.ID, &t.UserID, &t.Name, &t.CreatedAt, &lastUsed, &revoked)
-	if errors.Is(err, sql.ErrNoRows) {
-		return AgentToken{}, ErrNotFound
-	}
-	t.LastUsedAt, t.RevokedAt = num(lastUsed), num(revoked)
-	return t, err
+	return scanToken(q.QueryRowContext(ctx, tokenQuery+` WHERE token_hash = ? AND revoked_at IS NULL`, tokenHash))
 }
 
 func AgentTokenByID(ctx context.Context, q Q, id int64) (AgentToken, error) {
-	var t AgentToken
-	var lastUsed, revoked sql.NullInt64
-	err := q.QueryRowContext(ctx, `
-		SELECT id, user_id, name, created_at, last_used_at, revoked_at
-		FROM agent_tokens WHERE id = ?`, id).
-		Scan(&t.ID, &t.UserID, &t.Name, &t.CreatedAt, &lastUsed, &revoked)
-	if errors.Is(err, sql.ErrNoRows) {
-		return AgentToken{}, ErrNotFound
-	}
-	t.LastUsedAt, t.RevokedAt = num(lastUsed), num(revoked)
-	return t, err
+	return scanToken(q.QueryRowContext(ctx, tokenQuery+` WHERE id = ?`, id))
 }
 
 func TouchAgentToken(ctx context.Context, q Q, id, now int64) error {
@@ -134,25 +108,8 @@ func RevokeUserAgentTokens(ctx context.Context, q Q, userID, now int64) error {
 }
 
 func ListAgentTokens(ctx context.Context, q Q, userID int64) ([]AgentToken, error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT id, user_id, name, created_at, last_used_at, revoked_at
-		FROM agent_tokens WHERE (? = 0 OR user_id = ?) AND revoked_at IS NULL ORDER BY id`,
-		userID, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []AgentToken
-	for rows.Next() {
-		var t AgentToken
-		var lastUsed, revoked sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.CreatedAt, &lastUsed, &revoked); err != nil {
-			return nil, err
-		}
-		t.LastUsedAt, t.RevokedAt = num(lastUsed), num(revoked)
-		out = append(out, t)
-	}
-	return out, rows.Err()
+	return queryList(ctx, q, scanToken, tokenQuery+`
+		WHERE (? = 0 OR user_id = ?) AND revoked_at IS NULL ORDER BY id`, userID, userID)
 }
 
 type OneTimeLink struct {
@@ -162,49 +119,28 @@ type OneTimeLink struct {
 	CreatedBy int64
 	CreatedAt int64
 	ExpiresAt int64
-	UsedAt    int64
 }
 
 func CreateOneTimeLink(ctx context.Context, q Q, l OneTimeLink, tokenHash string) (int64, error) {
-	res, err := q.ExecContext(ctx, `
+	return insertedID(q.ExecContext(ctx, `
 		INSERT INTO one_time_links (token_hash, kind, user_id, created_by, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		tokenHash, l.Kind, null(l.UserID), l.CreatedBy, l.CreatedAt, l.ExpiresAt)
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+		tokenHash, l.Kind, null(l.UserID), l.CreatedBy, l.CreatedAt, l.ExpiresAt))
 }
 
 func OneTimeLinkByToken(ctx context.Context, q Q, tokenHash string, now int64) (OneTimeLink, error) {
 	var l OneTimeLink
-	var userID, usedAt sql.NullInt64
 	err := q.QueryRowContext(ctx, `
-		SELECT id, kind, user_id, created_by, created_at, expires_at, used_at
+		SELECT id, kind, coalesce(user_id, 0), created_by, created_at, expires_at
 		FROM one_time_links
 		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`, tokenHash, now).
-		Scan(&l.ID, &l.Kind, &userID, &l.CreatedBy, &l.CreatedAt, &l.ExpiresAt, &usedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return OneTimeLink{}, ErrNotFound
-	}
-	l.UserID, l.UsedAt = num(userID), num(usedAt)
-	return l, err
+		Scan(&l.ID, &l.Kind, &l.UserID, &l.CreatedBy, &l.CreatedAt, &l.ExpiresAt)
+	return l, rowError(err)
 }
 
 func UseOneTimeLink(ctx context.Context, q Q, id, now int64) error {
-	res, err := q.ExecContext(ctx,
-		`UPDATE one_time_links SET used_at = ? WHERE id = ? AND used_at IS NULL`, now, id)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return requireExisting(q.ExecContext(ctx,
+		`UPDATE one_time_links SET used_at = ? WHERE id = ? AND used_at IS NULL`, now, id))
 }
 
 func DeleteResetLinks(ctx context.Context, q Q, userID int64) error {
@@ -234,19 +170,8 @@ func SetRecoveryCodes(ctx context.Context, q Q, userID int64, hashes []string) e
 }
 
 func UseRecoveryCode(ctx context.Context, q Q, userID int64, hash string) error {
-	res, err := q.ExecContext(ctx,
-		`DELETE FROM recovery_codes WHERE user_id = ? AND code_hash = ?`, userID, hash)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return requireExisting(q.ExecContext(ctx,
+		`DELETE FROM recovery_codes WHERE user_id = ? AND code_hash = ?`, userID, hash))
 }
 
 func CountRecoveryCodes(ctx context.Context, q Q, userID int64) (int, error) {
