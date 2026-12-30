@@ -91,7 +91,7 @@ func Import(ctx context.Context, dir string, src io.Reader, size int64) (Snapsho
 	if err != nil {
 		return Snapshot{}, err
 	}
-	version, err := Inspect(tmp)
+	version, err := Inspect(ctx, tmp)
 	if err != nil && !errors.Is(err, errMediaUnavailable) {
 		return Snapshot{}, err
 	}

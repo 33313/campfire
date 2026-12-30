@@ -77,7 +77,7 @@ func OpenMigrating(path string, snapshot func(db *DB, from int) error) (*DB, err
 	}
 
 	db := &DB{W: w, Path: abs}
-	if err := db.checkIntegrity(); err != nil {
+	if err := db.CheckRecords(context.Background()); err != nil {
 		w.Close()
 		return nil, err
 	}
@@ -137,21 +137,29 @@ func (d *DB) Close() error {
 	return errors.Join(errs...)
 }
 
-func (d *DB) CheckIntegrity() error { return d.checkIntegrity() }
+func (d *DB) CheckIntegrity(ctx context.Context) error {
+	return d.integrity(ctx, `SELECT integrity_check FROM pragma_integrity_check WHERE integrity_check != 'ok' LIMIT 1`)
+}
 
-func (d *DB) checkIntegrity() error {
-	var result string
+func (d *DB) CheckRecords(ctx context.Context) error {
+	return d.integrity(ctx, `SELECT c.integrity_check FROM sqlite_schema s, pragma_integrity_check(s.name) c
+		WHERE s.type = 'table' AND s.name != 'media_chunks' AND c.integrity_check != 'ok' LIMIT 1`)
+}
+
+func (d *DB) integrity(ctx context.Context, problem string) error {
 	reader := d.R
 	if reader == nil {
 		reader = d.W
 	}
-	if err := reader.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+	var result string
+	err := reader.QueryRowContext(ctx, problem).Scan(&result)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("integrity check: %w", err)
 	}
-	if result != "ok" {
-		return fmt.Errorf("database integrity check failed: %s", result)
-	}
-	return nil
+	return fmt.Errorf("database integrity check failed: %s", result)
 }
 
 func (d *DB) create() error {

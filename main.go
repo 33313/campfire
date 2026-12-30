@@ -261,7 +261,7 @@ func check(cfg config.Config) error {
 		return err
 	}
 	defer db.Close()
-	if err := db.CheckIntegrity(); err != nil {
+	if err := db.CheckIntegrity(context.Background()); err != nil {
 		return withRecoveryAdvice(cfg, err)
 	}
 	fmt.Println("ok:", cfg.Database)
@@ -396,6 +396,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	var workers sync.WaitGroup
 	defer workers.Wait()
 	defer cancel()
+	workers.Go(func() { apiServer.CheckSnapshots(ctx) })
 	workers.Go(func() { apiServer.PollForges(ctx) })
 	workers.Go(func() { apiServer.PollManualPulls(ctx) })
 	if cfg.Updates.Check {

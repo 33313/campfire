@@ -283,8 +283,10 @@ image, mount a different volume instead.
   a normal snapshot restore stops before replacing the database. To recover the records and
   remaining files, run `campfire restore -allow-missing-media <snapshot>`. The command reports
   the IDs it could not recover. It still requires a valid records database.
-- **Integrity** is checked at startup and every hour. If the database is corrupt at startup, the
-  server doesn't start and names the snapshot to restore.
+- **Integrity.** Records are checked at startup and every hour. If they are corrupt at startup, the
+  server doesn't start and names the snapshot to restore. Uploads are read in parts, 256MB an hour,
+  so the check stays quick however many there are. Problems are written to the log.
+  `campfire check` checks the whole database at once.
 
 ## Upgrading
 

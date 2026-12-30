@@ -75,6 +75,60 @@ func TestOnlyTheOwnerCanReadTheDatabase(t *testing.T) {
 	check("opened again after an earlier version made it readable")
 }
 
+func TestCorruptionIsFoundInRecordsAndMedia(t *testing.T) {
+	for _, table := range []string{"users", "media_chunks"} {
+		t.Run(table, func(t *testing.T) {
+			ctx := t.Context()
+			path := filepath.Join(t.TempDir(), "campfire.db")
+			db, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.W.Exec(`INSERT INTO users (id,username,username_folded,password_hash,created_at) VALUES (1,'marta','marta','x',1);
+				INSERT INTO media (id,uploader_id,filename,content_type,size,status,created_at) VALUES (1,1,'a.png','image/png',1000,'pending',1);
+				INSERT INTO media_chunks (media_id,part,data) VALUES (1,0,randomblob(1000))`); err != nil {
+				t.Fatal(err)
+			}
+			if err := errors.Join(db.CheckRecords(ctx), db.CheckIntegrity(ctx), db.ScanMedia().Next(ctx)); err != nil {
+				t.Fatalf("an intact database: %v", err)
+			}
+			var page, size int64
+			if err := db.R.QueryRow(`SELECT rootpage, page_size FROM sqlite_schema, pragma_page_size WHERE name=?`, table).Scan(&page, &size); err != nil {
+				t.Fatal(err)
+			}
+			db.Close()
+			f, err := os.OpenFile(path, os.O_WRONLY, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.WriteAt(make([]byte, size), (page-1)*size); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+
+			db, err = Open(path)
+			if table == "users" {
+				if err == nil {
+					db.Close()
+					t.Fatal("opened a database with corrupt records")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("corrupt media kept the records from opening: %v", err)
+			}
+			defer db.Close()
+			scan := db.ScanMedia()
+			if err := errors.Join(scan.Next(ctx), scan.Next(ctx)); err == nil {
+				t.Error("reading the media found nothing wrong")
+			}
+			if err := db.CheckIntegrity(ctx); err == nil {
+				t.Error("the full check found nothing wrong")
+			}
+		})
+	}
+}
+
 func TestEveryPastVersionMigrates(t *testing.T) {
 	want := shape(t, Testing(t))
 	for v := 0; v < Version(); v++ {
