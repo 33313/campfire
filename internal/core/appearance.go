@@ -16,10 +16,10 @@ import (
 )
 
 type AppearancePatch struct {
-	ColourMode    *string   `json:"colourMode,omitempty"`
-	HiddenGroups  *[]string `json:"hiddenGroups,omitempty"`
-	HiddenColours *[]string `json:"hiddenColours,omitempty"`
-	Title         *string   `json:"title,omitempty"`
+	ColorMode    *string   `json:"colorMode,omitempty"`
+	HiddenGroups *[]string `json:"hiddenGroups,omitempty"`
+	HiddenColors *[]string `json:"hiddenColors,omitempty"`
+	Title        *string   `json:"title,omitempty"`
 }
 
 const maxTabTitle = 60
@@ -39,19 +39,19 @@ func (s *Service) SetAppearance(ctx context.Context, a Actor, p AppearancePatch)
 		if err != nil {
 			return err
 		}
-		if p.ColourMode != nil {
-			if !slices.Contains([]string{"palette", "hex", "off"}, *p.ColourMode) {
-				return invalidField("colourMode", "the colour mode is palette, hex or off")
+		if p.ColorMode != nil {
+			if !slices.Contains([]string{"palette", "hex", "off"}, *p.ColorMode) {
+				return invalidField("colorMode", "the colour mode is palette, hex or off")
 			}
-			ap.ColourMode = *p.ColourMode
+			ap.ColorMode = *p.ColorMode
 		}
 		if p.HiddenGroups != nil {
 			if ap.HiddenGroups, err = subset("hiddenGroups", *p.HiddenGroups, store.BucketIconGroups); err != nil {
 				return err
 			}
 		}
-		if p.HiddenColours != nil {
-			if ap.HiddenColours, err = subset("hiddenColours", *p.HiddenColours, store.BucketColours); err != nil {
+		if p.HiddenColors != nil {
+			if ap.HiddenColors, err = subset("hiddenColors", *p.HiddenColors, store.BucketColours); err != nil {
 				return err
 			}
 		}
@@ -75,12 +75,12 @@ func (s *Service) SetAppearance(ctx context.Context, a Actor, p AppearancePatch)
 			return err
 		}
 		out = ap
-		if p.ColourMode == nil && p.HiddenGroups == nil && p.HiddenColours == nil {
+		if p.ColorMode == nil && p.HiddenGroups == nil && p.HiddenColors == nil {
 			return nil
 		}
 		return t.log(ctx, store.Event{Kind: store.EvInstance, Entity: "instance", Field: "appearance",
-			NewValue: "colours " + ap.ColourMode + "; hidden: " +
-				strings.Join(append(slices.Clone(ap.HiddenGroups), ap.HiddenColours...), " ")})
+			NewValue: "colours " + ap.ColorMode + "; hidden: " +
+				strings.Join(append(slices.Clone(ap.HiddenGroups), ap.HiddenColors...), " ")})
 	})
 	return out, err
 }
@@ -186,7 +186,7 @@ func validColour(ctx context.Context, q store.Q, c string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if ap.ColourMode != "hex" {
+	if ap.ColorMode != "hex" {
 		return "", invalidField("color", "this instance takes only the bucket colours")
 	}
 	return strings.ToLower(c), nil

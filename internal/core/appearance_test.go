@@ -10,17 +10,17 @@ func TestAppearanceHidesFromPickersOnly(t *testing.T) {
 	b := w.bucket(w.sol, w.marta, "Release 1.0")
 
 	off, hidden := "off", []string{"slate", "rose", "rose"}
-	_, err := w.SetAppearance(w.ctx, w.marta, AppearancePatch{ColourMode: &off})
+	_, err := w.SetAppearance(w.ctx, w.marta, AppearancePatch{ColorMode: &off})
 	requireCode(t, err, CodeForbidden)
-	ap, err := w.SetAppearance(w.ctx, w.admin, AppearancePatch{ColourMode: &off, HiddenColours: &hidden})
+	ap, err := w.SetAppearance(w.ctx, w.admin, AppearancePatch{ColorMode: &off, HiddenColors: &hidden})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(ap.HiddenColours, []string{"rose", "slate"}) {
-		t.Fatalf("hidden colours %v, want the palette's order without repeats", ap.HiddenColours)
+	if !slices.Equal(ap.HiddenColors, []string{"rose", "slate"}) {
+		t.Fatalf("hidden colours %v, want the palette's order without repeats", ap.HiddenColors)
 	}
 	bad := []string{"crimson"}
-	_, err = w.SetAppearance(w.ctx, w.admin, AppearancePatch{HiddenColours: &bad})
+	_, err = w.SetAppearance(w.ctx, w.admin, AppearancePatch{HiddenColors: &bad})
 	requireCode(t, err, CodeInvalid)
 
 	rose := "rose"
@@ -33,7 +33,7 @@ func TestAppearanceHidesFromPickersOnly(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 
 	hex := "hex"
-	if _, err := w.SetAppearance(w.ctx, w.admin, AppearancePatch{ColourMode: &hex}); err != nil {
+	if _, err := w.SetAppearance(w.ctx, w.admin, AppearancePatch{ColorMode: &hex}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Color: &pink})

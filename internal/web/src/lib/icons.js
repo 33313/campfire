@@ -27,10 +27,10 @@ export const NAV = {
 };
 
 export const PRIORITY = {
-  1: { colour: "var(--alert)", body: '<path d="M4 8.5 8 4.5l4 4"/><path d="M4 12 8 8l4 4"/>', name: "P1 · Highest" },
-  2: { colour: "var(--accent)", body: '<path d="M3.8 10.2 8 6l4.2 4.2"/>', name: "P2 · High" },
-  3: { colour: "var(--muted)", body: '<path d="M3.8 8h8.4"/>', name: "P3 · Medium" },
-  4: { colour: "var(--faint)", body: '<path d="M3.8 5.8 8 10l4.2-4.2"/>', name: "P4 · Low" },
+  1: { color: "var(--alert)", body: '<path d="M4 8.5 8 4.5l4 4"/><path d="M4 12 8 8l4 4"/>', name: "P1 · Highest" },
+  2: { color: "var(--accent)", body: '<path d="M3.8 10.2 8 6l4.2 4.2"/>', name: "P2 · High" },
+  3: { color: "var(--muted)", body: '<path d="M3.8 8h8.4"/>', name: "P3 · Medium" },
+  4: { color: "var(--faint)", body: '<path d="M3.8 5.8 8 10l4.2-4.2"/>', name: "P4 · Low" },
 };
 
 export const BUCKET_ICON_GROUPS = {

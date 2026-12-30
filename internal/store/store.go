@@ -289,6 +289,9 @@ ALTER TABLE users ADD COLUMN deactivated_at INTEGER;
 DROP INDEX users_email_folded;
 ALTER TABLE users DROP COLUMN email_folded;
 ALTER TABLE users RENAME COLUMN email TO contact;
+`, `
+ALTER TABLE appearance RENAME COLUMN colour_mode TO color_mode;
+ALTER TABLE appearance RENAME COLUMN hidden_colours TO hidden_colors;
 `}
 
 func Version() int { return 1 + len(migrations) }

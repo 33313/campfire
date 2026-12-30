@@ -43,7 +43,7 @@ func SetThemeSettings(ctx context.Context, q Q, owner int64, s ThemeSettings) er
 		return err
 	}
 	if owner == 0 {
-		_, err = q.ExecContext(ctx, `INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, theme_settings)
+		_, err = q.ExecContext(ctx, `INSERT INTO appearance (id, color_mode, hidden_groups, hidden_colors, theme_settings)
 			VALUES (1, 'palette', '', '', ?) ON CONFLICT(id) DO UPDATE SET theme_settings = excluded.theme_settings`, string(raw))
 	} else {
 		_, err = q.ExecContext(ctx, `UPDATE users SET theme_settings = ? WHERE id = ?`, string(raw), owner)

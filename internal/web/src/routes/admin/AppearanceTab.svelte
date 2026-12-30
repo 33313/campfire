@@ -188,22 +188,22 @@
       {/if}
     {/snippet}
   </Section>
-  <Section title="Bucket colours" sub={MODES.find(([m]) => m === app.appearance.colourMode)?.[1]}>
+  <Section title="Bucket colours" sub={MODES.find(([m]) => m === app.appearance.colorMode)?.[1]}>
     {#snippet children()}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         {#each MODES as [mode, label] (mode)}
-          <button class="chip" class:on={app.appearance.colourMode === mode}
-                  onclick={() => setLooks({ colourMode: mode })}>{label}</button>
+          <button class="chip" class:on={app.appearance.colorMode === mode}
+                  onclick={() => setLooks({ colorMode: mode })}>{label}</button>
         {/each}
       </div>
-      <p class="explain" style="margin-top:6px">{MODES.find(([m]) => m === app.appearance.colourMode)?.[2]}</p>
-      {#if app.appearance.colourMode !== "off"}
+      <p class="explain" style="margin-top:6px">{MODES.find(([m]) => m === app.appearance.colorMode)?.[2]}</p>
+      {#if app.appearance.colorMode !== "off"}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:14px">
           {#each Object.entries(BUCKET_COLOURS) as [name, value] (name)}
-            {@const on = !app.appearance.hiddenColours.includes(name)}
+            {@const on = !app.appearance.hiddenColors.includes(name)}
             <button class="swatch" aria-pressed={on} title="{on ? '' : 'Hidden: '}{name}"
                     aria-label="Offer {name}" style="background:{value};border-color:{value};opacity:{on ? 1 : 0.25}"
-                    onclick={() => setLooks({ hiddenColours: flip(app.appearance.hiddenColours, name) })}></button>
+                    onclick={() => setLooks({ hiddenColors: flip(app.appearance.hiddenColors, name) })}></button>
           {/each}
         </div>
         <p class="explain" style="margin-top:6px">Click to hide or show a colour.</p>

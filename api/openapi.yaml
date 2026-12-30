@@ -1421,9 +1421,9 @@ components:
       type: object
       description: A field left out is left alone. Hidden keys leave pickers only; a bucket that carries one keeps it.
       properties:
-        colourMode: { type: string, enum: [palette, hex, off] }
+        colorMode: { type: string, enum: [palette, hex, off] }
         hiddenGroups: { type: array, items: { type: string, enum: [planning, signals, work, places] } }
-        hiddenColours: { type: array, items: { type: string } }
+        hiddenColors: { type: array, items: { type: string } }
         title: { type: string, maxLength: 60, description: "The browser tab's title; empty for Campfire" }
 
     NewIconSet:

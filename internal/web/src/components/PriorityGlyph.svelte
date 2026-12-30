@@ -6,4 +6,4 @@
   let p = $derived(PRIORITY[level] || PRIORITY[3]);
 </script>
 
-<Icon body={p.body} {size} stroke={2} color={p.colour} label={p.name} />
+<Icon body={p.body} {size} stroke={2} color={p.color} label={p.name} />
