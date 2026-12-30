@@ -19,6 +19,7 @@ export const NAV = {
   split: '<path d="M2.5 8h4l3-4h4"/><path d="M9.5 12h4"/><path d="M6.5 8l3 4"/><path d="M11.5 2.5 13.5 4l-2 1.5"/><path d="M11.5 10.5 13.5 12l-2 1.5"/>',
   signout: '<path d="M7 2.5H2.5v11H7"/><path d="M6.5 8h6.5M10 5l3 3-3 3"/>',
   export: '<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5"/><path d="M2.5 13h11"/>',
+  more: '<path d="M3.5 8h.01M8 8h.01M12.5 8h.01"/>',
   pen: '<path d="M10.6 2.9 13.1 5.4 5.5 13H3v-2.5Z"/>',
   trash: '<path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7-9M6.8 7.2v3.8M9.2 7.2v3.8"/>',
   picture: '<rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="10.5" cy="6" r="1"/><path d="m2 11 4-4 4 4 2-2 2 2"/>',

@@ -1,9 +1,13 @@
 <script>
 
+  import { tick } from "svelte";
+
   import { api } from "../lib/api.js";
+  import { rememberFocus } from "../lib/focus.js";
+  import { REORDER_KEYS, onReorderKey, positionOf } from "../lib/reorder.js";
   import { app, reloadContext } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
-  import { openModal, failure } from "../lib/ui.svelte.js";
+  import { announce, openModal, failure } from "../lib/ui.svelte.js";
   import { userOptions } from "../lib/options.js";
   import { gapAt } from "../lib/drag.svelte.js";
   import { NAV } from "../lib/icons.js";
@@ -87,16 +91,30 @@
     if (!dragged) return;
     e.preventDefault();
     aim(e);
-    const { id, role } = dragged;
+    const state = dragged;
     const position = gap?.position;
     letGo();
-    if (position && states[position - 1].id !== id) guard(() => api.updateWorkState(id, { role, position }));
+    if (position && states[position - 1].id !== state.id) placeState(state, position);
   }
+
+  const placeState = ({ id, role }, position) => guard(() => api.updateWorkState(id, { role, position }));
 
   function letGo() {
     dragged = null;
     gap = null;
   }
+
+  const reorder = onReorderKey(async (state, by) => {
+    const ids = () => states.map((s) => s.id);
+    const position = ids().indexOf(state.id) + 1 + by;
+    if (states[position - 1]) {
+      const refocus = rememberFocus();
+      await placeState(state, position);
+      await tick();
+      refocus();
+    }
+    announce(positionOf(state.name, ids(), [state.id], states.length));
+  });
 
   async function editState(existing) {
     const res = await openModal(FormDialog, {
@@ -151,7 +169,8 @@
         {#if tab === "states"}
           <div style="display:flex;align-items:flex-start">
             <div style="flex:1;min-width:0">
-              <Section title="Work states" sub="{states.length} states{acting ? ' · drag to reorder' : ''}">
+              <Section title="Work states"
+                       sub="{states.length} states{acting ? ' · drag, or press Alt+↑ or ↓, to reorder' : ''}">
                 {#snippet children()}
                   <div class="state-rows" role="presentation" bind:this={stateRows}
                        ondragover={aim} ondrop={drop}
@@ -169,7 +188,9 @@
                     </thead>
                     <tbody>
                       {#each states as s (s.id)}
-                        <tr draggable={acting} data-id={s.id}
+                        <tr draggable={acting} data-id={s.id} tabindex={acting ? 0 : null}
+                            aria-keyshortcuts={acting ? REORDER_KEYS : null}
+                            onkeydown={acting ? (e) => reorder(e, s) : null}
                             ondragstart={(e) => { dragged = s; e.dataTransfer.effectAllowed = "move"; }}
                             ondragend={letGo}>
                           {#if acting}<td style="width:30px;cursor:grab;color:var(--ghost)">≡</td>{/if}

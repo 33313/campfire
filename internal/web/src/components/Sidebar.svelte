@@ -138,16 +138,23 @@
       {#each app.views as v}
         {@const gone = v.missing || []}
         {@const lit = app.viewsOn.includes(v.id)}
-        <button class="nav-item view-switch" class:lit aria-pressed={lit} onclick={() => useView(v)}
-                oncontextmenu={(e) => openViewMenu(e, v)}
-                title={canEditView(v) ? "Right-click to edit or delete" : null}>
-          <Icon body={NAV.view} size={13} />
-          <span class="label">{v.name}</span>
-          {#if gone.length}
-            <span class="count" style="color:var(--alert)" title="Refers to something deleted: {gone.join(', ')}">!</span>
+        <div class="view-row">
+          <button class="nav-item view-switch" class:lit aria-pressed={lit} onclick={() => useView(v)}
+                  oncontextmenu={(e) => openViewMenu(e, v)}>
+            <Icon body={NAV.view} size={13} />
+            <span class="label">{v.name}</span>
+            {#if gone.length}
+              <span class="count" style="color:var(--alert)" title="Refers to something deleted: {gone.join(', ')}">!</span>
+            {/if}
+            {#if lit}<span class="count" aria-hidden="true">on</span>{/if}
+          </button>
+          {#if canEditView(v)}
+            <button class="btn quiet view-more" title="Edit or delete" aria-label="Edit or delete {v.name}"
+                    aria-haspopup="menu" onclick={(e) => openViewMenu(e, v)}>
+              <Icon body={NAV.more} size={13} stroke={2} />
+            </button>
           {/if}
-          {#if lit}<span class="count" aria-hidden="true">on</span>{/if}
-        </button>
+        </div>
       {/each}
     </div>
     {#if viewMenu}

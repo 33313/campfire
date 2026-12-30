@@ -20,6 +20,12 @@ export function closeModal(entry, value) {
   entry.resolve(value);
 }
 
+export const spoken = $state({ text: "" });
+
+export function announce(text) {
+  spoken.text = text === spoken.text ? `${text}\u00a0` : text;
+}
+
 let seq = 0;
 
 export function toast(message, kind = "") {
