@@ -80,11 +80,30 @@ chmod +x campfire
 | macOS | `campfire-darwin-arm64` (Apple silicon), `campfire-darwin-amd64` (Intel) |
 | Windows | `campfire-windows-amd64.exe`, `campfire-windows-arm64.exe` |
 
-`SHA256SUMS` in the release checks the download: `sha256sum --ignore-missing -c SHA256SUMS`.
+Linux is the primary platform. The binaries are not signed for macOS or Windows: on macOS, download
+with `curl` as above or run `xattr -d com.apple.quarantine campfire` once; on Windows, SmartScreen
+needs *More info*, then *Run anyway*.
 
-Linux is the primary platform. The binaries are not signed: on macOS, download with `curl` as above
-or run `xattr -d com.apple.quarantine campfire` once; on Windows, SmartScreen needs *More info*, then
-*Run anyway*.
+### Check a release
+
+`SHA256SUMS` lists the checksum of each file in a release, and `SHA256SUMS.sig` is this project's
+signature of that list. **Update now** and automatic updates check both. To check a download yourself,
+keep the file name it has in the release, and run this in the same directory with OpenSSL 3 or newer:
+
+```
+curl -fLO https://github.com/33313/campfire/releases/latest/download/SHA256SUMS
+curl -fLO https://github.com/33313/campfire/releases/latest/download/SHA256SUMS.sig
+curl -fLO https://raw.githubusercontent.com/33313/campfire/main/internal/updates/release-key.pem
+openssl pkeyutl -verify -rawin -pubin -inkey release-key.pem -in SHA256SUMS -sigfile SHA256SUMS.sig
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+The last two commands should print `Signature Verified Successfully` and `campfire-linux-amd64: OK`. On
+macOS, use `shasum -a 256` instead of `sha256sum`, and OpenSSL from Homebrew. The key rarely changes, so
+keep your copy for the next release. The container image isn't signed.
+
+Releases up to v1.10.0 aren't signed. Those versions still update themselves as before, checking only
+the checksum. Later versions refuse a release without a valid signature.
 
 ### Docker
 
@@ -224,8 +243,8 @@ The file is read at startup; restart after editing it.
   Linux, macOS or Windows binary. The running account needs write access to the binary directory.
   **Automatic updates** on the same screen installs a new release after a check; it needs
   `updates.check`. The deprecated `updates.automatic` applies until the switch is first set.
-  Installation verifies the release checksum, keeps the old binary as `<binary>.previous`, and
-  restarts the server. If a release migrated the database, restore the pre-migration snapshot before
+  Installation [checks the release's signature](#check-a-release) and checksum, keeps the old binary as
+  `<binary>.previous`, and restarts the server. If a release migrated the database, restore the pre-migration snapshot before
   running an older binary. For Docker, pull the new image and recreate the container instead.
 
 **Unexpected errors** are written to the server's log. The message people and agents see has a

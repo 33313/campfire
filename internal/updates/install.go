@@ -2,6 +2,7 @@ package updates
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -60,22 +61,28 @@ func Executable(current string) (string, error) {
 }
 
 func Stage(ctx context.Context, exe, version string) (string, error) {
-	return stage(ctx, releaseDownloads, exe, version, assetName(runtime.GOOS, runtime.GOARCH))
+	return stage(ctx, releaseKey, releaseDownloads, exe, version, assetName(runtime.GOOS, runtime.GOARCH))
 }
 
-func stage(ctx context.Context, downloads, exe, version, asset string) (string, error) {
+func stage(ctx context.Context, key []byte, downloads, exe, version, asset string) (string, error) {
 	if !releaseTag.MatchString(version) || asset == "" {
 		return "", errors.New("no supported release binary")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	base := downloads + version + "/"
-	manifest, err := download(ctx, base+"SHA256SUMS")
+	sums, err := signedChecksums(ctx, key, base, version)
 	if err != nil {
 		return "", err
 	}
-	defer manifest.Close()
-	want, err := checksum(io.LimitReader(manifest, 64<<10), asset)
+	signedVersion, err := checksum(sums, "VERSION")
+	if err != nil {
+		return "", err
+	}
+	if signedVersion != fmt.Sprintf("%x", sha256.Sum256([]byte(version+"\n"))) {
+		return "", fmt.Errorf("%s was not installed, because its files are from another release", version)
+	}
+	want, err := checksum(sums, asset)
 	if err != nil {
 		return "", err
 	}
@@ -121,8 +128,8 @@ func stage(ctx context.Context, downloads, exe, version, asset string) (string, 
 	return f.Name(), nil
 }
 
-func checksum(r io.Reader, asset string) (string, error) {
-	s := bufio.NewScanner(r)
+func checksum(sums []byte, asset string) (string, error) {
+	s := bufio.NewScanner(bytes.NewReader(sums))
 	var sum string
 	for s.Scan() {
 		fields := strings.Fields(s.Text())
@@ -138,7 +145,7 @@ func checksum(r io.Reader, asset string) (string, error) {
 		return "", err
 	}
 	if sum == "" {
-		return "", errors.New("the release has no checksum for this platform")
+		return "", fmt.Errorf("the release has no checksum for %s", asset)
 	}
 	return sum, nil
 }
