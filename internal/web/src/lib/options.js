@@ -7,13 +7,15 @@ import { pref, setPref } from "./prefs.js";
 export const activeUsers = (keep = 0) => app.users.filter((u) => !u.deactivated || u.id === keep);
 export const unlessDeactivated = (id) => (app.users.find((u) => u.id === id)?.deactivated ? "" : id || "");
 
-const userOption = (u) => ({ value: u.id, label: u.username, icon: { avatar: u.username },
+export const FIND = { Assignee: "Find a person", Bucket: "Find a bucket" };
+
+const userOption = (u) => ({ value: u.id, label: u.username, title: u.username, icon: { avatar: u.username },
   note: u.deactivated && "deactivated" });
 
 export const userOptions = () => activeUsers().map(userOption);
 export const everyUserOption = () => app.users.map(userOption);
 
-const unassigned = (value) => ({ value, label: "Unassigned", icon: { avatar: null } });
+const unassigned = (value) => ({ value, label: "Unassigned", title: "Unassigned", icon: { avatar: null } });
 
 export const assigneeOptions = () => [unassigned(0), ...userOptions()];
 export const ownerFilterOptions = () => [unassigned(-1), ...everyUserOption()];

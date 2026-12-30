@@ -7,7 +7,7 @@
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
   import { rememberFocus } from "../lib/focus.js";
   import { moveMany, applyToAll } from "../lib/bulk.js";
-  import { assigneeOptions, priorityOptions, bucketOptions } from "../lib/options.js";
+  import { FIND, assigneeOptions, priorityOptions, bucketOptions } from "../lib/options.js";
   import { ranked } from "../lib/matches.js";
   import { cloneItem } from "../lib/create.js";
   import { NAV } from "../lib/icons.js";
@@ -33,12 +33,12 @@
   };
 
   let sub = $state(null);
-  let bucketQuery = $state("");
+  let query = $state("");
   let wait = 0;
   async function openSub(name, row, keyboard = false) {
     if (sub?.name !== name) {
       const options = await SUBS[name].options();
-      bucketQuery = "";
+      query = "";
       sub = { name, options, row };
     }
     if (keyboard) {
@@ -148,11 +148,11 @@
          bind:offsetWidth={subWidth} bind:offsetHeight={subHeight}
          style="left:{subLeft}px;top:{subTop}px" onpointerenter={() => clearTimeout(wait)}
          onkeydown={(e) => e.key === "ArrowLeft" && e.target.tagName !== "INPUT" && closeSub()}>
-      {#if sub.name === "Bucket"}
-        <input class="input" aria-label="Find a bucket" placeholder="Find a bucket" bind:value={bucketQuery}
+      {#if FIND[sub.name]}
+        <input class="input" aria-label={FIND[sub.name]} placeholder={FIND[sub.name]} bind:value={query}
                style="width:100%" />
       {/if}
-      {#each sub.name === "Bucket" ? ranked(sub.options, bucketQuery) : sub.options as o}
+      {#each ranked(sub.options, query) as o}
         <button class="team-option" class:on={one && o.value === SUBS[sub.name].now}
                 role="menuitem" onclick={() => apply(o.value)}>
           <OptionIcon icon={o.icon} />

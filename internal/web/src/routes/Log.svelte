@@ -10,7 +10,7 @@
   import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure, toast } from "../lib/ui.svelte.js";
   import { copy } from "../lib/clipboard.js";
-  import { everyUserOption } from "../lib/options.js";
+  import { FIND, everyUserOption } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
   import { plural, stamp } from "../lib/format.js";
@@ -91,7 +91,8 @@
 
   async function pickActor() {
     if (actorId) { actorId = 0; return; }
-    const picked = await openModal(PickDialog, { title: "Actor", options: everyUserOption() });
+    const picked = await openModal(PickDialog,
+      { title: "Actor", options: everyUserOption(), find: FIND.Assignee });
     if (picked) actorId = picked;
   }
 
