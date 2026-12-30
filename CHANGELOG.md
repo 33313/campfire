@@ -5,6 +5,12 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.12.1 - 2026-12-30
+
+### Fixed
+
+- The bucket list, gallery, saved views and profiles load faster on larger instances.
+
 ## v1.12.0 - 2026-12-30
 
 ### Added
