@@ -284,6 +284,16 @@ CREATE TABLE forges (
     sync_error     TEXT
 ) STRICT;
 
+CREATE TABLE forge_repos (
+    forge_id    INTEGER NOT NULL REFERENCES forges (id) ON DELETE CASCADE,
+    repo        TEXT    NOT NULL,
+    read_to     INTEGER NOT NULL,
+    etag        TEXT    NOT NULL,
+    all_read_at INTEGER NOT NULL,
+    denied_at   INTEGER NOT NULL,
+    PRIMARY KEY (forge_id, repo)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE pull_requests (
     id         INTEGER PRIMARY KEY,
     remote     TEXT    NOT NULL UNIQUE,

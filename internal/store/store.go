@@ -273,6 +273,16 @@ CREATE TABLE recovery_codes (
 DELETE FROM relations WHERE kind = 'relates_to' AND EXISTS (
     SELECT 1 FROM relations r WHERE r.kind = 'relates_to' AND r.id < relations.id
        AND r.from_item_id = relations.to_item_id AND r.to_item_id = relations.from_item_id);
+`, `
+CREATE TABLE forge_repos (
+    forge_id    INTEGER NOT NULL REFERENCES forges (id) ON DELETE CASCADE,
+    repo        TEXT    NOT NULL,
+    read_to     INTEGER NOT NULL,
+    etag        TEXT    NOT NULL,
+    all_read_at INTEGER NOT NULL,
+    denied_at   INTEGER NOT NULL,
+    PRIMARY KEY (forge_id, repo)
+) STRICT, WITHOUT ROWID;
 `}
 
 func Version() int { return 1 + len(migrations) }

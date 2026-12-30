@@ -332,6 +332,11 @@ For accessible repositories, match item identifiers at either end of a pull requ
 identifier can be bare, square-bracketed or parenthesized. Retitling updates automatic links.
 Show open, draft, merged or closed status.
 
+A poll reads each repository from the newest pull request already read there, by the forge's clock, so
+downtime, a failed poll or a different clock misses nothing. GitHub repositories without changes MUST
+NOT count against its rate limit. Read the last 90 days when a repository is new, once a day and on
+request.
+
 Item editors can add and remove manual HTTP(S) links. These survive title changes. Check status
 only on supported public forges or configured connections. If unavailable, keep the link with
 unknown status. Never fetch an unrecognised, unconfigured host.
