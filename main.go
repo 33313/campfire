@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -71,8 +73,8 @@ usage:
                                 print it, and turn 2FA off
   campfire version              print the version and exit
 
-flags:
-  -data <dir>      data directory: the configuration file, database and snapshots
+flags, before or after the command:
+  -data <dir>     data directory: the configuration file, database and snapshots
                    (default: the operating system's data directory)
   -config <path>   configuration file (default: campfire.json in the data directory)
   -version         print the version and exit
@@ -80,29 +82,24 @@ flags:
 }
 
 func run(args []string) error {
-	command := "serve"
-	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
-		command, args = args[0], args[1:]
-	}
-
 	fs := flag.NewFlagSet("campfire", flag.ContinueOnError)
 	dataDir := fs.String("data", config.DataDir(), "data directory")
 	configPath := fs.String("config", "", "configuration file")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	at := fs.String("at", "", "restore: the moment to restore to")
 	partial := fs.Bool("allow-missing-media", false, "restore a snapshot with missing or damaged media")
-	fs.Usage = func() { fmt.Fprint(os.Stderr, usage()) }
-	if err := fs.Parse(args); err != nil {
-		return err
+	fs.SetOutput(io.Discard)
+	rest, err := parseFlagsAnywhere(fs, args)
+	if err != nil && !errors.Is(err, flag.ErrHelp) {
+		return fmt.Errorf("%w\n\n%s", err, usage())
 	}
-
-	rest := fs.Args()
-	if command == "serve" && len(rest) > 0 {
-		command = rest[0]
-		if err := fs.Parse(rest[1:]); err != nil {
-			return err
-		}
-		rest = fs.Args()
+	command := "serve"
+	if len(rest) > 0 {
+		command, rest = rest[0], rest[1:]
+	}
+	if errors.Is(err, flag.ErrHelp) || command == "help" {
+		fmt.Print(usage())
+		return nil
 	}
 
 	if command == "version" || *showVersion {
@@ -126,6 +123,8 @@ func run(args []string) error {
 	}
 	if *configPath == "" {
 		*configPath = config.Path(dir)
+	} else if _, err := os.Stat(*configPath); errors.Is(err, os.ErrNotExist) && command != "init" {
+		return fmt.Errorf("the configuration file %s does not exist; check -config, or write one with campfire init", *configPath)
 	}
 	cfg, err := config.Load(*configPath, dir)
 	if err != nil {
@@ -165,7 +164,7 @@ func run(args []string) error {
 		return check(cfg)
 	case "reset-account":
 		if len(rest) != 1 {
-			return errors.New("reset-account needs one username, after any flags")
+			return errors.New("reset-account needs one username")
 		}
 		return resetAccount(cfg, rest[0])
 	case "serve":
@@ -182,11 +181,21 @@ func run(args []string) error {
 				return err
 			}
 		}
-	case "help", "-h", "--help":
-		fmt.Print(usage())
-		return nil
 	}
 	return fmt.Errorf("unknown command %q\n\n%s", command, usage())
+}
+
+func parseFlagsAnywhere(fs *flag.FlagSet, args []string) (rest []string, err error) {
+	for {
+		if err := fs.Parse(args); err != nil {
+			return rest, err
+		}
+		parsed := len(args) - fs.NArg()
+		if fs.NArg() == 0 || parsed > 0 && args[parsed-1] == "--" {
+			return append(rest, fs.Args()...), nil
+		}
+		rest, args = append(rest, fs.Arg(0)), fs.Args()[1:]
+	}
 }
 
 func requireNoArgs(command string, rest []string) error {
@@ -196,7 +205,26 @@ func requireNoArgs(command string, rest []string) error {
 	return nil
 }
 
+func misplacedDatabase(path string) string {
+	cut := strings.IndexAny(path, "#?")
+	if cut < 0 {
+		return ""
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+	if v, err := store.FileVersion(path[:cut]); err != nil || v == 0 {
+		return ""
+	}
+	return path[:cut]
+}
+
 func open(cfg config.Config) (*store.DB, error) {
+	if old := misplacedDatabase(cfg.Database); old != "" {
+		return nil, fmt.Errorf("versions up to 1.10.0 kept this database in %s, because its path contains # or ?\n\n"+
+			"stop Campfire, move %s to %s, move %s-wal to %s-wal if it exists, then start again",
+			old, old, cfg.Database, old, cfg.Database)
+	}
 	if err := os.MkdirAll(filepath.Dir(cfg.Database), 0o700); err != nil {
 		return nil, err
 	}
@@ -456,9 +484,7 @@ func checkMoveTarget(cfg config.Config, configPath, dir string) error {
 	}
 	probe.Close()
 	os.Remove(probe.Name())
-	if f, err := os.OpenFile(configPath, os.O_WRONLY, 0); err == nil {
-		f.Close()
-	} else if !errors.Is(err, os.ErrNotExist) {
+	if err := config.CanWrite(configPath); err != nil {
 		return fmt.Errorf("cannot rewrite %s: %w", configPath, err)
 	}
 	return nil

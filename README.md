@@ -157,7 +157,8 @@ campfire version              # print the version and exit
 ```
 
 `-data <dir>` sets the data directory, which holds the configuration file, the database and the
-snapshots. `-config <path>` points at a configuration file elsewhere.
+snapshots. `-config <path>` points at a configuration file elsewhere. Except for `init`, which writes
+it, that file must exist. Options can come before or after the command and its arguments.
 
 ### Locked out
 

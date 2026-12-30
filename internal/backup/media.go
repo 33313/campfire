@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,16 +70,8 @@ func snapshotMedia(ctx context.Context, tx *sql.Tx, visit func(medium) error) er
 	}
 }
 
-func snapshotSource(path string) string {
-	if len(path) >= 3 && path[1:3] == ":/" {
-		path = "/" + path
-	}
-	src := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
-	return src.String()
-}
-
 func snapshotRecords(ctx context.Context, db *store.DB, dest string, previous []Snapshot) error {
-	out, err := sql.Open("sqlite", dest)
+	out, err := sql.Open("sqlite", store.FileURI(dest, ""))
 	if err != nil {
 		return err
 	}
@@ -95,8 +86,7 @@ func snapshotRecords(ctx context.Context, db *store.DB, dest string, previous []
 		return err
 	}
 	defer tx.Rollback()
-	src := snapshotSource(filepath.ToSlash(db.Path))
-	if _, err := tx.ExecContext(ctx, `ATTACH DATABASE ? AS live`, src); err != nil {
+	if _, err := tx.ExecContext(ctx, `ATTACH DATABASE ? AS live`, store.FileURI(db.Path, "mode=ro")); err != nil {
 		return err
 	}
 	if err := copyRecords(ctx, tx); err != nil {
@@ -249,7 +239,7 @@ func validDigest(ctx context.Context, path, digest string) bool {
 }
 
 func recoverMedia(work, source string, partial bool) ([]int64, error) {
-	db, err := sql.Open("sqlite", work)
+	db, err := sql.Open("sqlite", store.FileURI(work, ""))
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +283,7 @@ func recoverMedia(work, source string, partial bool) ([]int64, error) {
 var errMediaUnavailable = errors.New("missing or damaged media")
 
 func MissingMedia(ctx context.Context, path string, deep bool) ([]int64, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	db, err := sql.Open("sqlite", store.FileURI(path, "mode=ro"))
 	if err != nil {
 		return nil, err
 	}

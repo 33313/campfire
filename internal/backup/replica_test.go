@@ -3,6 +3,8 @@ package backup
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -19,7 +21,10 @@ func TestReplicaRestoresToAMoment(t *testing.T) {
 		t.Skip("litestream syncs the restored file's directory, which Windows refuses")
 	}
 	ctx := context.Background()
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "100%20 #1?")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	path, replica := filepath.Join(dir, "campfire.db"), filepath.Join(dir, "replica")
 	db, err := store.Open(path)
 	if err != nil {
@@ -71,11 +76,11 @@ func TestReplicaRestoresToAMoment(t *testing.T) {
 		at   time.Time
 		want int
 	}{{between, 3000}, {time.Time{}, 6000}} {
-		target := filepath.Join(t.TempDir(), "restored.db")
+		target := filepath.Join(dir, fmt.Sprintf("restored-%d.db", tc.want))
 		if err := RestoreAt(ctx, replica, tc.at, target); err != nil {
 			t.Fatal(err)
 		}
-		got, err := sql.Open("sqlite", "file:"+target+"?mode=ro")
+		got, err := sql.Open("sqlite", store.FileURI(target, "mode=ro"))
 		if err != nil {
 			t.Fatal(err)
 		}
