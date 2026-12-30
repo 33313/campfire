@@ -28,11 +28,14 @@ black on white in every theme, with a margin of four modules, so that phones can
 |---|---|---|
 | `text` | `#d6cfc4` | body, card titles, table cells |
 | `bright` | `#ece5d8` | headings, the selected row, emphasis |
-| `muted` | `#8f8578` | secondary text, labels, inactive nav |
+| `muted` | `#998f82` | secondary text, labels, inactive nav |
 | `muted-soft` | `#a89c8d` | avatar initials, mono values inside panels |
-| `dim` | `#6b6157` | explanatory text under a heading |
-| `faint` | `#5f574d` | column labels, timestamps, placeholders, P4 |
-| `ghost` | `#4a423a` | em-dashes for empty values, disabled marks |
+| `dim` | `#8f867b` | explanatory text under a heading |
+| `faint` | `#878075` | column labels, timestamps, placeholders, P4 |
+| `ghost` | `#877f76` | em-dashes for empty values, disabled marks |
+
+In the built-in themes, text of every colour has a contrast of at least 4.5:1 on `surface`. Show
+that something matters less by its size, weight or place, not by fading it.
 
 ### Accent and signal
 
