@@ -25,6 +25,14 @@ func TestShortCodeValidation(t *testing.T) {
 			t.Fatalf("short code %q was accepted", bad)
 		}
 	}
+	for _, good := range []string{"AB", "3DX", "2024Q", "1234567A"} {
+		team := f.team("T "+good, good, f.admin)
+		it := f.ticket(team, "Findable")
+		found, err := store.ItemByIdentifier(f.ctx, f.DB.R, good+"-1")
+		if err != nil || found.ID != it.ID {
+			t.Fatalf("%s-1 finds %d, %v; want %d", good, found.ID, err, it.ID)
+		}
+	}
 }
 
 func TestAnArchivedTeamTakesNoNewItems(t *testing.T) {

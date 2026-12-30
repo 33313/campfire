@@ -6,7 +6,9 @@
   import { stream, openStream, configure } from "./lib/stream.svelte.js";
   import { applyTheme, currentTheme, loadThemes, themeState } from "./lib/themes.svelte.js";
   import { createItem } from "./lib/create.js";
-  import { applyTab } from "./lib/tab.js";
+  import { IDENTIFIER } from "./lib/identifier.js";
+  import { forgetPlaces } from "./lib/places.js";
+  import { applyTab, nameTab } from "./lib/tab.svelte.js";
   import { failure, modals, openModal } from "./lib/ui.svelte.js";
   import QuickMenu from "./dialogs/QuickMenu.svelte";
 
@@ -29,8 +31,6 @@
   import Account from "./routes/Account.svelte";
   import Profile from "./routes/Profile.svelte";
   import Docs from "./routes/Docs.svelte";
-
-  const IDENTIFIER = /^\/([A-Za-z][A-Za-z0-9]*-\d+)$/;
 
   let booted = $state(false);
   let bootError = $state(null);
@@ -71,6 +71,7 @@
   async function afterSignIn() {
     needsBootstrap = false;
     forget();
+    forgetPlaces();
     openStream();
     await reloadContext();
     await loadThemes().catch(() => {});
@@ -119,9 +120,12 @@
       return { c: Profile, p: { username: decodeURIComponent(m[1]) } };
     }
     if ((m = path.match(/^\/bucket\/(\d+)$/))) return { c: Item, p: { bucketId: +m[1] } };
-    if ((m = path.match(IDENTIFIER))) return { c: Item, p: { identifier: m[1] } };
+    if (IDENTIFIER.test(path.slice(1))) return { c: Item, p: { identifier: path.slice(1) } };
     return null;
   });
+  let lost = $derived(!screen && route.path !== "/");
+  let invited = $derived(route.path.startsWith("/invite/"));
+  nameTab(() => booted && app.user && lost && !invited && "Page not found");
 </script>
 
 <svelte:window onkeydown={quickKey} />
@@ -134,7 +138,7 @@
   <ErrorPanel error={bootError} retry={boot} />
 {:else if needsBootstrap}
   <SignIn mode="bootstrap" onsignedin={afterSignIn} />
-{:else if route.path.startsWith("/invite/")}
+{:else if invited}
   <Redeem token={route.path.slice("/invite/".length)} onsignedin={afterSignIn} />
 {:else if !app.user}
   <SignIn onsignedin={afterSignIn} />
@@ -156,7 +160,7 @@
       {#key route.path}
         <Screen {...screen.p} />
       {/key}
-    {:else if route.path !== "/"}
+    {:else if lost}
       <div class="signin">
         <div class="signin-card">
           <h1>Page not found</h1>

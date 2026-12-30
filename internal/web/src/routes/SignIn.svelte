@@ -1,6 +1,7 @@
 <script>
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
+  import { nameTab } from "../lib/tab.svelte.js";
   import { toast } from "../lib/ui.svelte.js";
   import Mark from "../components/Mark.svelte";
   import Wordmark from "../components/Wordmark.svelte";
@@ -20,6 +21,7 @@
     invite: "Create your account",
     reset: "Set a new password",
   };
+  nameTab(() => TITLES[mode]);
 
   async function submit(e) {
     e.preventDefault();

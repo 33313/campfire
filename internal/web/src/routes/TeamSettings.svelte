@@ -142,7 +142,7 @@
 {#if error}
   <ErrorPanel {error} retry={load} />
 {:else if team}
-  <ScreenHeader title="Team settings" sub="{team.name} · {team.shortCode}"
+  <ScreenHeader title="Team settings" tab="Team settings · {team.name}" sub="{team.name} · {team.shortCode}"
                 badge={acting ? "Acting as team administrator" : null} />
 
   <div class="body">
