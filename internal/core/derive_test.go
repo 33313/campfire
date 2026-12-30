@@ -50,7 +50,7 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 	if clone.ActualStart != 0 || clone.ActualEnd != 0 {
 		t.Fatal("the clone copied the source's clock")
 	}
-	comments, _ := w.ListComments(w.ctx, w.sam, clone.ID, 0, 50)
+	comments, _, _ := w.ListComments(w.ctx, w.sam, CommentQuery{ItemID: clone.ID})
 	if len(comments) != 0 {
 		t.Fatal("the clone copied the source's comments")
 	}

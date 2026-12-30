@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/33313/campfire/internal/core"
@@ -210,10 +211,23 @@ func (s *Server) toolset() []tool {
 		},
 		{
 			Name: "list_comments", Operation: "listComments",
-			Description: "An item's comments, oldest first.",
-			Schema:      obj(map[string]any{"itemId": pInt, "after": pInt}, "itemId"),
-			Call: call(func(ctx context.Context, a core.Actor, in struct{ ItemID, After int64 }) (any, error) {
-				return svc.ListComments(ctx, a, in.ItemID, in.After, 0)
+			Description: "An item's comments, oldest first, 50 at a time. Give newest: true for the " +
+				"latest ones, which often hold the current decision. If there are more, a note " +
+				"after the list says how many and how to get them: with after, a comment's id, for " +
+				"later ones or before for earlier ones. Limit is at most 200.",
+			Schema: obj(map[string]any{"itemId": pInt, "after": pInt, "before": pInt,
+				"newest": pBool, "limit": pInt}, "itemId"),
+			Call: call(func(ctx context.Context, a core.Actor, in core.CommentQuery) (any, error) {
+				comments, more, err := svc.ListComments(ctx, a, in)
+				if err != nil || more == 0 {
+					return comments, err
+				}
+				if in.Newest || in.Before != 0 {
+					return noted{comments, fmt.Sprintf("Earlier comments not shown: %d. For the ones before these, "+
+						"call list_comments with before: %d.", more, comments[0].ID)}, nil
+				}
+				return noted{comments, fmt.Sprintf("Later comments not shown: %d. For the ones after these, call "+
+					"list_comments with after: %d. For the latest, give newest: true.", more, comments[len(comments)-1].ID)}, nil
 			}),
 		},
 		{

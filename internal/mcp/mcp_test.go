@@ -276,6 +276,52 @@ func TestAnAgentReadsTheLogForward(t *testing.T) {
 	}
 }
 
+func TestAnAgentSeesThatThereAreMoreComments(t *testing.T) {
+	h := newHarness(t)
+	item := h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "long"})["id"]
+	list := func(args map[string]any) (first, last, note string) {
+		t.Helper()
+		args["itemId"] = item
+		result := h.rpc("tools/call", map[string]any{"name": "list_comments", "arguments": args}, h.token)["result"].(map[string]any)
+		var comments []store.Comment
+		if err := json.Unmarshal([]byte(textOf(result)), &comments); err != nil {
+			t.Fatalf("list_comments answered %s: %v", textOf(result), err)
+		}
+		if content := result["content"].([]any); len(content) > 1 {
+			note = content[1].(map[string]any)["text"].(string)
+		}
+		if len(comments) == 0 {
+			return "", "", note
+		}
+		return comments[0].Body, comments[len(comments)-1].Body, note
+	}
+	expect := func(args map[string]any, first, last, note string) {
+		t.Helper()
+		f, l, n := list(args)
+		if f != first || l != last || note == "" && n != "" || !strings.Contains(n, note) {
+			t.Errorf("list_comments %v gave %q to %q and the note %q", args, f, l, n)
+		}
+	}
+	say := func(from, to int) {
+		for i := from; i <= to; i++ {
+			h.call("add_comment", map[string]any{"itemId": item, "body": fmt.Sprint(i)})
+		}
+	}
+	expect(map[string]any{}, "", "", "")
+	say(1, 50)
+	expect(map[string]any{}, "1", "50", "")
+	expect(map[string]any{"newest": true}, "1", "50", "")
+	say(51, 60)
+	expect(map[string]any{}, "1", "50", "not shown: 10. For the ones after these, call list_comments with after: 50.")
+	expect(map[string]any{"after": 50}, "51", "60", "")
+	expect(map[string]any{"newest": true}, "11", "60", "not shown: 10. For the ones before these, call list_comments with before: 11.")
+	expect(map[string]any{"before": 11}, "1", "10", "")
+	expect(map[string]any{"newest": true, "limit": 1}, "60", "60", "not shown: 59")
+	if msg := h.callErr("list_comments", map[string]any{"itemId": item, "newest": true, "after": 3}); !strings.Contains(msg, "after") {
+		t.Errorf("newest and after together gave %q", msg)
+	}
+}
+
 func TestAnAgentsEditCanBeRefusedAsAConflict(t *testing.T) {
 	h := newHarness(t)
 	item := h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "one"})
