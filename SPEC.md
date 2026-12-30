@@ -286,8 +286,9 @@ the `default` state. The web client adds `kind = ticket` to the board query and 
 query unless buckets are enabled there. HTTP and MCP callers can pass their own kind filter.
 
 The board opens with the first 100 cards of each column and loads the rest as the reader scrolls or
-drags towards them. A refresh, filter change or move keeps the cards already loaded and the scroll
-position. If a page cursor has expired, the client reloads the list once and continues.
+drags towards them. The backlog opens with the first 100 rows and loads the rest on request. On both,
+a refresh, filter change or move keeps what is already loaded and the scroll position. If a page
+cursor has expired, the client reloads the list once and continues.
 
 Rejected items remain accessible through the general item query and permalinks.
 

@@ -5,7 +5,7 @@ import { keepAfter, pick } from "./bulk.js";
 import { createItem } from "./create.js";
 import { conjoin, quote } from "./csql.js";
 import { latest } from "./latest.js";
-import { createPager } from "./pages.js";
+import { createPager, firstPages, loadedOf } from "./pages.js";
 import { viewsOn } from "./state.svelte.js";
 import { touches } from "./stream.svelte.js";
 import { failure } from "./ui.svelte.js";
@@ -14,7 +14,7 @@ import { fetchPreview } from "../components/ItemPreview.svelte";
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function createListing({
-  teamId, option, kind, fetch, items, keepsPages = false, primed = (data) => data, merge = (shown, next) => next, shown,
+  teamId, option, kind, fetch, columns, landed = () => null, merge = (shown, next) => next, shown = () => {},
 }) {
   let team = $state(null);
   let states = $state([]);
@@ -26,7 +26,7 @@ export function createListing({
   let menu = $state(null);
   let anchor = null;
 
-  let rows = $derived(data ? items(data) : []);
+  let rows = $derived(data ? columns(data).flatMap((c) => c.items || []) : []);
   let onScreen = $derived(new Set(rows.flatMap((i) => [i.identifier, i.bucketIdentifier])));
 
   const ask = latest();
@@ -38,11 +38,10 @@ export function createListing({
   let known = false;
   {
     const was = [peek(() => api.getTeam(teamId)), peek(() => api.listWorkStates(teamId)),
-      peek(() => fetch(asked(applied)))];
+      peek(() => fetch(asked(applied), []))];
     if (was.every(Boolean)) {
-      team = was[0];
-      states = was[1];
-      data = primed(was[2]);
+      firstPages(columns(was[2]));
+      [team, states, data] = was;
     }
   }
 
@@ -51,15 +50,15 @@ export function createListing({
     untrack(() => { if (now !== drawn) load(); });
   });
 
-  const pager = createPager(() => load(applied, true));
-  const load = (filter = applied, wholly = keepsPages) => pager.during(() => reload(filter, wholly));
+  const pager = createPager(() => load());
+  const load = (filter = applied) => pager.during(() => reload(filter));
 
-  async function reload(filter, wholly) {
+  async function reload(filter) {
     const key = asking(filter);
     const res = await ask(async (signal) => {
       if (!known) [team, states] = await Promise.all([api.getTeam(teamId), api.listWorkStates(teamId)]);
       known = true;
-      const next = await fetch(asked(filter), signal, wholly && drawn ? data : null);
+      const next = await fetch(asked(filter), drawn ? loadedOf(columns(data), landed()) : [], signal);
       return data && key === drawn ? merge(data, next) : next;
     });
     if (res.superseded) return res;
@@ -145,7 +144,6 @@ export function createListing({
     get menu() { return menu; },
     set menu(open) { menu = open; },
     load, apply, rearrange, refresh, preview, previewOlder, choose, afterChange, openMenu,
-    refreshPreview: () => pager.during(reloadPreview),
     page: (fetch) => pager.next(() => fetch(asked(applied))),
     create: () => createItem({ team, states, reload: () => load() }),
     carried: (id) => (selected.includes(id) ? order().filter((i) => selected.includes(i)) : [id]),

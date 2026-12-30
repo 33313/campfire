@@ -6,7 +6,7 @@
   import { api } from "../lib/api.js";
   import { createListing } from "../lib/listing.svelte.js";
   import { createDrag, gapAt, grabs } from "../lib/drag.svelte.js";
-  import { PAGE, append, dropOlderCopies, hidden, loadedOf } from "../lib/pages.js";
+  import { PAGE, append, dropOlderCopies, hidden } from "../lib/pages.js";
   import { near } from "../lib/near.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
@@ -38,11 +38,9 @@
     teamId: untrack(() => teamId),
     option: () => allDone,
     kind: () => "kind = ticket",
-    fetch: (filter, signal, held) =>
-      api.getBoard(teamId, filter, allDone, PAGE, signal, held ? loadedOf(held.columns, landed) : []),
-    items: (data) => data.columns.flatMap((c) => c.items || []),
-    keepsPages: true,
-    primed: firstPages,
+    fetch: (filter, loaded, signal) => api.getBoard(teamId, filter, allDone, PAGE, signal, loaded),
+    columns: (data) => data.columns,
+    landed: () => landed,
     merge: keep,
     shown,
   });
@@ -58,13 +56,6 @@
   const columnOf = (stateId) => board.columns.find((c) => c.state.id === stateId);
   const loading = new Set();
   const added = new Set();
-
-  function firstPages(cached) {
-    for (const col of cached.columns) {
-      if (col.items.length > PAGE) { col.items.length = PAGE; col.cursor = ""; }
-    }
-    return cached;
-  }
 
   async function loadMore(stateId) {
     if (loading.has(stateId)) return;

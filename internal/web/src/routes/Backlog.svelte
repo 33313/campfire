@@ -6,7 +6,7 @@
   import { createListing } from "../lib/listing.svelte.js";
   import { createDrag, gapAt, grabs } from "../lib/drag.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
-  import { PAGE, append, loadedOf } from "../lib/pages.js";
+  import { PAGE, append } from "../lib/pages.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { failure } from "../lib/ui.svelte.js";
   import { ms, GLIDE } from "../lib/motion.js";
@@ -30,9 +30,6 @@
 
   let { teamId } = $props();
 
-  let stale = $state(false);
-  let paged = $state(false);
-
   let key = $derived(`buckets:${teamId}:backlog`);
   let showBuckets = $state(untrack(() => !!pref(key)));
 
@@ -40,20 +37,13 @@
     teamId: untrack(() => teamId),
     option: () => showBuckets,
     kind: () => !showBuckets && "kind = ticket",
-    fetch: (filter, signal, held) =>
-      api.getBacklog(teamId, filter, "", PAGE, signal, held ? loadedOf([held]) : []),
-    items: (data) => data.items || [],
-    shown: (before, after) => { paged = after.items.length > PAGE; stale = false; },
+    fetch: (filter, loaded, signal) => api.getBacklog(teamId, filter, "", PAGE, signal, loaded),
+    columns: (data) => [data],
   });
   let column = $derived(list.data);
-  function changed() {
-    if (!paged) return list.refresh();
-    stale = true;
-    list.refreshPreview();
-  }
-  $effect(() => onNotify(changed,
+  $effect(() => onNotify(list.refresh,
     (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item.")),
-    { reorders: (n) => list.reordered(n) && !(paged && !n.identifier) }));
+    { reorders: list.reordered }));
   $effect(() => clearAway(() => (list.selected = [])));
 
   function setShowBuckets(on) {
@@ -79,7 +69,6 @@
       const page = await list.page((filter) => column.cursor && api.getBacklog(teamId, filter, column.cursor));
       if (!page) return;
       append([column], column.state.id, page);
-      paged = true;
     } catch (err) { failure(err); }
   }
 
@@ -186,9 +175,6 @@
       <div class="backlog-rows">
         {#if drag.target}
           <i class="drop-line" style:top="{drag.target.top}px"></i>
-        {/if}
-        {#if stale}
-          <LoadOlder label="New activity — refresh" onclick={() => list.load()} />
         {/if}
         <table class="table backlog-table">
           <thead>
