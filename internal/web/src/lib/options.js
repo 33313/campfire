@@ -4,10 +4,19 @@ import { app } from "./state.svelte.js";
 import { PRIORITY } from "./icons.js";
 import { pref, setPref } from "./prefs.js";
 
-export function assigneeOptions(unassignedValue = 0) {
-  return [{ value: unassignedValue, label: "Unassigned", icon: { avatar: null } }].concat(
-    app.users.map((u) => ({ value: u.id, label: u.username, icon: { avatar: u.username } })));
-}
+export const activeUsers = (keep = 0) => app.users.filter((u) => !u.deactivated || u.id === keep);
+export const unlessDeactivated = (id) => (app.users.find((u) => u.id === id)?.deactivated ? "" : id || "");
+
+const userOption = (u) => ({ value: u.id, label: u.username, icon: { avatar: u.username },
+  note: u.deactivated && "deactivated" });
+
+export const userOptions = () => activeUsers().map(userOption);
+export const everyUserOption = () => app.users.map(userOption);
+
+const unassigned = (value) => ({ value, label: "Unassigned", icon: { avatar: null } });
+
+export const assigneeOptions = () => [unassigned(0), ...userOptions()];
+export const ownerFilterOptions = () => [unassigned(-1), ...everyUserOption()];
 
 export function priorityOptions() {
   return [1, 2, 3, 4].map((p) => ({ value: p, label: PRIORITY[p].name, icon: { priority: p } }));
@@ -30,8 +39,4 @@ export async function bucketOptions(keep = 0) {
   return [{ value: 0, label: "No bucket", title: "No bucket" }].concat(byUse(kept ? [...list, kept] : list).map((b) => ({
     value: b.id, label: `${b.identifier}  ${b.title}`, identifier: b.identifier, title: b.title, icon: { bucket: b.icon },
   })));
-}
-
-export function userOptions() {
-  return app.users.map((u) => ({ value: u.id, label: u.username, icon: { avatar: u.username } }));
 }

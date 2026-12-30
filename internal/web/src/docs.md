@@ -298,7 +298,7 @@ while connected, dimming while disconnected. After a disconnect the board catche
 |---|---|
 | Member | Create and edit items in their teams; comment on any item. |
 | Team administrator | Also manage the team: members, work states, name, picture and description. |
-| Instance administrator | Also create accounts and teams, send invitations and password resets, reset 2FA, manage backups, see when a newer release is out, connect forges, choose which bucket icons and colours are offered, set the browser tab's title and icon under *Appearance*, and read the log of every team. |
+| Instance administrator | Also create and deactivate accounts, create teams, send invitations and password resets, reset 2FA, manage backups, see when a newer release is out, connect forges, choose which bucket icons and colours are offered, set the browser tab's title and icon under *Appearance*, and read the log of every team. |
 
 Your role can differ from team to team.
 
@@ -327,6 +327,16 @@ keep them somewhere you can reach without your authenticator app. *Account* show
 
 **Reset 2FA** and `reset-account` sign the person out everywhere and end their unused password reset
 links. Agent tokens keep working. Each reset is in the log of all teams.
+
+### When someone leaves
+
+Accounts can't be deleted. An instance administrator selects **Deactivate** next to the name in
+*Administration → People* instead. The person is signed out everywhere and can't sign in. Their agent
+tokens are revoked, and invitations and reset links they created or were sent stop working. Their
+tickets, comments and history stay, but they can't be assigned to anything new or added to a team.
+
+**Show deactivated** lists these accounts again. **Reactivate** lets the person sign in with the same
+password. They then need new agent tokens.
 
 ### Team settings
 

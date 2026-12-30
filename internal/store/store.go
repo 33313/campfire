@@ -283,6 +283,8 @@ CREATE TABLE forge_repos (
     denied_at   INTEGER NOT NULL,
     PRIMARY KEY (forge_id, repo)
 ) STRICT, WITHOUT ROWID;
+`, `
+ALTER TABLE users ADD COLUMN deactivated_at INTEGER;
 `}
 
 func Version() int { return 1 + len(migrations) }

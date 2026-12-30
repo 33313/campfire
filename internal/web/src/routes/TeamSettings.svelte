@@ -271,11 +271,13 @@
                       <td>
                         <span style="display:flex;align-items:center;gap:8px">
                           <Avatar name={m.username} /><span>{m.username}</span>
+                          {#if m.deactivated}<span class="state-badge">deactivated</span>{/if}
                         </span>
                       </td>
                       {#if acting}
                         <td>
                           <select class="input" style="height:26px" aria-label="Role for {m.username}"
+                                  disabled={m.deactivated}
                                   onchange={(e) => guard(() => api.setMember(teamId, m.userId, e.currentTarget.value))}>
                             {#each ["member", "admin"] as r}
                               <option value={r} selected={m.role === r}>{r}</option>

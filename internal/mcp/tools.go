@@ -81,7 +81,7 @@ func (s *Server) toolset() []tool {
 		},
 		{
 			Name: "list_users", Operation: "listUsers",
-			Description: "The accounts on this instance, for finding an assignee's id.",
+			Description: "The accounts on this instance, for finding an assignee's id. A deactivated one can't be assigned.",
 			Schema:      obj(map[string]any{"after": pInt, "limit": pInt}),
 			Call: call(func(ctx context.Context, a core.Actor, in struct {
 				After int64

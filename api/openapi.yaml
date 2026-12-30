@@ -388,12 +388,17 @@ paths:
   /api/users/{id}:
     patch:
       operationId: updateUser
-      summary: Grant or remove the instance administrator role
+      summary: >-
+        Grant or remove the instance administrator role with isAdmin, or deactivate or reactivate the
+        account with deactivated
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:
         "204": { description: Updated }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /api/users/{id}/reset:
     post:

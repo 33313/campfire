@@ -108,6 +108,8 @@ type Member struct {
 	Username string `json:"username"`
 	Role     string `json:"role"`
 	AddedAt  int64  `json:"addedAt"`
+
+	Deactivated bool `json:"deactivated,omitempty"`
 }
 
 func SetMember(ctx context.Context, q Q, teamID, userID int64, role string, now int64) error {
@@ -136,7 +138,7 @@ func MemberRole(ctx context.Context, q Q, teamID, userID int64) (string, error) 
 
 func ListMembers(ctx context.Context, q Q, teamID int64) ([]Member, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT m.team_id, m.user_id, u.username, m.role, m.added_at
+		SELECT m.team_id, m.user_id, u.username, m.role, m.added_at, u.deactivated_at IS NOT NULL
 		FROM team_members m JOIN users u ON u.id = m.user_id
 		WHERE m.team_id = ? ORDER BY u.username_folded`, teamID)
 	if err != nil {
@@ -146,7 +148,7 @@ func ListMembers(ctx context.Context, q Q, teamID int64) ([]Member, error) {
 	var out []Member
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.TeamID, &m.UserID, &m.Username, &m.Role, &m.AddedAt); err != nil {
+		if err := rows.Scan(&m.TeamID, &m.UserID, &m.Username, &m.Role, &m.AddedAt, &m.Deactivated); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

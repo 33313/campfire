@@ -183,7 +183,7 @@ func (s *Service) SetMember(ctx context.Context, a Actor, teamID, userID int64, 
 		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
 			return err
 		}
-		u, err := store.UserByID(ctx, t.Tx, userID)
+		u, err := activeUser(ctx, t.Tx, userID)
 		if err != nil {
 			return err
 		}

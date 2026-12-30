@@ -137,7 +137,7 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 			return err
 		}
 		if in.AssigneeID != 0 {
-			if _, err := store.UserByID(ctx, t.Tx, in.AssigneeID); err != nil {
+			if _, err := activeUser(ctx, t.Tx, in.AssigneeID); err != nil {
 				return err
 			}
 		}
@@ -318,8 +318,8 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 			}
 		}
 		if p.AssigneeID != nil {
-			if *p.AssigneeID != 0 {
-				if _, err := store.UserByID(ctx, t.Tx, *p.AssigneeID); err != nil {
+			if *p.AssigneeID != 0 && *p.AssigneeID != it.AssigneeID {
+				if _, err := activeUser(ctx, t.Tx, *p.AssigneeID); err != nil {
 					return err
 				}
 			}

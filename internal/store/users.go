@@ -19,15 +19,16 @@ type User struct {
 	IsAdmin      bool   `json:"isAdmin"`
 	CreatedAt    int64  `json:"createdAt"`
 	LastLoginAt  int64  `json:"-"`
+	Deactivated  bool   `json:"-"`
 }
 
-const userColumns = `id, username, password_hash, email, totp_secret, avatar, bio, is_admin, created_at, last_login_at`
+const userColumns = `id, username, password_hash, email, totp_secret, avatar, bio, is_admin, created_at, last_login_at, deactivated_at IS NOT NULL`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var email, secret, avatar, bio sql.NullString
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &email, &secret, &avatar, &bio,
-		&u.IsAdmin, &u.CreatedAt, &u.LastLoginAt)
+		&u.IsAdmin, &u.CreatedAt, &u.LastLoginAt, &u.Deactivated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -177,4 +178,23 @@ func SetProfile(ctx context.Context, q Q, userID int64, email, avatar, bio strin
 func SetAdmin(ctx context.Context, q Q, userID int64, isAdmin bool) error {
 	_, err := q.ExecContext(ctx, `UPDATE users SET is_admin = ? WHERE id = ?`, isAdmin, userID)
 	return err
+}
+
+func SetDeactivated(ctx context.Context, q Q, userID, at int64) error {
+	_, err := q.ExecContext(ctx, `UPDATE users SET deactivated_at = ? WHERE id = ?`, null(at), userID)
+	return err
+}
+
+func IsActive(ctx context.Context, q Q, userID int64) (bool, error) {
+	var active bool
+	err := q.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deactivated_at IS NULL)`, userID).Scan(&active)
+	return active, err
+}
+
+func CountActiveAdmins(ctx context.Context, q Q) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT count(*) FROM users WHERE is_admin = 1 AND deactivated_at IS NULL`).Scan(&n)
+	return n, err
 }
