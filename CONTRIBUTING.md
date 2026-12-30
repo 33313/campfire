@@ -57,8 +57,9 @@ From v1, a version promises compatibility for what other things depend on:
 - **Addresses kept outside the instance**: permalinks (`/SOL-42`), image addresses in item text
   (`/api/images/12`), a forge's webhook address, `/mcp`, and `/api/stream`, which proxies name.
 
-The HTTP API is not covered. It has one client, served by the same binary, and any release may change
-both together ([SPEC §11](SPEC.md#11-api-contract)), the live-update stream's payloads included.
+The HTTP API is not covered, although scripts can use it with an access token. The client is served
+by the same binary, and any release may change both together
+([SPEC §11](SPEC.md#11-api-contract)), the live-update stream's payloads included.
 
 The kind sets the bump. Breaking and Removed are incompatible changes to the covered surface:
 

@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"net/http"
+	"strings"
 )
 
 func NewToken() (token, hash string, err error) {
@@ -14,6 +16,19 @@ func NewToken() (token, hash string, err error) {
 	}
 	token = base64.RawURLEncoding.EncodeToString(raw)
 	return token, HashToken(token), nil
+}
+
+func IsToken(token string) bool {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	return err == nil && len(raw) == 32
+}
+
+func Bearer(r *http.Request) string {
+	scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(token)
 }
 
 func HashToken(token string) string {

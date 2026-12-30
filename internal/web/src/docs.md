@@ -308,8 +308,8 @@ Click your name at the foot of the sidebar to open your profile: picture, contac
 contact is any text that tells people how to reach you, such as an email address or a chat username.
 Everyone signed in can read your profile; only you and instance administrators see whether you use
 2FA. Its **Settings** opens *Account*: your password, 2FA (an authenticator app code at sign-in) and
-agent tokens. Each 2FA code works once. To sign in again right away, wait for the next one. Changing
-your password signs you out in other browsers and ends any unused password reset links. Agent
+access tokens. Each 2FA code works once. To sign in again right away, wait for the next one. Changing
+your password signs you out in other browsers and ends any unused password reset links. Access
 tokens keep working.
 
 Turning on 2FA shows ten recovery codes, once. Each one signs you in once in place of a 2FA code, so
@@ -328,17 +328,17 @@ keep them somewhere you can reach without your authenticator app. *Account* show
 | Access to the only administrator account | On the machine Campfire runs on, run `campfire reset-account <username>`. It prints a new password and turns 2FA off. |
 
 **Reset 2FA** and `reset-account` sign the person out everywhere and end their unused password reset
-links. Agent tokens keep working. Each reset is in the log of all teams.
+links. Access tokens keep working. Each reset is in the log of all teams.
 
 ### When someone leaves
 
 Accounts can't be deleted. An instance administrator selects **Deactivate** next to the name in
-*Administration → People* instead. The person is signed out everywhere and can't sign in. Their agent
+*Administration → People* instead. The person is signed out everywhere and can't sign in. Their access
 tokens are revoked, and invitations and reset links they created or were sent stop working. Their
 tickets, comments and history stay, but they can't be assigned to anything new or added to a team.
 
 **Show deactivated** lists these accounts again. **Reactivate** lets the person sign in with the same
-password. They then need new agent tokens.
+password. They then need new access tokens.
 
 ### Team settings
 
@@ -364,7 +364,7 @@ Code can read and update your tickets. The agent acts as you, with your permissi
 
 1. **Enable it.** An instance administrator sets `"mcp": { "enabled": true }` in `campfire.json`
    and restarts Campfire. The server is then at `/mcp` on the same address as the app.
-2. **Issue a token.** Open your profile, then **Settings** → **Agent tokens** → **Issue a token**.
+2. **Issue a token.** Open your profile, then **Settings** → **Access tokens** → **Issue a token**.
    Name it after where it will be used, such as *laptop*. The token is shown once.
 3. **Add it to the agent.** The token dialog shows the command for Claude Code:
 
@@ -419,8 +419,8 @@ tokens.
 ### Tracking agent changes
 
 Every change an agent makes is logged under your name and the token's, as *marta (agent: laptop)*.
-The *Agent* chip in **Log** shows only agent changes. Revoke a token in **Settings** at any time; an
-instance administrator can revoke any token.
+A script's changes are marked the same way. The *Agent* chip in **Log** shows only these changes.
+Revoke a token in **Settings** at any time; an instance administrator can revoke any token.
 
 ## HTTP API
 
@@ -430,22 +430,24 @@ The full definition is [`api/openapi.yaml`](https://github.com/33313/campfire/bl
 
 ### Authentication
 
-Sign in with `POST /api/auth/signin` and send the `campfire_session` cookie it sets with every later
-request. Add `"code"` to the body if the account has 2FA: a 2FA code or a recovery code. Agent
-tokens work only for MCP, not for this API.
+Send an access token with every request. Open your profile, then **Settings** → **Access tokens** →
+**Issue a token**. It works whether MCP is on or off, and you can revoke it at any time.
 
 ```sh
-curl -c session.txt https://campfire.example.com/api/auth/signin \
-  -H 'Content-Type: application/json' \
-  -d '{"username": "marta", "password": "…"}'
+curl https://campfire.example.com/api/teams -H "Authorization: Bearer $TOKEN"
 ```
+
+A script acts as you, and can do what [an agent can do](#agents-mcp) and nothing else: the
+operations marked `x-agent: true` in the definition. Other requests are refused with 403, and a wrong
+or revoked token with 401.
 
 ### Examples
 
 Create a ticket in team 1:
 
 ```sh
-curl -b session.txt https://campfire.example.com/api/items \
+curl https://campfire.example.com/api/items \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"kind": "ticket", "teamId": 1, "title": "Renew the certificate", "priority": 2}'
 ```
@@ -453,7 +455,8 @@ curl -b session.txt https://campfire.example.com/api/items \
 List unfinished P1 items with a CSQL query:
 
 ```sh
-curl -b session.txt -G https://campfire.example.com/api/items \
+curl -G https://campfire.example.com/api/items \
+  -H "Authorization: Bearer $TOKEN" \
   --data-urlencode 'csql=priority = 1 and completed = none'
 ```
 
@@ -470,8 +473,9 @@ curl -b session.txt -G https://campfire.example.com/api/items \
 | `PATCH /api/items/{id}` | Edits an item's fields |
 | `POST /api/items/{id}/move` | Moves an item to a work state: `{"stateId": 4}` |
 | `POST /api/items/{id}/comments` | Adds a comment |
-| `GET /api/log` | The activity log, newest first |
-| `GET /api/stream` | Live changes, as server-sent events |
+| `GET /api/log?team=1` | A team's activity log, newest first |
+
+Any release can change this API, so check the change log before you update Campfire.
 
 A refused request returns a 4xx or 5xx status and an error body. `code` is for programs, such as
 `invalid`, `forbidden`, `not_found` or `conflict`; `message` is for people.

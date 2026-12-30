@@ -70,7 +70,7 @@
   async function setDeactivated(u, deactivated) {
     const ok = !deactivated || await openModal(ConfirmDialog, {
       title: `Deactivate ${u.username}`,
-      lines: [`${u.username} is signed out everywhere and can't sign in. Their agent tokens are revoked, and links they created or were sent stop working.`,
+      lines: [`${u.username} is signed out everywhere and can't sign in. Their access tokens are revoked, and links they created or were sent stop working.`,
         "Their tickets, comments and history stay. They can't be assigned to anything new.",
         "Reactivating the account doesn't bring the tokens or links back."],
       consequence: "Reversible", action: "Deactivate",

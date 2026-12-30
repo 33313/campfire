@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	openapi "github.com/33313/campfire/api"
 	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
@@ -67,7 +68,21 @@ func cookie(r *http.Request, name string) string {
 }
 
 func (s *Server) actor(r *http.Request) (core.Actor, error) {
-	return s.svc.ResolveSession(r.Context(), cookie(r, sessionCookie))
+	token := auth.Bearer(r)
+	if !auth.IsToken(token) {
+		return s.svc.ResolveSession(r.Context(), cookie(r, sessionCookie))
+	}
+	a, err := s.svc.ResolveAgentToken(r.Context(), token)
+	if err != nil {
+		return a, err
+	}
+	if a.UserID == 0 {
+		return a, &core.Error{Code: core.CodeUnauthenticated, Message: "this access token is wrong or was revoked"}
+	}
+	if !openapi.TokenPatterns()[r.Pattern] {
+		return a, &core.Error{Code: core.CodeForbidden, Message: "an access token can't be used for this"}
+	}
+	return a, nil
 }
 
 type handler func(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error)

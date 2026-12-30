@@ -5,10 +5,11 @@ info:
   description: |
     A self-hosted kanban work tracker.
 
-    Authentication is a session cookie issued by POST /api/auth/signin.
-    Agent tokens do not authenticate this API; they authenticate the MCP
-    endpoint only, which is what makes the agent exclusions a property of the
-    interface rather than a second permission model.
+    Authentication is a session cookie issued by POST /api/auth/signin, or an
+    access token sent as Authorization: Bearer <token>. An access token acts
+    as its user and works only for the operations marked x-agent: true, the
+    same ones the MCP endpoint offers. Any other operation answers 403, and a
+    wrong or revoked token 401. A token takes precedence over a cookie.
 
     Item creation and edits and comment creation and edits accept an optional
     media object. Each entry in media.uploads has a name and a key such as
@@ -26,6 +27,7 @@ servers:
   - url: /
 security:
   - session: []
+  - token: []
 
 paths:
   /api/instance:
@@ -45,7 +47,7 @@ paths:
   /api/instance/status:
     get:
       operationId: getInstanceStatus
-      summary: Counts of accounts, teams, agent tokens and forges, and whether snapshots and the replica are on
+      summary: Counts of accounts, teams, access tokens and forges, and whether snapshots and the replica are on
       x-agent: false
       responses:
         "200": { $ref: "#/components/responses/Ok" }
@@ -440,13 +442,13 @@ paths:
   /api/agent-tokens:
     get:
       operationId: listAgentTokens
-      summary: List agent tokens
+      summary: List access tokens
       x-agent: false
       responses:
         "200": { $ref: "#/components/responses/Ok" }
     post:
       operationId: issueAgentToken
-      summary: Issue an agent token, shown once
+      summary: Issue an access token, shown once
       x-agent: false
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:
@@ -455,7 +457,7 @@ paths:
   /api/agent-tokens/{id}:
     delete:
       operationId: revokeAgentToken
-      summary: Revoke an agent token
+      summary: Revoke an access token
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
@@ -1289,6 +1291,10 @@ components:
       type: apiKey
       in: cookie
       name: campfire_session
+    token:
+      type: http
+      scheme: bearer
+      description: "An access token. Only for operations marked x-agent: true."
 
   requestBodies:
     Json:
