@@ -6,6 +6,7 @@ import { createItem } from "./create.js";
 import { conjoin, quote } from "./csql.js";
 import { latest } from "./latest.js";
 import { createPager, firstPages, loadedOf } from "./pages.js";
+import { keepContents, returnedContents } from "./places.js";
 import { viewsOn } from "./state.svelte.js";
 import { touches } from "./stream.svelte.js";
 import { failure } from "./ui.svelte.js";
@@ -36,7 +37,12 @@ export function createListing({
   const asked = (filter) => ({ csql: composed(filter).query, viewIds: viewsOn().map((v) => v.id), tz: TZ });
 
   let known = false;
-  {
+  let paged = false;
+  const left = returnedContents();
+  if (left) {
+    ({ team, states, data, applied } = left);
+    paged = true;
+  } else {
     const was = [peek(() => api.getTeam(teamId)), peek(() => api.listWorkStates(teamId)),
       peek(() => fetch(asked(applied), []))];
     if (was.every(Boolean)) {
@@ -44,6 +50,8 @@ export function createListing({
       [team, states, data] = was;
     }
   }
+
+  $effect(() => keepContents(() => (drawn ? { team, states, data, applied } : null)));
 
   $effect(() => {
     const now = asking(applied);
@@ -58,7 +66,7 @@ export function createListing({
     const res = await ask(async (signal) => {
       if (!known) [team, states] = await Promise.all([api.getTeam(teamId), api.listWorkStates(teamId)]);
       known = true;
-      const next = await fetch(asked(filter), drawn ? loadedOf(columns(data), landed()) : [], signal);
+      const next = await fetch(asked(filter), paged ? loadedOf(columns(data), landed()) : [], signal);
       return data && key === drawn ? merge(data, next) : next;
     });
     if (res.superseded) return res;
@@ -75,6 +83,7 @@ export function createListing({
     data = res.value;
     applied = filter;
     drawn = key;
+    paged = true;
     error = null;
     await shown(before, data);
     await reloadPreview();

@@ -52,6 +52,7 @@
   }
 
   function clickRow(item, e) {
+    if (e.target.closest("a")) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey) list.choose(item.id, e.shiftKey && !e.metaKey && !e.ctrlKey);
     else list.preview(item);
   }
@@ -148,7 +149,7 @@
 {#if list.error}
   <ErrorPanel error={list.error} retry={() => list.load()} />
 {:else if column}
-  <ScreenHeader title="Backlog" sub="{list.team.shortCode} · {column.count} items">
+  <ScreenHeader title="Backlog" tab="Backlog · {list.team.name}" sub="{list.team.shortCode} · {column.count} items">
     {#snippet right()}
       <SearchBox value={list.applied.text} {teamId}
                  onsearch={(t) => list.apply({ ...list.applied, text: t })} />
@@ -214,15 +215,13 @@
                 </td>
                 <td><PriorityGlyph level={item.priority} /></td>
                 <td class="num">
-                  <a class="ident" href="/{item.identifier}" onclick={(e) => e.stopPropagation()}>
-                    {item.identifier}
-                  </a>
+                  <a class="ident" href="/{item.identifier}">{item.identifier}</a>
                 </td>
                 <td class="cell-title">{item.title}</td>
                 <td>
                   {#if item.bucketIdentifier}
                     <a style="display:flex;align-items:center;gap:6px;color:var(--text)"
-                       href="/{item.bucketIdentifier}" onclick={(e) => e.stopPropagation()}>
+                       href="/{item.bucketIdentifier}">
                       <BucketIcon name={item.bucketIcon} size={11} color={item.bucketColor} />
                       <span style="font-size:12px">{item.bucketTitle}</span>
                     </a>

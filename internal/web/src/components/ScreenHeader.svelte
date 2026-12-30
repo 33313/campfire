@@ -1,5 +1,9 @@
 <script>
-  let { title = null, sub = null, badge = null, crumbs = null, right = null } = $props();
+  import { nameTab } from "../lib/tab.svelte.js";
+
+  let { title = null, tab = title, sub = null, badge = null, crumbs = null, right = null } = $props();
+
+  nameTab(() => tab);
 </script>
 
 <header class="screen-header">

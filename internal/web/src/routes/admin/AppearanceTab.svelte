@@ -6,7 +6,7 @@
   import { plural } from "../../lib/format.js";
   import { BUCKET_ICON_GROUPS, BUCKET_ICONS, BUCKET_COLOURS } from "../../lib/icons.js";
   import { app, setIconSets } from "../../lib/state.svelte.js";
-  import { MARK_ICON } from "../../lib/tab.js";
+  import { MARK_ICON } from "../../lib/tab.svelte.js";
   import { setThemes } from "../../lib/themes.svelte.js";
   import BucketIcon from "../../components/BucketIcon.svelte";
   import Section from "../../components/Section.svelte";
@@ -91,7 +91,7 @@
 {#if active}
   <Section title="Browser tab" sub={app.appearance.title || "Campfire"}>
     {#snippet children()}
-      <p class="explain">The title and icon of every tab on this instance, signed in or not.</p>
+      <p class="explain">The icon of every tab on this instance, and the title after the page's name.</p>
       <form class="icon-set-form" onsubmit={saveTabTitle}>
         <label class="field"><span class="field-label">Title</span>
           <input class="input" bind:value={tabTitle.value} placeholder="Campfire" /></label>

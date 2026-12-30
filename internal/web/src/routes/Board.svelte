@@ -220,7 +220,7 @@
 {#if list.error}
   <ErrorPanel error={list.error} retry={() => list.load()} />
 {:else if board}
-  <ScreenHeader title="Board"
+  <ScreenHeader title="Board" tab="Board · {board.team.name}"
                 sub="{board.team.shortCode} · {board.columns.length} of {list.states.length} states">
     {#snippet right()}
       <SearchBox value={list.applied.text} {teamId}

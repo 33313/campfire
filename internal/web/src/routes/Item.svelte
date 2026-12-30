@@ -5,6 +5,7 @@
   import { app, followTeam } from "../lib/state.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { onNotify, touches } from "../lib/stream.svelte.js";
+  import { nameTab } from "../lib/tab.svelte.js";
   import { openModal, toast, failure } from "../lib/ui.svelte.js";
   import { copy } from "../lib/clipboard.js";
   import { assigneeOptions, priorityOptions } from "../lib/options.js";
@@ -55,6 +56,8 @@
   let tab = $state("comments");
   let newComment = $state("");
   let labelDraft = $state("");
+
+  nameTab(() => (item ? `${item.identifier} ${item.title}` : identifier));
 
   const fetchItem = () => (bucketId ? api.getItem(bucketId) : api.lookupItem(identifier));
   const fetchRest = (it, shown) => [
