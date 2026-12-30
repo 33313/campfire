@@ -2,6 +2,7 @@
   import Section from "../../components/Section.svelte";
   import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
   import { api } from "../../lib/api.js";
+  import { closeStream, openStream } from "../../lib/stream.svelte.js";
   import { failure, openModal, toast } from "../../lib/ui.svelte.js";
   import { plural } from "../../lib/format.js";
 
@@ -84,12 +85,14 @@
       throw err;
     }
     restoring = "Restarting Campfire…";
+    closeStream();
     for (let i = 0; i < 120; i++) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       const status = await api.restoreStatus(job.id).catch(() => null);
       if (!status?.finished) continue;
       if (!status.success) {
         restoring = "";
+        openStream();
         failure("Restore failed. Campfire kept the current database. Check the server log.");
         return;
       }

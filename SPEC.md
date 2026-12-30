@@ -491,8 +491,9 @@ refreshes for subscribers.
 Send the event kind, sequence number and, where applicable, the name of the changed field, the
 identifiers of the item and its bucket, and the team ID. Omit entity contents. Filter both live
 and replayed notifications. Authenticated users can receive events with a team ID. Events without
-a team ID are administrator-only. Recheck account existence and administrator status at most once
-per second per connection.
+a team ID are administrator-only. Before sending, recheck the session and administrator status, at
+most once per second per connection. Close the stream when its session has ended, at the latest on
+the next heartbeat.
 
 Pull request changes are live notifications with no sequence number. They are omitted from replay
 and appear on the next fetch of the affected items if a client missed the notification.
@@ -515,6 +516,9 @@ sequence number. Clients refresh this data after reconnecting.
   grace period (one minute by default) and resume from the cursor when visible.
 - Use content-based ETags for JSON GET responses and reuse the body on `304`. Compress eligible
   JSON responses when the client accepts gzip.
+- When the session has ended, replace the screen with sign-in. Afterwards the same user returns to
+  the same screen, with unsaved text, and the requests that were refused are sent again. For another
+  user, load the page afresh.
 - A revisited screen MAY display in-memory data while refreshing immediately. Clear cached data
   when the account changes.
 

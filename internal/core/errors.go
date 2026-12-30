@@ -83,6 +83,7 @@ func invalidField(field, format string, args ...any) *Error {
 }
 
 var (
+	errSignedOut = &Error{Code: CodeUnauthenticated, Message: "sign in first"}
 	errForbidden = &Error{Code: CodeForbidden, Message: "you don't have permission to do that"}
 	errNotFound  = &Error{Code: CodeNotFound, Message: "not found"}
 )
