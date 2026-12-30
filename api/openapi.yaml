@@ -1359,7 +1359,7 @@ components:
         number: { type: integer }
         teamId: { type: integer, description: The owning team. Never parsed out of the identifier. }
         title: { type: string }
-        description: { type: string }
+        description: { type: string, description: Always empty in lists over HTTP. Read the item for the text. }
         reporterId: { type: integer }
         assigneeId: { type: integer }
         priority: { type: integer, minimum: 1, maximum: 4 }

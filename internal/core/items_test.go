@@ -403,7 +403,7 @@ func TestReassignedBucketKeepsItsIdentifier(t *testing.T) {
 	if moved.TeamID != w.ter.ID {
 		t.Fatal("the bucket did not change owner")
 	}
-	cards, _, err := w.BucketIndex(w.ctx, w.sam, w.ter.ID, ScopeOwned, "", 50, false)
+	cards, _, err := w.BucketIndex(w.ctx, w.sam, BucketQuery{TeamID: w.ter.ID, Scope: ScopeOwned})
 	if err != nil {
 		t.Fatal(err)
 	}
