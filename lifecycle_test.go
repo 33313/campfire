@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,6 +55,17 @@ func testServe(t *testing.T, restore bool) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		t.Fatal(res.Status)
+	}
+	for _, path := range []string{"/", "/SOL-42", "/api/instance"} {
+		res, err := client.Get("http://" + listener.Addr().String() + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		policy := "; " + res.Header.Get("Content-Security-Policy") + ";"
+		if !strings.Contains(policy, "; script-src 'self';") || !strings.Contains(policy, "; frame-ancestors 'none';") {
+			t.Fatalf("%s was sent with the policy %q", path, policy)
+		}
 	}
 
 	svc := core.New(db)

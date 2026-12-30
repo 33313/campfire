@@ -536,6 +536,10 @@ and shared installations use the same features, configuration and SQLite storage
 Snapshots can include a separate media directory.
 Deployment is single-node, without failover or rolling upgrades.
 
+Every page MUST have a content security policy that runs only the client's own script files, never
+inline scripts or event handlers, and no response can be shown in a frame. Files that people upload
+are served with a stricter policy that runs no scripts.
+
 The executable defaults to loopback and the operating system's data directory. Other bind
 addresses and data locations require configuration. Document that network filesystems and
 cloud-synchronised folders are unsupported for the live database.
