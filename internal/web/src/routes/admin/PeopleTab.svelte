@@ -111,11 +111,11 @@
 {:else if people.loaded}
   <Section title="Users" sub={accounts}>
     {#snippet children()}
-      <div style="display:flex;align-items:center;gap:8px;margin:10px 0">
+      <div class="settings-people">
         <button class="btn primary small" onclick={newAccount}>New account</button>
         <button class="btn small" onclick={() => showLink("Invitation", api.createInvitation)}>Invitation link</button>
         {#if deactivatedCount}
-          <span style="margin-left:auto;font-size:12px;color:var(--muted)">Show deactivated</span>
+          <span class="settings-deactivated">Show deactivated</span>
           <button class="toggle" class:on={showDeactivated} aria-label="Show deactivated" aria-pressed={showDeactivated}
                   onclick={() => (showDeactivated = !showDeactivated)}><i></i></button>
         {/if}
@@ -124,26 +124,26 @@
         <thead>
           <tr>
             <th>Username</th>
-            <th style="width:180px">Contact</th>
-            <th style="width:140px">Instance role</th>
-            <th style="width:200px">Teams</th>
-            <th style="width:70px">2FA</th>
-            <th style="width:100px">Last login</th>
-            <th style="width:130px"></th>
+            <th class="settings-width-180">Contact</th>
+            <th class="settings-width-140">Instance role</th>
+            <th class="settings-width-200">Teams</th>
+            <th class="settings-width-70">2FA</th>
+            <th class="settings-width-100">Last login</th>
+            <th class="settings-width-130"></th>
           </tr>
         </thead>
         <tbody>
           {#each showDeactivated ? users : activeUsers as u (u.id)}
             <tr>
               <td>
-                <span style="display:flex;align-items:center;gap:8px">
+                <span class="settings-row">
                   <Avatar name={u.username} /><span>{u.username}</span>
                   {#if u.deactivated}<span class="state-badge">deactivated</span>{/if}
                 </span>
               </td>
-              <td class="explain" style="overflow-wrap:anywhere">{u.contact || "no contact"}</td>
+              <td class="settings-contact explain">{u.contact || "no contact"}</td>
               <td>
-                <select class="input" style="height:26px" aria-label="Role for {u.username}"
+                <select class="settings-role input" aria-label="Role for {u.username}"
                         disabled={u.deactivated}
                         value={roleOf(u)} onchange={(e) => setRole(u, e.currentTarget)}>
                   <option value="member">Member</option>
@@ -157,7 +157,7 @@
               </td>
               <td>
                 {#if u.hasTotp}
-                  <span style="display:flex;align-items:center;gap:6px">
+                  <span class="settings-compact">
                     <span class="pip final"></span><span class="explain">on</span>
                   </span>
                 {:else}
@@ -186,13 +186,13 @@
   </Section>
   <Section title="Teams" sub="{teams.length} teams">
     {#snippet children()}
-      <button class="btn primary small" style="margin-bottom:10px"
+      <button class="settings-invite btn primary small"
               onclick={() => newTeam().catch(failure)}>New team</button>
       <table class="table">
         <thead>
           <tr>
-            <th style="width:70px">Code</th><th>Name</th>
-            <th style="width:120px">Status</th><th style="width:120px"></th>
+            <th class="settings-width-70">Code</th><th>Name</th>
+            <th class="settings-width-120">Status</th><th class="settings-width-120"></th>
           </tr>
         </thead>
         <tbody>

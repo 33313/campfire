@@ -201,7 +201,7 @@
 </script>
 
 {#snippet readOnly()}
-  <p class="explain" style="margin-top:12px">Only team administrators can change this.</p>
+  <p class="settings-notice explain">Only team administrators can change this.</p>
 {/snippet}
 
 {#if error}
@@ -214,8 +214,8 @@
     <SettingsRail sections={SECTIONS} active={tab} onpick={(t) => (tab = t)} manage>
       {#snippet children()}
         {#if tab === "states"}
-          <div style="display:flex;align-items:flex-start">
-            <div style="flex:1;min-width:0">
+          <div class="settings-states">
+            <div class="settings-state-list">
               <Section title="Work states"
                        sub="{states.length} states{acting ? ' · drag, or press Alt+↑ or ↓, to reorder' : ''}">
                 {#snippet children()}
@@ -226,11 +226,11 @@
                   <table class="table">
                     <thead>
                       <tr>
-                        {#if acting}<th style="width:30px"></th>{/if}
+                        {#if acting}<th class="settings-width-30"></th>{/if}
                         <th>State</th>
-                        <th style="width:130px">Role</th>
-                        <th style="width:180px">Appears in</th>
-                        {#if acting}<th style="width:90px"></th>{/if}
+                        <th class="settings-width-130">Role</th>
+                        <th class="settings-width-180">Appears in</th>
+                        {#if acting}<th class="settings-width-90"></th>{/if}
                       </tr>
                     </thead>
                     <tbody>
@@ -240,9 +240,9 @@
                             onkeydown={acting ? (e) => reorder(e, s) : null}
                             ondragstart={(e) => { dragged = s; e.dataTransfer.effectAllowed = "move"; }}
                             ondragend={letGo}>
-                          {#if acting}<td style="width:30px;cursor:grab;color:var(--ghost)">≡</td>{/if}
+                          {#if acting}<td class="settings-handle">≡</td>{/if}
                           <td>
-                            <span style="display:flex;align-items:center;gap:8px">
+                            <span class="settings-row">
                               <StatePip role={s.role} /><span>{s.name}</span>
                             </span>
                           </td>
@@ -250,7 +250,7 @@
                           <td class="explain">{appearsIn(s)}</td>
                           {#if acting}
                             <td>
-                              <div style="display:flex;gap:4px;justify-content:flex-end">
+                              <div class="settings-state-actions">
                                 <button class="btn quiet small" title="Edit" onclick={() => editState(s)}>
                                   <Icon body={NAV.pen} size={13} />
                                 </button>
@@ -269,7 +269,7 @@
                   </table>
                   </div>
                   {#if acting}
-                    <button class="btn small" style="margin-top:10px" onclick={() => editState(null)}>
+                    <button class="settings-more btn small" onclick={() => editState(null)}>
                       <Icon body={NAV.plus} size={11} /><span>Add state</span>
                     </button>
                   {:else}
@@ -279,22 +279,22 @@
               </Section>
             </div>
 
-            <aside style="width:280px;flex:0 0 280px;margin:18px 20px 0 0;border:1px solid var(--border);background:var(--surface);padding:14px;display:flex;flex-direction:column;gap:12px">
+            <aside class="settings-state-preview">
               <span class="eyebrow">Result</span>
-              <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="settings-column">
                 <span class="field-label">Board</span>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <div class="settings-choices">
                   {#each board as s}<span class="chip">{s.name}</span>{/each}
                 </div>
               </div>
-              <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="settings-column">
                 <span class="field-label">Backlog</span>
                 <div><span class="chip">{defaultName}</span></div>
               </div>
-              <div style="display:flex;flex-direction:column;gap:6px">
+              <div class="settings-column">
                 <span class="field-label">Off the board</span>
                 <div>
-                  <span class="chip" style="border-style:dashed">
+                  <span class="settings-empty chip">
                     {rejectedName} — hidden; find by filter or link
                   </span>
                 </div>
@@ -308,22 +308,22 @@
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Member</th><th style="width:140px">Role</th>
-                    {#if acting}<th style="width:160px"></th>{/if}
+                    <th>Member</th><th class="settings-width-140">Role</th>
+                    {#if acting}<th class="settings-width-160"></th>{/if}
                   </tr>
                 </thead>
                 <tbody>
                   {#each members as m (m.userId)}
                     <tr>
                       <td>
-                        <span style="display:flex;align-items:center;gap:8px">
+                        <span class="settings-row">
                           <Avatar name={m.username} /><span>{m.username}</span>
                           {#if m.deactivated}<span class="state-badge">deactivated</span>{/if}
                         </span>
                       </td>
                       {#if acting}
                         <td>
-                          <select class="input" style="height:26px" aria-label="Role for {m.username}"
+                          <select class="settings-role input" aria-label="Role for {m.username}"
                                   disabled={m.deactivated}
                                   onchange={(e) => setRole(m, e.currentTarget)}>
                             {#each ["member", "admin"] as r}
@@ -342,7 +342,7 @@
                 </tbody>
               </table>
               {#if acting}
-                <button class="btn small" style="margin-top:10px" onclick={addMember}>Add a member</button>
+                <button class="settings-more btn small" onclick={addMember}>Add a member</button>
               {:else}
                 {@render readOnly()}
               {/if}
@@ -358,14 +358,14 @@
                   <input class="input" bind:value={teamName} />
                 </label>
               {:else}
-                <div class="field" style="margin-bottom:12px">
+                <div class="settings-identity field">
                   <span class="field-label">Name</span>
                   <span>{team.name}</span>
                 </div>
               {/if}
               <div class="field">
                 <span class="field-label">Short code</span>
-                <div style="display:flex;align-items:center;gap:8px">
+                <div class="settings-row">
                   <span class="code-badge">{team.shortCode}</span>
                   <span class="explain">
                     The identifier prefix. It cannot be changed or reused.
@@ -373,7 +373,7 @@
                 </div>
               </div>
               {#if acting}
-                <button class="btn primary" style="margin-top:12px;align-self:flex-start"
+                <button class="settings-save btn primary"
                         onclick={() => guard(async () => {
                           await api.updateTeam(teamId, { name: teamName });
                           await reloadContext(teamId);
