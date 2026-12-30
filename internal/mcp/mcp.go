@@ -188,14 +188,26 @@ func (s *Server) callTool(ctx context.Context, a core.Actor, params json.RawMess
 	where := endpoint + " " + t.Name
 	result, err := t.run(ctx, a, req.Arguments)
 	if err != nil {
-		return toolResult(errorText(core.Report(ctx, where, a, err)), true), nil
+		return toolResult(true, errorText(core.Report(ctx, where, a, err))), nil
+	}
+	n, ok := result.(noted)
+	if ok {
+		result = n.result
 	}
 	body, err := withoutAvatars(result)
 	if err != nil {
 		core.Report(ctx, where, a, err)
 		return nil, &rpcError{codeInternal, "the result could not be encoded"}
 	}
-	return toolResult(string(body), false), nil
+	if ok {
+		return toolResult(false, string(body), n.note), nil
+	}
+	return toolResult(false, string(body)), nil
+}
+
+type noted struct {
+	result any
+	note   string
 }
 
 func (t tool) run(ctx context.Context, a core.Actor, args json.RawMessage) (result any, err error) {
@@ -240,11 +252,12 @@ func dropAvatars(v any) {
 	}
 }
 
-func toolResult(text string, isError bool) map[string]any {
-	return map[string]any{
-		"content": []map[string]any{{"type": "text", "text": text}},
-		"isError": isError,
+func toolResult(isError bool, texts ...string) map[string]any {
+	content := make([]map[string]any, 0, len(texts))
+	for _, text := range texts {
+		content = append(content, map[string]any{"type": "text", "text": text})
 	}
+	return map[string]any{"content": content, "isError": isError}
 }
 
 func errorText(e *core.Error) string {

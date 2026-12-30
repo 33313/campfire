@@ -391,6 +391,8 @@ tokens.
 
 - `update_item` takes the `version` the agent read. If someone has changed the item since, the edit is
   refused instead of overwriting theirs.
+- `list_comments` returns 50 comments at a time and says when there are more. With `newest` it starts
+  from the latest.
 - `get_log` with `after` returns everything since the last change the agent saw, oldest first.
 - Each tool says whether it only reads or can replace or remove something, so your client can ask you
   first.
