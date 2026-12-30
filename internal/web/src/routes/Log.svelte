@@ -1,14 +1,19 @@
 <script>
 
+  import { untrack } from "svelte";
+
   import { api } from "../lib/api.js";
   import { app } from "../lib/state.svelte.js";
+  import { latest } from "../lib/latest.js";
+  import { createPager } from "../lib/pages.js";
+  import { everyRow, saveFile } from "../lib/log-export.js";
   import { onNotify } from "../lib/stream.svelte.js";
-  import { openModal, failure } from "../lib/ui.svelte.js";
+  import { openModal, failure, toast } from "../lib/ui.svelte.js";
   import { copy } from "../lib/clipboard.js";
   import { userOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
-  import { stamp } from "../lib/format.js";
+  import { plural, stamp } from "../lib/format.js";
   import { NAV } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -36,50 +41,70 @@
   let paged = $state(false);
 
   const LIMIT = 60;
+  const EXPORT_LIMIT = 200;
+  const MOST_COPIED = 5000;
 
-  function params() {
-    const p = { limit: LIMIT };
-    if (scope === "team" && team) p.team = team.id;
-    if (agentOnly) p.agent = 1;
-    if (actorId) p.actor = actorId;
-    if (fieldFilter) p.field = fieldFilter;
-    if (itemFilter) p.item = itemFilter.id;
-    return p;
-  }
+  let teamId = $derived((scope === "team" && app.team?.id) || 0);
+  let filters = $derived({
+    ...(teamId && { team: teamId }),
+    ...(agentOnly && { agent: 1 }),
+    ...(actorId && { actor: actorId }),
+    ...(fieldFilter && { field: fieldFilter }),
+    ...(itemFilter && { item: itemFilter.id }),
+  });
 
-  async function load(before = 0) {
-    try {
-      const page = await api.getLog({ ...params(), before });
-      events = before ? events.concat(page.events || []) : page.events || [];
-      cursor = page.cursor || 0;
-      paged = !!before;
-      stale = false;
-      error = null;
-    } catch (err) {
-      if (before) failure(err); else error = err;
+  const ask = latest();
+  let answered = null;
+  const pager = createPager(() => load());
+  const load = () => pager.during(async () => {
+    const asked = filters;
+    const res = await ask((signal) => api.getLog({ ...asked, limit: LIMIT, before: 0 }, signal));
+    if (res.superseded) return;
+    if (res.error) {
+      if (answered === asked) failure(res.error); else error = res.error;
+      return;
     }
+    answered = asked;
+    events = res.value.events;
+    cursor = res.value.cursor || 0;
+    paged = false;
+    stale = false;
+    error = null;
+  });
+
+  async function loadOlder() {
+    try {
+      const page = await pager.next(() => cursor && api.getLog({ ...filters, limit: LIMIT, before: cursor }));
+      if (!page) return;
+      events = events.concat(page.events);
+      cursor = page.cursor || 0;
+      paged = true;
+    } catch (err) { failure(err); }
   }
 
-  load();
+  $effect(() => { if (filters) untrack(load); });
   ensure("bucket");
-  $effect(() => onNotify(() => (paged ? (stale = true) : load())));
+  $effect(() => onNotify(() => (paged ? (stale = true) : load()), (n) => !!n.seq
+    && (!teamId || n.teamId === teamId)
+    && (!fieldFilter || n.field === fieldFilter)
+    && (!itemFilter || n.identifier === itemFilter.identifier)));
 
   async function pickActor() {
-    if (actorId) { actorId = 0; return load(); }
+    if (actorId) { actorId = 0; return; }
     const picked = await openModal(PickDialog, { title: "Actor", options: userOptions() });
-    if (picked) { actorId = picked; load(); }
+    if (picked) actorId = picked;
   }
 
   async function pickField() {
-    if (fieldFilter) { fieldFilter = ""; return load(); }
+    if (fieldFilter) { fieldFilter = ""; return; }
     const picked = await openModal(PickDialog, {
       title: "Field", options: FIELDS.map((f) => ({ value: f, label: f })),
     });
-    if (picked) { fieldFilter = picked; load(); }
+    if (picked) fieldFilter = picked;
   }
 
   async function pickItem() {
-    if (itemFilter) { itemFilter = null; return load(); }
+    if (itemFilter) { itemFilter = null; return; }
     const res = await openModal(FormDialog, {
       title: "Item", action: "Filter",
       fields: [{ name: "identifier", label: "Item", placeholder: "SOL-42" }],
@@ -88,25 +113,44 @@
     try {
       const it = await api.lookupItem(res.identifier.trim());
       itemFilter = { id: it.id, identifier: it.identifier };
-      load();
     } catch (err) { failure(err); }
   }
 
-  function exportRows() {
-    copy(events.map((e) => [e.seq, e.at, e.actorName,
-      e.itemIdentifier, e.field, e.oldValue, e.newValue, e.teamShortCode].join("\t")).join("\n"),
-      `${events.length} rows copied`);
+  let exporting = $state(false);
+  let exported = $state(0);
+  const leaving = new AbortController();
+  $effect(() => () => leaving.abort());
+
+  async function exportRows() {
+    const asked = filters;
+    exporting = true;
+    exported = 0;
+    try {
+      const rows = await everyRow(
+        (before) => api.getLog({ ...asked, limit: EXPORT_LIMIT, before }, leaving.signal),
+        (count) => { exported = count; });
+      const count = plural(rows.length, "row");
+      if (rows.length <= MOST_COPIED) await copy(rows.join("\n"), `${count} copied`);
+      else {
+        saveFile("campfire-log.tsv", rows);
+        toast(`${count} saved as campfire-log.tsv`);
+      }
+    } catch (err) {
+      if (!leaving.signal.aborted) failure(`The export stopped, so nothing was copied or saved: ${err.message}`);
+    } finally { exporting = false; }
   }
 
 </script>
 
 {#if error}
-  <ErrorPanel {error} retry={() => load()} />
+  <ErrorPanel {error} retry={load} />
 {:else}
   <ScreenHeader title="Log" sub="newest first">
     {#snippet right()}
-      <button class="btn small" onclick={exportRows}>
-        <Icon body={NAV.export} size={13} /><span>Export</span>
+      <button class="btn small" disabled={exporting} onclick={exportRows}
+              title="Copies every row that matches the filters, or saves a file when there are more than {MOST_COPIED.toLocaleString()}">
+        <Icon body={NAV.export} size={13} />
+        <span>{exporting ? `Exporting… ${exported.toLocaleString()}` : "Export"}</span>
       </button>
     {/snippet}
   </ScreenHeader>
@@ -115,11 +159,11 @@
     <span class="eyebrow">Scope</span>
     {#if team}
       <button class="chip" class:on={scope === "team"}
-              onclick={() => { scope = "team"; load(); }}>Current team</button>
+              onclick={() => (scope = "team")}>Current team</button>
     {/if}
     {#if app.user.isAdmin}
       <button class="chip" class:on={scope === "instance"}
-              onclick={() => { scope = "instance"; load(); }}>All teams</button>
+              onclick={() => (scope = "instance")}>All teams</button>
     {/if}
     <span class="rule-v"></span>
     <button class="chip" class:on={!!actorId} onclick={pickActor}>
@@ -134,7 +178,7 @@
       <span>{itemFilter ? itemFilter.identifier : "Item"}</span>
       <Icon body={itemFilter ? NAV.close : NAV.chevron} size={10} />
     </button>
-    <button class="chip" class:on={agentOnly} onclick={() => { agentOnly = !agentOnly; load(); }}>
+    <button class="chip" class:on={agentOnly} onclick={() => (agentOnly = !agentOnly)}>
       <Icon body={NAV.agent} size={11} /><span>Agent</span>
     </button>
     <div class="right"><LiveIndicator /></div>
@@ -142,7 +186,7 @@
 
   <div class="body">
     {#if stale}
-      <LoadOlder label="New activity — refresh" onclick={() => load()} />
+      <LoadOlder label="New activity — refresh" onclick={load} />
     {/if}
     <table class="table">
       <thead>
@@ -187,7 +231,7 @@
       </tbody>
     </table>
     {#if cursor}
-      <LoadOlder label="Load older" onclick={() => load(cursor)} />
+      <LoadOlder label="Load older" onclick={loadOlder} />
     {:else}
       <div style="padding:14px 20px"><span class="explain">End of the log.</span></div>
     {/if}

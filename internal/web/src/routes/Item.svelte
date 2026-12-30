@@ -16,6 +16,7 @@
   import MediaButton from "../components/MediaButton.svelte";
   import { cloneItem } from "../lib/create.js";
   import { fetchActivity, loadOlder, older } from "../lib/activity.js";
+  import { latest } from "../lib/latest.js";
   import { createPager } from "../lib/pages.js";
   import { holding } from "../lib/hold.js";
   import { NAV, PRIORITY } from "../lib/icons.js";
@@ -71,22 +72,19 @@
 
   const pager = createPager(() => load());
   const load = () => pager.during(reload);
-  let reloads = 0;
+  const ask = latest();
 
   async function reload() {
-    const mine = ++reloads;
-    try {
+    const res = await ask(async (signal) => {
       const fresh = await fetchItem();
-      if (mine !== reloads) return;
+      if (signal.aborted) return;
       if (bucketId) { navigate(`/${fresh.identifier}`, true); return; }
       item = fresh;
-      const rest = await Promise.all(fetchRest(item, activity));
-      if (mine !== reloads) return;
-      show(rest);
-      error = null;
-    } catch (err) {
-      if (mine === reloads) error = err;
-    }
+      return Promise.all(fetchRest(item, activity));
+    });
+    if (res.superseded) return;
+    error = res.error || null;
+    if (res.value) show(res.value);
   }
 
   let activityPart = $state();

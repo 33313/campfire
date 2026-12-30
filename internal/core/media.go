@@ -194,7 +194,7 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 			return out, err
 		}
 		if m.ItemID == 0 && item != 0 {
-			ident, err := store.IdentifierOf(ctx, tx, item)
+			ident, _, err := store.IdentifiersOf(ctx, tx, item)
 			if err != nil {
 				return out, err
 			}

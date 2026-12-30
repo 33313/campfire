@@ -280,7 +280,8 @@ or starts a new item in the current team. Use the arrow keys to choose a result 
 
 **Log** in the sidebar lists every change in your team, newest first: who changed which field, from
 what to what. The *Agent*, *Field* and *Item* chips narrow it. An item's own changes are on its
-*History* tab.
+*History* tab. **Export** copies every row that matches the filters as tab-separated text, or saves
+`campfire-log.tsv` when there are more than 5,000.
 
 The board updates live as others work. The flame at the top of the sidebar shows the connection: lit
 while connected, dimming while disconnected. After a disconnect the board catches up on its own.
