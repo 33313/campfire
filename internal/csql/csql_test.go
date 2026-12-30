@@ -1,6 +1,7 @@
 package csql
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -16,13 +17,18 @@ func TestCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Q, Out, Err string
-		Span        []int
+		Q, Out, Err, Fill, FillOut string
+		Times                      int
+		Span                       []int
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range cases {
+		if c.Times > 0 {
+			c.Q = strings.Replace(c.Q, "{}", strings.Repeat(c.Fill, c.Times), 1)
+			c.Out = strings.Replace(c.Out, "{}", strings.Repeat(cmp.Or(c.FillOut, c.Fill), c.Times), 1)
+		}
 		n, err := Parse(c.Q)
 		if c.Err == "" {
 			if err != nil {

@@ -35,8 +35,8 @@ func matchScore(identifier, title, description, query string) int64 {
 func init() {
 	sqlite.MustRegisterDeterministicScalarFunction("campfire_suggestion_score", 4,
 		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-			return matchScore(strings.ToLower(args[0].(string)), strings.ToLower(args[1].(string)),
-				strings.ToLower(args[2].(string)), args[3].(string)), nil
+			return matchScore(foldText(args[0].(string)), foldText(args[1].(string)),
+				foldText(args[2].(string)), foldText(args[3].(string))), nil
 		})
 }
 

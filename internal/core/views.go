@@ -39,7 +39,7 @@ func (s *Service) SuggestItems(ctx context.Context, a Actor, query string, teamI
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
-	query = strings.ToLower(strings.TrimSpace(query))
+	query = strings.TrimSpace(query)
 	if query == "" || len(query) > 1024 {
 		return []store.Item{}, nil
 	}

@@ -224,7 +224,9 @@ The search box in the header is a shortcut for `text ~`, with matches shown as y
 - Quote values with spaces: `state = "In Review"`. Field names and keywords ignore case.
 - Days are whole days in your time zone. `created >= -7d` is the last seven days and today. A
   relative day stays relative in a saved view.
+- `text` ignores case in every language.
 - `#12` refers to a label, user, bucket, team or state by its ID.
+- A query has at most 1,000 conditions, counting each value in a list.
 
 ### Examples
 
