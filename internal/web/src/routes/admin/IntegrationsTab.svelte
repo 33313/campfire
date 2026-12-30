@@ -106,11 +106,12 @@
   }
 
   async function newToken(f) {
-    const res = await openModal(FormDialog, {
+    const done = await openModal(FormDialog, {
       title: `New token for ${f.url}`, action: "Replace",
       fields: [{ name: "token", label: "Access token", type: "password", explain: FORGES[f.kind].token }],
+      submit: ({ token }) => api.setForgeToken(f.id, token),
     });
-    if (res) changeForge(() => api.setForgeToken(f.id, res.token));
+    if (done) await connections.refresh();
   }
 
   async function removeForge(f) {

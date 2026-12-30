@@ -5,7 +5,7 @@ import { openModal } from "./ui.svelte.js";
 import FormDialog from "../dialogs/FormDialog.svelte";
 
 export async function newTeam() {
-  const res = await openModal(FormDialog, {
+  const team = await openModal(FormDialog, {
     title: "New team",
     action: "Create",
     fields: [
@@ -13,9 +13,9 @@ export async function newTeam() {
       { name: "shortCode", label: "Short code", placeholder: "SOL", maxlength: 8 },
     ],
     explain: "The prefix of every identifier. It cannot be changed or reused.",
+    submit: ({ name, shortCode }) => api.createTeam(name, shortCode),
   });
-  if (!res) return null;
-  const team = await api.createTeam(res.name, res.shortCode);
+  if (!team) return null;
   await reloadContext(team.id);
   navigate(`/t/${team.id}/board`);
   return team;

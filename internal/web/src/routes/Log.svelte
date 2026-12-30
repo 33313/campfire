@@ -106,15 +106,15 @@
 
   async function pickItem() {
     if (itemFilter) { itemFilter = null; return; }
-    const res = await openModal(FormDialog, {
+    const found = await openModal(FormDialog, {
       title: "Item", action: "Filter",
       fields: [{ name: "identifier", label: "Item", placeholder: "SOL-42" }],
+      submit: async ({ identifier }) => {
+        if (!identifier.trim()) throw new Error("Enter an identifier, such as SOL-42.");
+        return api.lookupItem(identifier.trim());
+      },
     });
-    if (!res?.identifier.trim()) return;
-    try {
-      const it = await api.lookupItem(res.identifier.trim());
-      itemFilter = { id: it.id, identifier: it.identifier };
-    } catch (err) { failure(err); }
+    if (found) itemFilter = { id: found.id, identifier: found.identifier };
   }
 
   let exporting = $state(false);
