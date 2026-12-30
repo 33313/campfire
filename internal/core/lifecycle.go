@@ -90,7 +90,8 @@ func (s *Service) RankItem(ctx context.Context, a Actor, itemID, stateID, afterI
 		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
 			return err
 		}
-		if stateID != 0 && stateID != it.StateID {
+		moved := stateID != 0 && stateID != it.StateID
+		if moved {
 			if err := s.moveItem(ctx, t, &it, stateID, "", ""); err != nil {
 				return err
 			}
@@ -108,6 +109,12 @@ func (s *Service) RankItem(ctx context.Context, a Actor, itemID, stateID, afterI
 				return err
 			}
 			if err := store.UpdateItem(ctx, t.Tx, &it); err != nil {
+				return err
+			}
+		}
+		if !moved {
+			if err := t.log(ctx, store.Event{Kind: store.EvItemReordered, Entity: "item", EntityID: it.ID,
+				ItemID: it.ID, TeamID: it.TeamID, ItemVersion: it.Version}); err != nil {
 				return err
 			}
 		}

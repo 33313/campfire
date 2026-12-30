@@ -117,6 +117,39 @@ func TestRankingOrdersAColumn(t *testing.T) {
 	_ = b
 }
 
+func TestANewOrderIsAnnouncedButNotLogged(t *testing.T) {
+	w := newWorld(t)
+	a := w.ticket(w.sol, w.marta, "a")
+	b := w.ticket(w.sol, w.marta, "b")
+	before, err := w.LatestSeq(w.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.events = nil
+	ranked, err := w.RankItem(w.ctx, w.marta, b.ID, 0, 0, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w.events) != 1 {
+		t.Fatalf("announced %+v", w.events)
+	}
+	if e := w.events[0]; e.Kind != store.EvItemReordered || e.Seq != 0 || e.ItemIdentifier != b.Identifier ||
+		e.TeamID != w.sol.ID || e.ItemVersion != ranked.Version {
+		t.Fatalf("announced %+v", e)
+	}
+	if after, _ := w.LatestSeq(w.ctx); after != before {
+		t.Fatal("a new order was written to the log")
+	}
+
+	w.events = nil
+	if _, err := w.RankItem(w.ctx, w.marta, b.ID, w.state(w.sol, store.RoleAccepted).ID, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.events) != 1 || w.events[0].Kind != store.EvItemStateChanged {
+		t.Fatalf("a move to another column announced %+v", w.events)
+	}
+}
+
 func TestRankingCanAlsoMoveBetweenColumns(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "a")

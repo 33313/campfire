@@ -47,7 +47,7 @@
     shown,
   });
   let board = $derived(list.data);
-  $effect(() => onNotify(list.refresh, list.touched));
+  $effect(() => onNotify(list.refresh, list.touched, { reorders: list.reordered }));
   $effect(() => clearAway(() => { if (!drag.held) list.selected = []; }));
 
   let landing = $state([]);
@@ -206,15 +206,15 @@
     if (target) {
       landing = ids;
       let { stateId, after, before } = target;
-      try {
-        before ||= await follower(stateId, after, ids);
-        for (const id of ids) {
-          await api.rankItem(id, stateId, after, before);
-          after = id;
-        }
-      } catch (err) { failure(err); }
-      landed = { stateId, ids };
-      await list.load();
+      await list.rearrange(async () => {
+        try {
+          before ||= await follower(stateId, after, ids);
+          for (const id of ids) {
+            await api.rankItem(id, stateId, after, before);
+            after = id;
+          }
+        } finally { landed = { stateId, ids }; }
+      });
       landed = null;
       await tick();
     }

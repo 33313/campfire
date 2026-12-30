@@ -50,7 +50,7 @@ func (t *wtx) log(ctx context.Context, e store.Event) error {
 			e.ItemIdentifier = identifier
 		}
 	}
-	if e.Kind == store.EvPullRequestChanged {
+	if e.LiveOnly() {
 		t.pending = append(t.pending, e)
 		return nil
 	}
