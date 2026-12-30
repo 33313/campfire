@@ -13,7 +13,7 @@
   import { FIND, everyUserOption } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
-  import { plural, stamp } from "../lib/format.js";
+  import { plural, when } from "../lib/format.js";
   import { NAV } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -185,7 +185,7 @@
     <table class="table">
       <thead>
         <tr>
-          <th style="width:110px">When</th>
+          <th style="width:145px">When</th>
           <th style="width:160px">Actor</th>
           <th style="width:90px">Item</th>
           <th style="width:110px">Field</th>
@@ -195,7 +195,7 @@
       <tbody>
         {#each events as e (e.seq)}
           <tr>
-            <td class="num">{stamp(e.at)}</td>
+            <td class="num">{when(e.at, true)}</td>
             <td>
               <span style="display:flex;align-items:center;gap:6px">
                 <Avatar name={e.actorName} />

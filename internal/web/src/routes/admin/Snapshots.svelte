@@ -4,7 +4,7 @@
   import { confirmed } from "../../lib/confirm.js";
   import { closeStream, openStream } from "../../lib/stream.svelte.js";
   import { failure, toast } from "../../lib/ui.svelte.js";
-  import { plural } from "../../lib/format.js";
+  import { plural, when } from "../../lib/format.js";
 
   let { snapshots, reload, restoring = $bindable("") } = $props();
   let checks = $state({});
@@ -12,7 +12,7 @@
   let restored = $state(false);
   let uncertain = $state(false);
   const name = (s) => s.path.split(/[\\/]/).pop();
-  const taken = (s) => new Date(s.taken).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" });
+  const taken = (s) => when(Date.parse(s.taken) * 1000, true);
   const interval = (value) => value.replace(/^(\d+)([hm])$/, (_, n, unit) =>
     plural(Number(n), unit === "h" ? "hour" : "minute"));
 

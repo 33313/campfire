@@ -1,5 +1,6 @@
 import { app } from "./state.svelte.js";
 import { lists } from "./catalog.svelte.js";
+import { whenDay } from "./format.js";
 
 const DESCRIBE = {
   "comment.created": "added a comment", "comment.updated": "edited a comment",
@@ -29,6 +30,7 @@ function eventValue(e, raw) {
     const b = lists.buckets?.find((x) => String(x.id) === raw);
     return b ? `${b.identifier} ${b.title}` : raw;
   }
+  if (e.field === "plannedEnd") return whenDay(raw);
   return raw;
 }
 
