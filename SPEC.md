@@ -554,7 +554,8 @@ cloud-synchronised folders are unsupported for the live database.
   restored database separately, keep the previous database and restart the service. Invalidate
   browser sessions, one-time links and agent tokens on browser restore.
 - Provide a restore command for snapshots and replicas. Exercise restore in continuous integration.
-- Check integrity at startup and periodically. Refuse startup on corruption. Report recovery
+- Check the integrity of records at startup and periodically. Refuse startup on corruption. Read
+  uploads periodically in parts of a fixed size, so no check grows with them. Report recovery
   instructions with the latest snapshot when available.
 
 ## 14. Agent interface (MCP)

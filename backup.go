@@ -55,8 +55,10 @@ func startReplica(cfg config.Config, db *store.DB) (func(), error) {
 }
 
 func startIntegrityChecks(cfg config.Config, db *store.DB) func() {
-	return startPeriodic(time.Hour, func(context.Context) {
-		if err := db.CheckIntegrity(); err != nil {
+	media := db.ScanMedia()
+	return startPeriodic(time.Hour, func(ctx context.Context) {
+		err := errors.Join(db.CheckRecords(ctx), media.Next(ctx))
+		if err != nil && ctx.Err() == nil {
 			log.Printf("INTEGRITY: %v", withRecoveryAdvice(cfg, err))
 		}
 	})
@@ -231,7 +233,7 @@ func stageSnapshot(cfg config.Config, path string, expected []int64) error {
 		_, err = db.W.Exec("DELETE FROM sessions; DELETE FROM one_time_links; UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL", store.Now())
 	}
 	if err == nil {
-		err = db.CheckIntegrity()
+		err = db.CheckIntegrity(context.Background())
 	}
 	return errors.Join(err, db.Close())
 }
