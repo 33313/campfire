@@ -179,7 +179,7 @@ func TestBucketIndexScopes(t *testing.T) {
 	}
 
 	names := func(scope string) map[string]bool {
-		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, scope, "", 50, false)
+		cards, _, err := w.BucketIndex(w.ctx, w.marta, BucketQuery{TeamID: w.sol.ID, Scope: scope})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,7 +217,7 @@ func TestBucketContentsAreGroupedByOwningTeam(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	groups, err := w.BucketContents(w.ctx, w.marta, bucket.ID)
+	groups, err := w.BucketContents(w.ctx, w.marta, bucket.ID, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,7 +575,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 
 	sorted := func(out []string) string { sort.Strings(out); return strings.Join(out, ", ") }
 	index := func(all bool) string {
-		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, ScopeOwned, "", 50, all)
+		cards, _, err := w.BucketIndex(w.ctx, w.marta, BucketQuery{TeamID: w.sol.ID, Scope: ScopeOwned, All: all})
 		if err != nil {
 			t.Fatal(err)
 		}

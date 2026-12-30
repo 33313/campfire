@@ -162,6 +162,7 @@ func filterFrom(r *http.Request) core.Filter {
 		TZ:      r.URL.Query().Get("tz"),
 
 		HideDoneBuckets: queryBool(r, "hideDoneBuckets"),
+		NoDescriptions:  true,
 		Loaded:          loadedFrom(r),
 	}
 }
@@ -248,8 +249,9 @@ func (s *Server) bucketIndex(w http.ResponseWriter, r *http.Request, a core.Acto
 	if scope == "" {
 		scope = core.ScopeParticipation
 	}
-	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, queryInt(r, "team"), scope,
-		r.URL.Query().Get("cursor"), int(queryInt(r, "limit")), queryBool(r, "all"))
+	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, core.BucketQuery{
+		TeamID: queryInt(r, "team"), Scope: scope, Cursor: r.URL.Query().Get("cursor"),
+		Limit: int(queryInt(r, "limit")), All: queryBool(r, "all"), NoDescriptions: true})
 	if err != nil {
 		return nil, err
 	}

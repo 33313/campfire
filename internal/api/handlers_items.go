@@ -145,7 +145,7 @@ func (s *Server) bucketContents(w http.ResponseWriter, r *http.Request, a core.A
 	if err != nil {
 		return nil, err
 	}
-	return s.svc.BucketContents(r.Context(), a, id)
+	return s.svc.BucketContents(r.Context(), a, id, false)
 }
 
 func (s *Server) addLabel(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

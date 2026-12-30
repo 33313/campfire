@@ -24,6 +24,7 @@ type Filter struct {
 	ViewIDs         []int64 `json:"viewIds,omitempty"`
 	TZ              string  `json:"tz,omitempty"`
 	HideDoneBuckets bool    `json:"-"`
+	NoDescriptions  bool    `json:"-"`
 
 	Loaded map[int64]Loaded `json:"-"`
 }
@@ -43,7 +44,7 @@ func (s *Service) SuggestItems(ctx context.Context, a Actor, query string, teamI
 	if query == "" || len(query) > 1024 {
 		return []store.Item{}, nil
 	}
-	f := store.ItemFilter{BucketsDoneSince: s.Clock() - DoneFor}
+	f := store.ItemFilter{BucketsDoneSince: s.Clock() - DoneFor, NoDescriptions: true}
 	if teamID != 0 {
 		f.TeamIDs = []int64{teamID}
 	}
@@ -198,25 +199,34 @@ const (
 	ScopeInstance      = "instance"
 )
 
+type BucketQuery struct {
+	TeamID         int64
+	Scope          string
+	Cursor         string
+	Limit          int
+	All            bool
+	NoDescriptions bool
+}
+
 type BucketCard struct {
 	store.Item
 	Progress Progress `json:"progress"`
 }
 
-func (s *Service) BucketIndex(ctx context.Context, a Actor, teamID int64, scope, cursor string, limit int, all bool) ([]BucketCard, string, error) {
+func (s *Service) BucketIndex(ctx context.Context, a Actor, in BucketQuery) ([]BucketCard, string, error) {
 	if err := requireUser(a); err != nil {
 		return nil, "", err
 	}
-	f := store.ItemFilter{Kind: store.KindBucket}
-	if !all {
+	f := store.ItemFilter{Kind: store.KindBucket, NoDescriptions: in.NoDescriptions}
+	if !in.All {
 		f.BucketsDoneSince = s.Clock() - DoneFor
 	}
-	switch scope {
+	switch in.Scope {
 	case ScopeInstance:
 	case ScopeOwned:
-		f.TeamIDs = []int64{teamID}
+		f.TeamIDs = []int64{in.TeamID}
 	default:
-		ids, err := s.participatingBuckets(ctx, teamID)
+		ids, err := s.participatingBuckets(ctx, in.TeamID)
 		if err != nil {
 			return nil, "", err
 		}
@@ -225,7 +235,7 @@ func (s *Service) BucketIndex(ctx context.Context, a Actor, teamID int64, scope,
 		}
 		f.IDs = ids
 	}
-	items, next, err := store.ListItems(ctx, s.DB.R, f, cursor, clampLimit(limit))
+	items, next, err := store.ListItems(ctx, s.DB.R, f, in.Cursor, clampLimit(in.Limit))
 	if err != nil {
 		return nil, "", mapErr(err)
 	}
@@ -284,12 +294,12 @@ type TeamGroup struct {
 	Items []store.Item `json:"items"`
 }
 
-func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64) ([]TeamGroup, error) {
+func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64, descriptions bool) ([]TeamGroup, error) {
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
 	items, _, err := store.ListItems(ctx, s.DB.R,
-		store.ItemFilter{BucketIDs: []int64{bucketID}}, "", 500)
+		store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions}, "", 500)
 	if err != nil {
 		return nil, mapErr(err)
 	}

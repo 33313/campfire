@@ -210,6 +210,42 @@ func TestEndToEndOverHTTP(t *testing.T) {
 	}
 }
 
+func TestListsLeaveOutDescriptions(t *testing.T) {
+	c, _, _ := newTestServer(t)
+	account := map[string]string{"username": "root", "password": "correct horse battery"}
+	c.must("POST", "/api/instance/bootstrap", account)
+	c.must("POST", "/api/auth/signin", account)
+	team := id(c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})["id"])
+	create := func(fields map[string]any) int64 {
+		fields["teamId"], fields["description"] = team, "Bleed the radiators first."
+		return id(c.must("POST", "/api/items", fields)["id"])
+	}
+	bucket := create(map[string]any{"kind": "bucket", "title": "Heating", "icon": "flame"})
+	ticket := create(map[string]any{"kind": "ticket", "title": "Boiler", "bucketId": bucket})
+	carded := create(map[string]any{"kind": "ticket", "title": "Pump", "bucketId": bucket, "accepted": true})
+	states := c.must("GET", fmt.Sprintf("/api/teams/%d/states", team), nil)["list"].([]any)
+
+	for path, holds := range map[string]string{
+		fmt.Sprintf("/api/teams/%d/backlog", team):                                        "Boiler",
+		fmt.Sprintf("/api/teams/%d/board", team):                                          "Pump",
+		fmt.Sprintf("/api/teams/%d/board/%d", team, id(states[1].(map[string]any)["id"])): "Pump",
+		fmt.Sprintf("/api/buckets?team=%d", team):                                         "Heating",
+		fmt.Sprintf("/api/items/%d/contents", bucket):                                     "Boiler",
+		"/api/items?csql=" + url.QueryEscape("text ~ radiators"):                          "Boiler",
+		fmt.Sprintf("/api/items/suggestions?team=%d&q=radiators", team):                   "Boiler",
+	} {
+		raw, _ := json.Marshal(c.must("GET", path, nil))
+		if !strings.Contains(string(raw), holds) || strings.Contains(string(raw), "radiators") {
+			t.Errorf("GET %s returned %s", path, raw)
+		}
+	}
+	for _, item := range []int64{bucket, ticket, carded} {
+		if got := c.must("GET", fmt.Sprintf("/api/items/%d", item), nil); got["description"] != "Bleed the radiators first." {
+			t.Errorf("item %d has the description %q", item, got["description"])
+		}
+	}
+}
+
 func TestCrossOriginWritesAreRefused(t *testing.T) {
 	c, _, _ := newTestServer(t)
 	req, _ := http.NewRequest("POST", c.base+"/api/instance/bootstrap",
