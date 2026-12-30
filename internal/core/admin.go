@@ -89,6 +89,11 @@ func (s *Service) CreatePasswordReset(ctx context.Context, a Actor, userID int64
 func (s *Service) oneTimeLink(ctx context.Context, a Actor, kind string, userID int64, username string) (*Invitation, error) {
 	var out *Invitation
 	err := s.write(ctx, a, func(t *wtx) error {
+		if userID != 0 {
+			if _, err := activeUser(ctx, t.Tx, userID); err != nil {
+				return err
+			}
+		}
 		token, hash, err := auth.NewToken()
 		if err != nil {
 			return err
@@ -295,6 +300,9 @@ func (s *Service) SetUserAdmin(ctx context.Context, a Actor, userID int64, isAdm
 			return err
 		}
 		if err := store.SetAdmin(ctx, t.Tx, userID, isAdmin); err != nil {
+			return err
+		}
+		if err := requireAdminLeft(ctx, t); err != nil {
 			return err
 		}
 		return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",

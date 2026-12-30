@@ -118,6 +118,13 @@ end the user's browser sessions and reset links: a link alone would be enough to
 account without 2FA. Record every reset in the audit log, with the administrator as actor or as done
 from the command line.
 
+Instance administrators can deactivate any account but their own, and reactivate it. Deactivating
+MUST end the account's sessions, revoke its agent tokens, and delete the invitations and reset links
+it created or was sent, in one transaction. Every later write by that user is refused. Their work,
+history, assignments and team membership stay visible. A deactivated user can't be assigned to
+another item, added to a team or sent a reset link. Reactivating restores neither tokens nor links.
+There MUST always be an active instance administrator. Accounts can't be deleted.
+
 Everything that checks or sets a password shares one limit on how many are hashed at once. The rest
 wait their turn for up to 5 seconds, shared fairly between network addresses, and are then asked to
 try again. Known and unknown usernames MUST get the same treatment. Hashing happens outside write

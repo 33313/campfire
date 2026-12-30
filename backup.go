@@ -225,10 +225,9 @@ func stageSnapshot(ctx context.Context, cfg config.Config, a core.Actor, path st
 	if err != nil {
 		return err
 	}
-	var admins int
-	err = db.R.QueryRow("SELECT count(*) FROM users WHERE is_admin = 1").Scan(&admins)
+	admins, err := store.CountActiveAdmins(ctx, db.R)
 	if err == nil && admins == 0 {
-		err = errors.New("the snapshot has no administrator account")
+		err = errors.New("the snapshot has no active administrator account")
 	}
 	if err == nil {
 		_, err = db.W.Exec("DELETE FROM sessions; DELETE FROM one_time_links; UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL", store.Now())

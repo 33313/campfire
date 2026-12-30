@@ -82,7 +82,7 @@
   <ErrorPanel {error} retry={load} />
 {:else if user}
   <ScreenHeader title={user.username}
-                sub={user.isAdmin ? "Instance administrator" : "Member"}>
+                sub={user.deactivated ? "Deactivated" : user.isAdmin ? "Instance administrator" : "Member"}>
     {#snippet right()}
       {#if isMe && editing}
         <button class="btn" onclick={() => (editing = false)}>Cancel</button>

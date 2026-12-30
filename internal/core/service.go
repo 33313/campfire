@@ -75,6 +75,13 @@ func (s *Service) write(ctx context.Context, a Actor, fn func(*wtx) error) error
 	err := s.DB.Write(ctx, func(tx *sql.Tx) error {
 		t.Tx = tx
 		t.pending = t.pending[:0]
+		if a.authenticated() {
+			if active, err := store.IsActive(ctx, tx, a.UserID); err != nil {
+				return err
+			} else if !active {
+				return errSignedOut
+			}
+		}
 		return fn(t)
 	})
 	if err != nil {

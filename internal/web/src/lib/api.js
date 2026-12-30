@@ -146,7 +146,7 @@ export const api = {
 
   listUsers: (after = 0, limit = 200) => get(`/api/users?after=${after}&limit=${limit}`),
   createUser: (body) => post("/api/users", body),
-  updateUser: (id, isAdmin) => patch(`/api/users/${id}`, { isAdmin }),
+  updateUser: (id, body) => patch(`/api/users/${id}`, body),
   createPasswordReset: (id) => post(`/api/users/${id}/reset`),
   updateProfile: (email, avatar, bio) => patch("/api/profile", { email, avatar, bio }),
   getProfile: (username) => get(`/api/users/${encodeURIComponent(username)}/profile`),

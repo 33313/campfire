@@ -52,6 +52,7 @@ type User struct {
 	Bio         string            `json:"bio,omitempty"`
 	IsAdmin     bool              `json:"isAdmin"`
 	HasTOTP     bool              `json:"hasTotp"`
+	Deactivated bool              `json:"deactivated,omitempty"`
 	Teams       []store.TeamBadge `json:"teams,omitempty"`
 	LastSeenAt  int64             `json:"lastSeenAt,omitempty"`
 	LastLoginAt int64             `json:"lastLoginAt,omitempty"`
@@ -59,7 +60,7 @@ type User struct {
 
 func publicUser(u store.User) *User {
 	return &User{ID: u.ID, Username: u.Username, Email: u.Email, Avatar: u.Avatar,
-		Bio: u.Bio, IsAdmin: u.IsAdmin, HasTOTP: u.TOTPSecret != ""}
+		Bio: u.Bio, IsAdmin: u.IsAdmin, HasTOTP: u.TOTPSecret != "", Deactivated: u.Deactivated}
 }
 
 func takeTurn(ctx context.Context) (*auth.Turn, error) {
@@ -128,6 +129,9 @@ func (s *Service) SignIn(ctx context.Context, username, password, code string) (
 	turn.Done()
 	if err != nil || !ok || unknown {
 		return SignInResult{}, errf(CodeUnauthenticated, "wrong username or password")
+	}
+	if u.Deactivated {
+		return SignInResult{}, errf(CodeForbidden, "this account is deactivated; an instance administrator can reactivate it")
 	}
 	if u.TOTPSecret != "" && strings.TrimSpace(code) == "" {
 		return SignInResult{TOTPRequired: true}, nil

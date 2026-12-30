@@ -118,11 +118,13 @@ func (s *Service) ResetAccount(ctx context.Context, username string) (*User, str
 	if err != nil {
 		return nil, "", err
 	}
-	if _, err := store.UserByUsername(ctx, s.DB.R, username); err != nil {
+	if u, err := store.UserByUsername(ctx, s.DB.R, username); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, "", errf(CodeNotFound, "there is no account named %q", username)
 		}
 		return nil, "", err
+	} else if u.Deactivated {
+		return nil, "", errf(CodeConflict, "%s is deactivated; an instance administrator can reactivate the account under Administration → People", u.Username)
 	}
 	hash, err := hashPassword(ctx, password)
 	if err != nil {
