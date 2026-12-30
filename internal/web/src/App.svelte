@@ -45,7 +45,6 @@
       app.imageMaxSize = instance.imageMaxSize;
       app.videoMaxSize = instance.videoMaxSize;
       app.appearance = instance.appearance;
-      themeState.instance = instance.theme;
       setIconSets(instance.iconSets);
       if (instance.needsBootstrap) {
         needsBootstrap = true;
@@ -95,7 +94,7 @@
   }
 
   boot();
-  $effect(() => applyTheme(currentTheme()));
+  $effect(() => { if (themeState.personal) applyTheme(currentTheme()); });
   $effect(() => applyTab(app.appearance));
 
   async function quickKey(e) {

@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
 	"maps"
 	"regexp"
 	"slices"
@@ -13,8 +15,21 @@ import (
 
 var themeKey = regexp.MustCompile(`^[0-9a-f]{16}$`)
 var themeColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-var themeTokens = strings.Fields("page sunk surface bar border border-strong rule-faint text bright muted muted-soft dim faint ghost accent accent-hover alert ok pr-merged on-accent")
-var builtinThemes = []string{"campfire", "dracula", "tokyo-night"}
+
+//go:embed themes.json
+var themesFile []byte
+
+var builtinThemes = func() (themes []store.Theme) {
+	if err := json.Unmarshal(themesFile, &themes); err != nil {
+		panic(err)
+	}
+	return themes
+}()
+
+func validThemeColor(token, color string) bool {
+	_, known := builtinThemes[0].Colors[token]
+	return known && themeColor.MatchString(color)
+}
 
 type Themes struct {
 	Instance store.ThemeSettings `json:"instance"`
@@ -32,10 +47,38 @@ func (s *Service) Themes(ctx context.Context, a Actor) (out Themes, err error) {
 	return out, err
 }
 
-func (s *Service) InstanceTheme(ctx context.Context) (store.ThemeSettings, error) {
-	v, err := store.GetThemeSettings(ctx, s.DB.R, 0)
-	v.Themes = slices.DeleteFunc(v.Themes, func(t store.Theme) bool { return "instance:"+t.Key != v.Selected })
-	return v, err
+func (s *Service) PageColors(ctx context.Context, a Actor) (map[string]string, error) {
+	colors := maps.Clone(builtinThemes[0].Colors)
+	instance, err := store.GetThemeSettings(ctx, s.DB.R, 0)
+	if err != nil {
+		return colors, err
+	}
+	var personal store.ThemeSettings
+	if a.UserID != 0 {
+		if personal, err = store.GetThemeSettings(ctx, s.DB.R, a.UserID); err != nil {
+			return colors, err
+		}
+	}
+	choices := map[string]store.Theme{}
+	for _, t := range builtinThemes {
+		choices[t.Key] = t
+	}
+	for _, t := range instance.Themes {
+		choices["instance:"+t.Key] = t
+	}
+	for _, t := range personal.Themes {
+		choices["personal:"+t.Key] = t
+	}
+	theme, ok := choices[personal.Selected]
+	if !ok {
+		theme = choices[instance.Selected]
+	}
+	for token, color := range theme.Colors {
+		if validThemeColor(token, color) {
+			colors[token] = color
+		}
+	}
+	return colors, nil
 }
 
 func (s *Service) SetThemeSettings(ctx context.Context, a Actor, scope string, in store.ThemeSettings) error {
@@ -68,7 +111,7 @@ func (s *Service) SetThemeSettings(ctx context.Context, a Actor, scope string, i
 		}
 		keys[t.Key] = true
 		for token, color := range t.Colors {
-			if !slices.Contains(themeTokens, token) || !themeColor.MatchString(color) {
+			if !validThemeColor(token, color) {
 				return errf(CodeInvalid, "theme colours must be hex values for known tokens")
 			}
 		}
@@ -78,7 +121,7 @@ func (s *Service) SetThemeSettings(ctx context.Context, a Actor, scope string, i
 		if err != nil {
 			return err
 		}
-		allowed := in.Selected == "" || slices.Contains(builtinThemes, in.Selected)
+		allowed := in.Selected == "" || slices.ContainsFunc(builtinThemes, func(t store.Theme) bool { return t.Key == in.Selected })
 		if key, ok := strings.CutPrefix(in.Selected, scope+":"); ok {
 			allowed = keys[key]
 		} else if key, ok := strings.CutPrefix(in.Selected, "instance:"); ok && owner != 0 {
@@ -138,7 +181,7 @@ func selectedTheme(s store.ThemeSettings) string {
 		}
 	}
 	if s.Selected == "" {
-		return builtinThemes[0]
+		return builtinThemes[0].Key
 	}
 	return s.Selected
 }

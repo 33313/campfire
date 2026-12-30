@@ -1,7 +1,8 @@
 # Campfire — Design rules
 
 [SPEC.md](SPEC.md) defines behaviour and takes precedence. Edit this document only when a visual
-rule changes. The client implements the tokens in [style.css](internal/web/src/style.css).
+rule changes. Theme colours are in [themes.json](internal/core/themes.json) and the other tokens in
+[base.css](internal/web/src/base.css).
 
 ## 1. Tokens
 

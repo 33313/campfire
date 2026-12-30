@@ -1,0 +1,80 @@
+[
+  {
+    "key": "campfire",
+    "name": "Campfire",
+    "colors": {
+      "page": "#131110",
+      "sunk": "#100e0d",
+      "surface": "#1a1715",
+      "bar": "#16130f",
+      "border": "#2c2621",
+      "border-strong": "#3a332c",
+      "rule-faint": "#211d19",
+      "text": "#d6cfc4",
+      "bright": "#ece5d8",
+      "muted": "#8f8578",
+      "muted-soft": "#a89c8d",
+      "dim": "#6b6157",
+      "faint": "#5f574d",
+      "ghost": "#4a423a",
+      "accent": "#f0a84a",
+      "accent-hover": "#f7bf6e",
+      "alert": "#e5604d",
+      "ok": "#b2bd52",
+      "pr-merged": "#a58cc4",
+      "on-accent": "#131110"
+    }
+  },
+  {
+    "key": "dracula",
+    "name": "Dracula",
+    "colors": {
+      "page": "#282a36",
+      "sunk": "#21222c",
+      "surface": "#303241",
+      "bar": "#262833",
+      "border": "#44475a",
+      "border-strong": "#6272a4",
+      "rule-faint": "#393b4d",
+      "text": "#f8f8f2",
+      "bright": "#ffffff",
+      "muted": "#b1b8d5",
+      "muted-soft": "#c4c9e0",
+      "dim": "#9aa4cb",
+      "faint": "#9099ba",
+      "ghost": "#7581ad",
+      "accent": "#bd93f9",
+      "accent-hover": "#d8bfff",
+      "alert": "#ff5555",
+      "ok": "#50fa7b",
+      "pr-merged": "#ff79c6",
+      "on-accent": "#21222c"
+    }
+  },
+  {
+    "key": "tokyo-night",
+    "name": "Tokyo Night",
+    "colors": {
+      "page": "#1a1b26",
+      "sunk": "#16161e",
+      "surface": "#24283b",
+      "bar": "#1f2335",
+      "border": "#363b54",
+      "border-strong": "#565f89",
+      "rule-faint": "#2c3046",
+      "text": "#c0caf5",
+      "bright": "#e1e8ff",
+      "muted": "#9aa5ce",
+      "muted-soft": "#a9b5df",
+      "dim": "#838fbc",
+      "faint": "#7984ad",
+      "ghost": "#626d97",
+      "accent": "#7aa2f7",
+      "accent-hover": "#a3baff",
+      "alert": "#f7768e",
+      "ok": "#9ece6a",
+      "pr-merged": "#bb9af7",
+      "on-accent": "#16161e"
+    }
+  }
+]
