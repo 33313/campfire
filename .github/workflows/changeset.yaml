@@ -8,6 +8,9 @@ concurrency:
   group: changeset-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   changeset:
     runs-on: ubuntu-latest
