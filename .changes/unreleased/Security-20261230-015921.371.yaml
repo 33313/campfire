@@ -1,0 +1,3 @@
+kind: Security
+body: Pages are sent with a content security policy, so a script injected through user content doesn't run, and other sites can't show Campfire inside a frame.
+time: 2026-12-30T01:59:21.371339502+01:00
