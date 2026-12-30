@@ -142,7 +142,7 @@ func (s *Service) RedeemInvitation(ctx context.Context, a Actor, token, username
 		if strings.TrimSpace(code) == "" {
 			return SignInResult{TOTPRequired: true}, nil
 		}
-		if err := s.countAttempt(ctx, attempts); err != nil {
+		if err := s.countAttempt(ctx, attemptLimit{attempts, signInAttempts}); err != nil {
 			return SignInResult{}, err
 		}
 	}
@@ -168,7 +168,7 @@ func (s *Service) RedeemInvitation(ctx context.Context, a Actor, token, username
 		if err != nil {
 			return err
 		}
-		if err := store.ClearRateLimit(ctx, t.Tx, attempts); err != nil {
+		if err := store.ClearAttempts(ctx, t.Tx, attempts); err != nil {
 			return err
 		}
 		if err := store.DeleteSession(ctx, t.Tx, a.SessionID); err != nil {
@@ -188,6 +188,9 @@ func resetPassword(ctx context.Context, t *wtx, u store.User, hash string) error
 		return err
 	}
 	if err := store.DeleteUserSessions(ctx, t.Tx, u.ID); err != nil {
+		return err
+	}
+	if err := store.ClearSignInAttempts(ctx, t.Tx, u.Username); err != nil {
 		return err
 	}
 	return t.log(ctx, store.Event{Kind: store.EvUserUpdated, Entity: "user",

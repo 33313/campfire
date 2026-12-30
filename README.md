@@ -362,7 +362,8 @@ The app updates live over server-sent events on `/api/stream`. Behind a proxy:
 3. **Allow one open connection per active browser tab**, plus headroom. The default limit of 1024
    file descriptors gets tight at a few hundred.
 4. **Pass on the client's address** in `X-Forwarded-For`. Campfire uses the last address in it to
-   keep a flood of sign-in attempts from one address from delaying everyone else.
+   limit wrong passwords per address. Without it, everyone behind the proxy shares one limit, and
+   someone else's guesses can block a person who signs in from a new browser.
 
 ```nginx
 location /api/stream {
