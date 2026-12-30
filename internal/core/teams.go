@@ -308,6 +308,11 @@ func (s *Service) UpdateWorkState(ctx context.Context, a Actor, stateID int64, n
 					if err := store.UpdateWorkState(ctx, t.Tx, e); err != nil {
 						return err
 					}
+					if err := t.log(ctx, store.Event{Kind: store.EvStateUpdated, Entity: "work_state",
+						EntityID: e.ID, TeamID: e.TeamID, Field: "state",
+						OldValue: e.Name + " " + role, NewValue: e.Name}); err != nil {
+						return err
+					}
 				}
 			}
 		}

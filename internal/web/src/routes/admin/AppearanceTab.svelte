@@ -23,7 +23,7 @@
       setIconSets(instance.iconSets);
       setThemes(themes);
     },
-    changes: { fields: ["appearance", "title", "icon", "icon_set", "icon_set_hidden", "themes"] },
+    changes: { fields: ["appearance", "title", "icon", "icon_set", "icon_set_hidden", "theme", "themes"] },
   });
 
   const GROUP_NAMES = { planning: "Planning", signals: "Signals", work: "Work", places: "Places" };

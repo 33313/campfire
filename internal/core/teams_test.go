@@ -123,6 +123,9 @@ func TestMovingARoleTakesItFromTheStateThatHadIt(t *testing.T) {
 	if after.Role != "" {
 		t.Fatalf("the old state kept the role %q", after.Role)
 	}
+	if e := f.events[len(f.events)-2]; e.EntityID != old.ID || e.OldValue != old.Name+" "+store.RoleFinal || e.NewValue != old.Name {
+		t.Fatalf("the state that lost its role recorded %+v", e)
+	}
 }
 
 func TestWorkStatesKeepAClearOrder(t *testing.T) {

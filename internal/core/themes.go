@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"database/sql"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -73,20 +73,72 @@ func (s *Service) SetThemeSettings(ctx context.Context, a Actor, scope string, i
 			}
 		}
 	}
-	return s.DB.Write(ctx, func(tx *sql.Tx) error {
+	return s.write(ctx, a, func(t *wtx) error {
+		instance, err := store.GetThemeSettings(ctx, t.Tx, 0)
+		if err != nil {
+			return err
+		}
 		allowed := in.Selected == "" || slices.Contains(builtinThemes, in.Selected)
 		if key, ok := strings.CutPrefix(in.Selected, scope+":"); ok {
 			allowed = keys[key]
 		} else if key, ok := strings.CutPrefix(in.Selected, "instance:"); ok && owner != 0 {
-			parent, err := store.GetThemeSettings(ctx, tx, 0)
-			if err != nil {
-				return err
-			}
-			allowed = slices.ContainsFunc(parent.Themes, func(t store.Theme) bool { return t.Key == key })
+			allowed = slices.ContainsFunc(instance.Themes, func(t store.Theme) bool { return t.Key == key })
 		}
 		if !allowed {
 			return errf(CodeInvalid, "that theme is not available")
 		}
-		return store.SetThemeSettings(ctx, tx, owner, in)
+		if err := store.SetThemeSettings(ctx, t.Tx, owner, in); err != nil || owner != 0 {
+			return err
+		}
+		return logThemes(ctx, t, instance, in)
 	})
+}
+
+func logThemes(ctx context.Context, t *wtx, before, after store.ThemeSettings) error {
+	record := func(field, was, now string) error {
+		return t.log(ctx, store.Event{Kind: store.EvInstance, Entity: "instance", Field: field, OldValue: was, NewValue: now})
+	}
+	if was, now := selectedTheme(before), selectedTheme(after); before.Selected != after.Selected && was != now {
+		if err := record("theme", was, now); err != nil {
+			return err
+		}
+	}
+	old := map[string]store.Theme{}
+	for _, theme := range before.Themes {
+		old[theme.Key] = theme
+	}
+	for _, theme := range after.Themes {
+		was, existed := old[theme.Key]
+		delete(old, theme.Key)
+		if was.Name != theme.Name {
+			if err := record("themes", was.Name, theme.Name); err != nil {
+				return err
+			}
+		}
+		if existed && !maps.Equal(was.Colors, theme.Colors) {
+			if err := record("themes", "", theme.Name+" (colours)"); err != nil {
+				return err
+			}
+		}
+	}
+	for _, theme := range before.Themes {
+		if _, removed := old[theme.Key]; removed {
+			if err := record("themes", theme.Name, ""); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func selectedTheme(s store.ThemeSettings) string {
+	for _, theme := range s.Themes {
+		if "instance:"+theme.Key == s.Selected {
+			return theme.Name
+		}
+	}
+	if s.Selected == "" {
+		return builtinThemes[0]
+	}
+	return s.Selected
 }
