@@ -421,12 +421,14 @@ except for a change to words alone. `--no-verify` skips them once.
 A schema change appends an entry to `migrations` in `internal/store/store.go`. `migrations[i]` takes
 a file from schema version i+1 to i+2. Entries are append-only: one that has shipped is never edited.
 Before adding one, copy `schema.sql` to `testdata/v<from version>.sql`, then change `schema.sql` to
-match.
+match. The queries to update are in `internal/store`. Two other packages name tables and columns:
+`internal/csql` compiles filters to conditions on items, and `internal/backup` moves files in and
+out of snapshots.
 
 | Path | What is there |
 |---|---|
 | `main.go`, `backup.go`, `restarts.go`, `restart_*.go` | The command: serve, init, check, snapshot, restore, version, and the restart after an update. |
-| `internal/store` | The schema, migrations and shared queries. One SQLite file behind a single writer and a read pool. |
+| `internal/store` | The schema, migrations, event names and every query the application runs. One SQLite file behind a single writer and a read pool. |
 | `internal/csql` | CSQL, the filter language: parser, printer and compiler to SQL. `testdata/corpus.json` is what it and the client's parser must both say. |
 | `internal/core` | The application. Every operation exists here once, behind one permission check and one validation. |
 | `internal/api` | The HTTP interface described by [`api/openapi.yaml`](api/openapi.yaml), plus the event stream. |

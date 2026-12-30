@@ -70,8 +70,7 @@ func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 		t.Fatalf("the deleted bucket is not named as missing: %+v", views)
 	}
 
-	f, _ := w.SavedViewFilter(w.ctx, w.marta, v.ID)
-	page, err := w.ListItems(w.ctx, w.marta, f, "", 50)
+	page, err := w.ListItems(w.ctx, w.marta, Filter{ViewIDs: []int64{v.ID}}, "", 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +96,7 @@ func TestSavedViewPermissions(t *testing.T) {
 	if _, err := w.ListSavedViews(w.ctx, w.sam, w.sol.ID); err != nil {
 		t.Fatalf("reading another team's views was refused: %v", err)
 	}
-	if _, err := w.SavedViewFilter(w.ctx, w.sam, v.ID); err != nil {
+	if _, err := w.ListItems(w.ctx, w.sam, Filter{ViewIDs: []int64{v.ID}}, "", 50); err != nil {
 		t.Fatalf("applying another team's view was refused: %v", err)
 	}
 }
@@ -122,8 +121,7 @@ func TestAViewMayFilterOnAnotherTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, _ := w.SavedViewFilter(w.ctx, w.marta, v.ID)
-	page, err := w.ListItems(w.ctx, w.marta, f, "", 50)
+	page, err := w.ListItems(w.ctx, w.marta, Filter{ViewIDs: []int64{v.ID}}, "", 50)
 	if err != nil {
 		t.Fatal(err)
 	}

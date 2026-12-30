@@ -163,13 +163,3 @@ func (s *Service) ListSavedViews(ctx context.Context, a Actor, teamID int64) ([]
 	}
 	return list(v, mapErr(err))
 }
-
-func (s *Service) SavedViewFilter(ctx context.Context, a Actor, id int64) (Filter, error) {
-	if err := requireUser(a); err != nil {
-		return Filter{}, err
-	}
-	if _, err := store.SavedViewByID(ctx, s.DB.R, id); err != nil {
-		return Filter{}, mapErr(err)
-	}
-	return Filter{ViewIDs: []int64{id}}, nil
-}

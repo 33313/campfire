@@ -221,9 +221,9 @@ func (s *Service) bucketsIn(ctx context.Context, a Actor, teamID int64, scope st
 	case ScopeOwned:
 		sf.TeamIDs = []int64{teamID}
 	default:
-		ids, err := s.participatingBuckets(ctx, teamID)
+		ids, err := store.ParticipatingBuckets(ctx, s.DB.R, teamID)
 		if err != nil {
-			return sf, err
+			return sf, mapErr(err)
 		}
 		sf.IDs = append(ids, 0)
 	}
@@ -275,27 +275,6 @@ func progress(ctx context.Context, q store.Q, bucketID int64) (Progress, error) 
 		return Progress{}, mapErr(err)
 	}
 	return Progress{Done: done, Accepted: accepted, Total: total}, nil
-}
-
-func (s *Service) participatingBuckets(ctx context.Context, teamID int64) ([]int64, error) {
-	rows, err := s.DB.R.QueryContext(ctx, `
-		SELECT id FROM items WHERE kind = 'bucket' AND team_id = ?
-		UNION
-		SELECT DISTINCT t.bucket_id FROM items t
-		WHERE t.team_id = ? AND t.bucket_id IS NOT NULL`, teamID, teamID)
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
 }
 
 type TeamGroup struct {

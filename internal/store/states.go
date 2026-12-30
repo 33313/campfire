@@ -67,6 +67,12 @@ func WorkStateByRole(ctx context.Context, q Q, teamID int64, role string) (WorkS
 		`SELECT `+stateColumns+` FROM work_states WHERE team_id = ? AND role = ?`, teamID, role))
 }
 
+func StateNameExists(ctx context.Context, q Q, name string) bool {
+	var one int
+	return q.QueryRowContext(ctx,
+		`SELECT 1 FROM work_states WHERE name_folded = ? LIMIT 1`, Fold(name)).Scan(&one) == nil
+}
+
 func ListWorkStates(ctx context.Context, q Q, teamID int64) ([]WorkState, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT `+stateColumns+` FROM work_states WHERE team_id = ? ORDER BY position, id`, teamID)

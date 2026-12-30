@@ -230,7 +230,7 @@ func stageSnapshot(ctx context.Context, cfg config.Config, a core.Actor, path st
 		err = errors.New("the snapshot has no active administrator account")
 	}
 	if err == nil {
-		_, err = db.W.Exec("DELETE FROM sessions; DELETE FROM one_time_links; UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL", store.Now())
+		err = store.EndAllAccess(context.Background(), db.W, store.Now())
 	}
 	if err == nil {
 		err = core.New(db).RecordRestore(ctx, a, filepath.Base(path))

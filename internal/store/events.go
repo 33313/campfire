@@ -17,6 +17,8 @@ const (
 	EvRelationRemoved    = "item.relation_removed"
 	EvPullRequestChanged = "item.pull_request_changed"
 	EvItemReordered      = "item.reordered"
+	EvMediaAdded         = "item.media_added"
+	EvMediaDeleted       = "item.media_deleted"
 	EvCommentCreated     = "comment.created"
 	EvCommentUpdated     = "comment.updated"
 	EvCommentDeleted     = "comment.deleted"
@@ -34,6 +36,7 @@ const (
 	EvUserCreated        = "user.created"
 	EvUserUpdated        = "user.updated"
 	EvInstance           = "instance.action"
+	EvInstanceStatus     = "instance.status"
 )
 
 type Event struct {
