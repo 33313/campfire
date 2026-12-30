@@ -179,7 +179,7 @@ func TestBucketIndexScopes(t *testing.T) {
 	}
 
 	names := func(scope string) map[string]bool {
-		cards, _, err := w.BucketIndex(w.ctx, w.marta, BucketQuery{TeamID: w.sol.ID, Scope: scope})
+		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, scope, Filter{HideDoneBuckets: true}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,6 +204,94 @@ func TestBucketIndexScopes(t *testing.T) {
 	}
 	_ = ours
 	_ = unrelated
+}
+
+func TestBucketIndexSearchesEveryBucketInScope(t *testing.T) {
+	w := newWorld(t)
+	lamp, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
+		Title: "Éclairage", Description: "Every LAMP in the house"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assignee := w.marta.UserID
+	if _, err := w.UpdateItem(w.ctx, w.marta, lamp.ID, ItemPatch{AssigneeID: &assignee}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		w.bucket(w.sol, w.marta, fmt.Sprintf("Newer %d", i))
+	}
+	w.bucket(w.ter, w.sam, "Lamp elsewhere")
+	backlog := w.state(w.sol, store.RoleDefault).Name
+
+	for _, c := range []struct {
+		name, scope string
+		filter      Filter
+		want        []string
+	}{
+		{"description", ScopeOwned, Filter{Text: " lamp "}, []string{"Éclairage"}},
+		{"title in another case", ScopeOwned, Filter{Text: "éCLAIR"}, []string{"Éclairage"}},
+		{"identifier", ScopeOwned, Filter{Text: strings.ToLower(lamp.Identifier)}, []string{"Éclairage"}},
+		{"whole instance", ScopeInstance, Filter{Text: "lamp"}, []string{"Lamp elsewhere", "Éclairage"}},
+		{"owner", ScopeOwned, Filter{Query: fmt.Sprintf("assignee = #%d", assignee)}, []string{"Éclairage"}},
+		{"state and text", ScopeOwned, Filter{Text: "newer 2", Query: fmt.Sprintf("state = %q", backlog)}, []string{"Newer 2"}},
+		{"nothing", ScopeOwned, Filter{Text: "lantern"}, nil},
+	} {
+		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, c.scope, c.filter, "", 2)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var got []string
+		for _, card := range cards {
+			got = append(got, card.Title)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestBucketStatesCoverEveryBucketInScope(t *testing.T) {
+	w := newWorld(t)
+	w.bucket(w.sol, w.marta, "Waiting")
+	w.bucket(w.ter, w.sam, "Also waiting")
+	done := w.bucket(w.sol, w.marta, "Finished")
+	if _, err := w.MoveItem(w.ctx, w.marta, done.ID, w.state(w.sol, store.RoleFinal).ID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	names, err := w.BucketStates(w.ctx, w.marta, w.sol.ID, ScopeInstance, Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roles []string
+	for _, n := range names {
+		roles = append(roles, n.Role)
+	}
+	slices.Sort(roles)
+	if !slices.Equal(roles, []string{store.RoleDefault, store.RoleFinal}) {
+		t.Fatalf("states %+v", names)
+	}
+}
+
+func TestBucketContentsHoldEveryTicket(t *testing.T) {
+	w := newWorld(t)
+	bucket := w.bucket(w.sol, w.marta, "Large")
+	for i := range 520 {
+		if _, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+			Title: fmt.Sprintf("Ticket %d", i), BucketID: bucket.ID, Labels: []string{"kept"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	groups, err := w.BucketContents(w.ctx, w.marta, bucket.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[int64]bool{}
+	for _, it := range groups[0].Items {
+		seen[it.ID] = len(it.Labels) == 1
+	}
+	if len(groups) != 1 || len(groups[0].Items) != 520 || len(seen) != 520 {
+		t.Fatalf("%d groups, %d items, %d distinct", len(groups), len(groups[0].Items), len(seen))
+	}
 }
 
 func TestBucketContentsAreGroupedByOwningTeam(t *testing.T) {
@@ -575,7 +663,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 
 	sorted := func(out []string) string { sort.Strings(out); return strings.Join(out, ", ") }
 	index := func(all bool) string {
-		cards, _, err := w.BucketIndex(w.ctx, w.marta, BucketQuery{TeamID: w.sol.ID, Scope: ScopeOwned, All: all})
+		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, ScopeOwned, Filter{HideDoneBuckets: !all}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}

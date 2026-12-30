@@ -395,6 +395,7 @@ type ItemFilter struct {
 	StateRoles       []string
 	ExcludeRoles     []string
 	BucketIDs        []int64
+	Text             string
 	Where            string
 	WhereArgs        []any
 	EndedSince       int64
@@ -458,6 +459,10 @@ func (f ItemFilter) where() (string, []any) {
 	if f.ThroughID != 0 {
 		w = append(w, "i.rank <= (SELECT last.rank FROM items last WHERE last.id = ? AND last.state_id = i.state_id)")
 		args = append(args, f.ThroughID)
+	}
+	if f.Text != "" {
+		w = append(w, suggestionScore+" > 0")
+		args = append(args, f.Text)
 	}
 	if f.Where != "" {
 		w = append(w, f.Where)
@@ -543,6 +548,30 @@ func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int)
 		}
 	}
 	return items, next, nil
+}
+
+type StateName struct {
+	Name string `json:"name"`
+	Role string `json:"role,omitempty"`
+}
+
+func StateNames(ctx context.Context, q Q, f ItemFilter) ([]StateName, error) {
+	clause, args := f.where()
+	rows, err := q.QueryContext(ctx, `SELECT min(s.name), COALESCE(max(s.role), '')`+itemJoins+clause+`
+		GROUP BY s.name_folded ORDER BY s.name_folded`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StateName
+	for rows.Next() {
+		var n StateName
+		if err := rows.Scan(&n.Name, &n.Role); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
 }
 
 func CountItems(ctx context.Context, q Q, f ItemFilter) (int, error) {

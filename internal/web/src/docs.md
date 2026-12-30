@@ -89,7 +89,8 @@ uploaded under a prefix, offered as `prefix.name`. Only their stroked shapes are
 - **Buckets** in the sidebar lists the buckets your team takes part in, the ones it owns, or every
   bucket. Rejected buckets, and buckets done for more than three days, are left out unless
   **Show finished** is on. The *Bucket* field and the search suggestions leave them out too; a
-  filter or a link still reaches them.
+  filter or a link still reaches them. The search box finds buckets by title, description or
+  identifier.
 - A bucket has its own state. It doesn't complete when its tickets do.
 - Buckets are not shown on the board. In the backlog they are hidden unless **Show buckets** is on.
 - To close a bucket without finishing it, reject it as *cancelled*. Only an instance administrator
