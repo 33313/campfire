@@ -117,6 +117,7 @@ func (s *Server) routes() {
 
 	s.handle("GET /api/snapshots", s.listSnapshots)
 	s.handle("POST /api/snapshots", s.createSnapshot)
+	s.handle("GET /api/snapshots/import", s.checkImport)
 	s.handle("POST /api/snapshots/import", s.importSnapshot)
 	s.handle("GET /api/snapshots/{name}/export", s.exportSnapshot)
 	s.handle("DELETE /api/snapshots/{name}", s.deleteSnapshot)

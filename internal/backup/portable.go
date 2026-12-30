@@ -2,6 +2,7 @@ package backup
 
 import (
 	"archive/zip"
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/hex"
@@ -16,7 +17,10 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-const records = "records.db"
+const (
+	records      = "records.db"
+	sqliteHeader = "SQLite format 3\x00"
+)
 
 func Export(ctx context.Context, snap Snapshot, dst io.Writer) error {
 	z := zip.NewWriter(dst)
@@ -60,8 +64,17 @@ func writeEntry(z *zip.Writer, path, name string, taken time.Time) error {
 	return err
 }
 
-func Import(ctx context.Context, dir string, src io.Reader) (Snapshot, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+func Import(ctx context.Context, dir string, src io.Reader, size int64) (Snapshot, error) {
+	upload := bufio.NewReader(src)
+	header, err := upload.Peek(len(sqliteHeader))
+	if err == io.EOF {
+		return Snapshot{}, errors.New("this file is not a Campfire snapshot")
+	}
+	if err != nil {
+		return Snapshot{}, err
+	}
+	zipped := string(header) != sqliteHeader
+	if err := CheckRoom(dir, size, zipped); err != nil {
 		return Snapshot{}, err
 	}
 	work, err := os.MkdirTemp(dir, ".import-")
@@ -70,7 +83,12 @@ func Import(ctx context.Context, dir string, src io.Reader) (Snapshot, error) {
 	}
 	defer os.RemoveAll(work)
 	tmp := filepath.Join(work, records)
-	if err := receive(ctx, work, tmp, src); err != nil {
+	if zipped {
+		err = receiveZip(ctx, work, tmp, upload)
+	} else {
+		_, err = saveFile(tmp, upload)
+	}
+	if err != nil {
 		return Snapshot{}, err
 	}
 	version, err := Inspect(tmp)
@@ -149,31 +167,29 @@ func validateRecords(ctx context.Context, path string, version int) error {
 	return nil
 }
 
-func receive(ctx context.Context, work, tmp string, src io.Reader) error {
-	path := filepath.Join(work, "upload")
+func saveFile(path string, src io.Reader) (int64, error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	size, err := io.Copy(roomyWriter{f, filepath.Dir(path)}, src)
+	return size, errors.Join(err, f.Close())
+}
+
+func receiveZip(ctx context.Context, work, tmp string, src io.Reader) error {
+	path := filepath.Join(work, "upload")
+	size, err := saveFile(path, src)
 	if err != nil {
 		return err
 	}
-	size, err := io.Copy(f, src)
-	if err := errors.Join(err, f.Close()); err != nil {
+	if err := CheckRoom(work, size, false); err != nil {
 		return err
 	}
-	f, err = os.Open(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	var header [16]byte
-	if _, err := io.ReadFull(f, header[:]); err != nil {
-		return err
-	}
-	if string(header[:]) == "SQLite format 3\x00" {
-		if err := f.Close(); err != nil {
-			return err
-		}
-		return os.Rename(path, tmp)
-	}
 	z, err := zip.NewReader(f, size)
 	if err != nil {
 		return err
@@ -228,10 +244,6 @@ func extract(entry *zip.File, target string) error {
 		return err
 	}
 	defer r.Close()
-	out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(out, r)
-	return errors.Join(err, out.Close())
+	_, err = saveFile(target, r)
+	return err
 }
