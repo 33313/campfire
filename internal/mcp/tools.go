@@ -179,7 +179,8 @@ func (s *Server) toolset() []tool {
 				if in.Scope == "" {
 					in.Scope = core.ScopeParticipation
 				}
-				cards, cursor, err := svc.BucketIndex(ctx, a, in.TeamID, in.Scope, in.Cursor, 0, true)
+				cards, cursor, err := svc.BucketIndex(ctx, a, core.BucketQuery{
+					TeamID: in.TeamID, Scope: in.Scope, Cursor: in.Cursor, All: true})
 				if err != nil {
 					return nil, err
 				}
@@ -192,7 +193,7 @@ func (s *Server) toolset() []tool {
 				"is independent of its contents in both directions.",
 			Schema: obj(map[string]any{"bucketId": pInt}, "bucketId"),
 			Call: call(func(ctx context.Context, a core.Actor, in struct{ BucketID int64 }) (any, error) {
-				return svc.BucketContents(ctx, a, in.BucketID)
+				return svc.BucketContents(ctx, a, in.BucketID, true)
 			}),
 		},
 		{

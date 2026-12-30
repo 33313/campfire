@@ -1,0 +1,3 @@
+kind: Changed
+body: The board, the backlog and the app's other lists load without the items' descriptions, which they don't show. Agents still get descriptions in lists.
+time: 2026-12-30T01:57:58.772200457+01:00

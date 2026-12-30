@@ -129,7 +129,7 @@ func (s *Service) parseQuery(ctx context.Context, a Actor, q string, loc *time.L
 const maxCombined = 5 * csql.MaxConditions
 
 func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.ItemFilter, error) {
-	var sf store.ItemFilter
+	sf := store.ItemFilter{NoDescriptions: f.NoDescriptions}
 	loc, err := zone(f.TZ)
 	if err != nil {
 		return sf, err

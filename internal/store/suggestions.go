@@ -47,7 +47,7 @@ func SuggestItems(ctx context.Context, q Q, f ItemFilter, query string, limit in
 	if clause == "" {
 		join = " WHERE "
 	}
-	rows, err := q.QueryContext(ctx, `SELECT `+itemColumns+itemJoins+clause+join+score+` > 0
+	rows, err := q.QueryContext(ctx, `SELECT `+f.columns()+itemJoins+clause+join+score+` > 0
 		ORDER BY `+score+` DESC, i.id DESC LIMIT ?`, append(args, query, query, limit)...)
 	if err != nil {
 		return nil, err

@@ -400,6 +400,14 @@ type ItemFilter struct {
 	EndedSince       int64
 	BucketsDoneSince int64
 	ThroughID        int64
+	NoDescriptions   bool
+}
+
+func (f ItemFilter) columns() string {
+	if f.NoDescriptions {
+		return strings.Replace(itemColumns, "i.description", "''", 1)
+	}
+	return itemColumns
 }
 
 func placeholders(n int) string {
@@ -501,7 +509,7 @@ func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int)
 	}
 	args = append(args, limit)
 
-	rows, err := q.QueryContext(ctx, `SELECT `+itemColumns+itemJoins+clause+order, args...)
+	rows, err := q.QueryContext(ctx, `SELECT `+f.columns()+itemJoins+clause+order, args...)
 	if err != nil {
 		return nil, "", err
 	}

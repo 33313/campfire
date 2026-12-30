@@ -334,6 +334,30 @@ func TestResultsLeaveOutTeamAndUserPictures(t *testing.T) {
 	}
 }
 
+func TestListsKeepDescriptions(t *testing.T) {
+	h := newHarness(t)
+	for _, accepted := range []bool{false, true} {
+		h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "Boiler",
+			"accepted": accepted, "description": "Bleed the radiators first."})
+	}
+	bucket := h.call("create_item", map[string]any{"kind": "bucket", "teamId": h.team.ID, "title": "Heating",
+		"icon": "flame", "description": "Everything about the radiators."})
+	h.call("create_item", map[string]any{"kind": "ticket", "teamId": h.team.ID, "title": "Pump",
+		"bucketId": bucket["id"], "description": "It feeds the radiators."})
+	for name, args := range map[string]map[string]any{
+		"get_board":           {"teamId": h.team.ID},
+		"get_backlog":         {"teamId": h.team.ID},
+		"list_items":          {},
+		"list_buckets":        {"teamId": h.team.ID},
+		"get_bucket_contents": {"bucketId": bucket["id"]},
+	} {
+		out := h.rpc("tools/call", map[string]any{"name": name, "arguments": args}, h.token)
+		if text := textOf(out["result"].(map[string]any)); !strings.Contains(text, "radiators") {
+			t.Errorf("%s left out the descriptions: %s", name, text)
+		}
+	}
+}
+
 func TestAnAgentIsBoundedByItsUsersPermissions(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()

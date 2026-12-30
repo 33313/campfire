@@ -576,7 +576,8 @@ cloud-synchronised folders are unsupported for the live database.
 Each tool MUST map to a documented OpenAPI operation marked `x-agent: true`. The MCP and HTTP
 handlers call the same core service operations for validation and permissions. Tools MUST NOT
 access storage directly. Return the operation's response without inline avatars. Preserve media
-references in descriptions and comments.
+references in descriptions and comments. HTTP lists of items leave descriptions empty because the
+client doesn't show them; the tools return them.
 
 ### 14.2 Transport and authentication
 
