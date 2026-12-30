@@ -225,8 +225,6 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aside-tabs { margin: 0; gap: 14px; }
 .aside-activity { display: flex; flex-direction: column; flex-shrink: 0; max-height: 260px; overflow-y: auto; }
-.aside-comment { padding: 8px 0; border-bottom: 1px solid var(--rule-faint); }
-.aside-comment .comment-body { font-size: 13px; line-height: 1.5; }
 .aside-event { display: flex; flex-direction: column; gap: 2px; padding: 7px 0;
   border-bottom: 1px solid var(--rule-faint); }
 .aside-event-value { font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
@@ -234,15 +232,16 @@ a.aside-control, a.aside-control:hover { color: var(--text); text-decoration: no
 .comment { display: flex; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--rule-faint); }
 .comment > div { flex: 1; min-width: 0; }
 .comment-body { font-family: var(--serif); font-size: 14.5px; line-height: 1.55; }
-.comment-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
-.comment-meta b { font-weight: 500; font-size: 12.5px; color: var(--text); }
-.comment-meta time { font-family: var(--mono); font-size: 11px; color: var(--faint); }
-.comment .comment-meta { font-size: 12px; color: var(--muted); }
-.comment .comment-meta a { font-weight: 600; color: var(--bright); }
-.comment .comment-meta time { font: inherit; color: inherit; }
+.comment-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-bottom: 4px;
+  font-size: 12px; color: var(--muted); }
+.comment-meta b { font-size: 12.5px; }
+.comment-meta a { font-weight: 600; color: var(--bright); }
+.aside-activity .comment { padding: 10px 0; }
+.aside-activity .comment-body { font-size: 13px; line-height: 1.5; }
 .comment-tools { display: flex; gap: 14px; margin-top: 4px; }
 .comment-tools .btn { height: 22px; padding: 0; margin-left: -1px; }
 .composer { display: flex; gap: 10px; padding: 14px 0 0; }
+.aside-activity + .composer { padding: 0; }
 .composer > div { flex: 1; min-width: 0; background: var(--sunk); border: 1px solid var(--border);
   transition: border-color var(--snap) ease-out, box-shadow var(--snap) ease-out; }
 .composer > div:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint-weak); }
