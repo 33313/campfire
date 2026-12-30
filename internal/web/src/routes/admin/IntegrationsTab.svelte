@@ -2,6 +2,7 @@
   import { api } from "../../lib/api.js";
   import { liveData } from "../../lib/live.svelte.js";
   import { openModal, failure } from "../../lib/ui.svelte.js";
+  import { confirmed, confirmRevoke } from "../../lib/confirm.js";
   import { copy } from "../../lib/clipboard.js";
   import { when, ago, plural } from "../../lib/format.js";
   import { NAV } from "../../lib/icons.js";
@@ -10,7 +11,6 @@
   import Section from "../../components/Section.svelte";
   import FormDialog from "../../dialogs/FormDialog.svelte";
   import ShowOnceDialog from "../../dialogs/ShowOnceDialog.svelte";
-  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
 
   let { active } = $props();
 
@@ -96,10 +96,10 @@
   }
 
   async function rotate(f) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `New secret for ${f.url}`,
-      lines: ["The current secret stops working. Put the new one in the forge's webhook."],
-      consequence: "Deliveries fail until you do", action: "Rotate",
+    const ok = await confirmed({
+      title: `Rotate the webhook secret for ${f.url}?`,
+      lines: ["The current secret stops working. Deliveries fail until you put the new one in the forge's webhook."],
+      action: "Rotate",
     });
     if (!ok) return;
     try { showSecret(f, (await api.rotateForgeSecret(f.id)).webhookSecret); } catch (err) { failure(err); }
@@ -115,13 +115,17 @@
   }
 
   async function removeForge(f) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `Remove ${f.url}`,
-      lines: ["New pull requests stop arriving; listed ones stay.",
+    const ok = await confirmed({
+      title: `Remove ${f.url}?`,
+      lines: ["New pull requests stop arriving; listed ones stay. Adding it again needs a token and makes a new webhook.",
         "Delete its webhook and revoke the token on the forge."],
-      consequence: "Adding it again makes a new webhook", action: "Remove",
+      action: "Remove",
     });
     if (ok) changeForge(() => api.deleteForge(f.id));
+  }
+
+  async function revoke(token) {
+    if (await confirmRevoke(token)) changeToken(() => api.revokeAgentToken(token.id));
   }
 
   const usernameOf = (id) => users.find((u) => u.id === id)?.username || `user ${id}`;
@@ -244,8 +248,7 @@
                 </td>
                 <td class="explain">{t.lastUsedAt ? when(t.lastUsedAt, true) : "never"}</td>
                 <td>
-                  <button class="btn quiet small"
-                          onclick={() => changeToken(() => api.revokeAgentToken(t.id))}>Revoke</button>
+                  <button class="btn quiet small" onclick={() => revoke(t)}>Revoke</button>
                 </td>
               </tr>
             {:else}

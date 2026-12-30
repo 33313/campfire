@@ -2,7 +2,8 @@
   import { api } from "../../lib/api.js";
   import { draft } from "../../lib/draft.svelte.js";
   import { liveData } from "../../lib/live.svelte.js";
-  import { openModal, failure } from "../../lib/ui.svelte.js";
+  import { failure } from "../../lib/ui.svelte.js";
+  import { confirmed } from "../../lib/confirm.js";
   import { plural } from "../../lib/format.js";
   import { BUCKET_ICON_GROUPS, BUCKET_ICONS, BUCKET_COLOURS } from "../../lib/icons.js";
   import { app, setIconSets } from "../../lib/state.svelte.js";
@@ -11,7 +12,6 @@
   import BucketIcon from "../../components/BucketIcon.svelte";
   import Section from "../../components/Section.svelte";
   import ThemeSettings from "../../components/ThemeSettings.svelte";
-  import ConfirmDialog from "../../dialogs/ConfirmDialog.svelte";
 
   let { active } = $props();
 
@@ -79,10 +79,10 @@
     try { await api.updateIconSet(set.id, { hidden: !set.hidden }); await looks.refresh(); } catch (err) { failure(err); }
   }
   async function deleteSet(set) {
-    const ok = await openModal(ConfirmDialog, {
-      title: `Delete ${set.name}`,
-      lines: [`Buckets using its ${set.icons.length} icons show the default icon until a set with the prefix ${set.prefix} is added again.`],
-      consequence: "Removed from every picker", action: "Delete",
+    const ok = await confirmed({
+      title: `Delete ${set.name}?`,
+      lines: ["Its icons leave every picker.",
+        `Buckets using its ${set.icons.length} icons show the default icon until a set with the prefix ${set.prefix} is added again.`],
     });
     if (ok) try { await api.deleteIconSet(set.id); await looks.refresh(); } catch (err) { failure(err); }
   }

@@ -146,6 +146,10 @@ delete it.
 
 A user MAY belong to multiple teams with a different role in each.
 
+The client asks before an action that the person may not be able to undo, or that changes what
+someone can access. The question names the action and what it applies to, says what will happen, and
+says whether it can be undone. Other actions happen at once.
+
 ### 5.3 Teams
 
 Each team has a name, short code, members and [work states](#7-work-states-and-lifecycle).

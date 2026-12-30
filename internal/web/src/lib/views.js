@@ -2,8 +2,8 @@ import { api } from "./api.js";
 import { app, reloadViews, toggleView } from "./state.svelte.js";
 import { route, navigate } from "./router.svelte.js";
 import { openModal, failure, toast } from "./ui.svelte.js";
+import { confirmed } from "./confirm.js";
 import SaveViewDialog from "../dialogs/SaveViewDialog.svelte";
-import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
 
 function viewPath(view) {
   return `/t/${view.teamId}/${view.pinBacklog && !view.pinBoard ? "backlog" : "board"}`;
@@ -38,9 +38,9 @@ export async function editView(view) {
 }
 
 export async function deleteView(view) {
-  const sure = await openModal(ConfirmDialog, {
-    title: `Delete ${view.name}`,
-    lines: ["It is deleted for everyone. Its items are not affected."],
+  const sure = await confirmed({
+    title: `Delete ${view.name}?`,
+    lines: ["The view is deleted for everyone. The tickets it shows are not affected."],
   });
   if (!sure) return;
   try {
