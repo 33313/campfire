@@ -244,7 +244,7 @@ func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sou
 		return store.Item{}, err
 	}
 	for _, l := range labels {
-		if err := store.AddItemLabel(ctx, t.Tx, created.ID, l.ID); err != nil {
+		if _, err := store.AddItemLabel(ctx, t.Tx, created.ID, l.ID); err != nil {
 			return store.Item{}, err
 		}
 	}

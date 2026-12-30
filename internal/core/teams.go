@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -146,6 +147,13 @@ func (s *Service) ArchiveTeam(ctx context.Context, a Actor, teamID int64, archiv
 		return err
 	}
 	return s.write(ctx, a, func(t *wtx) error {
+		team, err := store.TeamByID(ctx, t.Tx, teamID)
+		if errors.Is(err, store.ErrNotFound) {
+			return errf(CodeNotFound, "that team does not exist")
+		}
+		if err != nil || archived == (team.ArchivedAt != 0) {
+			return err
+		}
 		at := t.now
 		if !archived {
 			at = 0

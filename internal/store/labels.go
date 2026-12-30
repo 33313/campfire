@@ -50,25 +50,25 @@ func ListLabels(ctx context.Context, q Q) ([]Label, error) {
 	return out, rows.Err()
 }
 
-func AddItemLabel(ctx context.Context, q Q, itemID, labelID int64) error {
-	_, err := q.ExecContext(ctx,
+func AddItemLabel(ctx context.Context, q Q, itemID, labelID int64) (added bool, err error) {
+	return changed(q.ExecContext(ctx,
 		`INSERT INTO item_labels (item_id, label_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
-		itemID, labelID)
-	return err
+		itemID, labelID))
 }
 
-func RemoveItemLabel(ctx context.Context, q Q, itemID, labelID int64) error {
-	if _, err := q.ExecContext(ctx,
-		`DELETE FROM item_labels WHERE item_id = ? AND label_id = ?`, itemID, labelID); err != nil {
-		return err
+func RemoveItemLabel(ctx context.Context, q Q, itemID, labelID int64) (removed bool, err error) {
+	removed, err = changed(q.ExecContext(ctx,
+		`DELETE FROM item_labels WHERE item_id = ? AND label_id = ?`, itemID, labelID))
+	if err != nil || !removed {
+		return false, err
 	}
-	_, err := q.ExecContext(ctx, `
+	_, err = q.ExecContext(ctx, `
 		DELETE FROM labels WHERE id = ?
 		  AND NOT EXISTS (SELECT 1 FROM item_labels WHERE label_id = ?)
 		  AND NOT EXISTS (SELECT 1 FROM saved_view_refs
 		                  WHERE dimension = 'label' AND ref_id = ?)`,
 		labelID, labelID, labelID)
-	return err
+	return true, err
 }
 
 func ItemLabels(ctx context.Context, q Q, itemID int64) ([]Label, error) {
