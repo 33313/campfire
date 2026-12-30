@@ -244,18 +244,24 @@ func (s *Server) deleteView(w http.ResponseWriter, r *http.Request, a core.Actor
 	return nil, s.svc.DeleteSavedView(r.Context(), a, id)
 }
 
+func bucketFilterFrom(r *http.Request) core.Filter {
+	f := filterFrom(r)
+	f.Text = r.URL.Query().Get("q")
+	f.HideDoneBuckets = !queryBool(r, "all")
+	return f
+}
+
 func (s *Server) bucketIndex(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	scope := r.URL.Query().Get("scope")
-	if scope == "" {
-		scope = core.ScopeParticipation
-	}
-	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, core.BucketQuery{
-		TeamID: queryInt(r, "team"), Scope: scope, Cursor: r.URL.Query().Get("cursor"),
-		Limit: int(queryInt(r, "limit")), All: queryBool(r, "all"), NoDescriptions: true})
+	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, queryInt(r, "team"), r.URL.Query().Get("scope"),
+		bucketFilterFrom(r), r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{"buckets": cards, "cursor": cursor}, nil
+}
+
+func (s *Server) bucketStates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	return s.svc.BucketStates(r.Context(), a, queryInt(r, "team"), r.URL.Query().Get("scope"), bucketFilterFrom(r))
 }
 
 func (s *Server) listLabels(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

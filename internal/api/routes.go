@@ -76,6 +76,7 @@ func (s *Server) routes() {
 	s.handle("PATCH /api/views/{id}", s.updateView)
 	s.handle("DELETE /api/views/{id}", s.deleteView)
 	s.handle("GET /api/buckets", s.bucketIndex)
+	s.handle("GET /api/buckets/states", s.bucketStates)
 
 	s.handle("GET /api/items", s.listItems)
 	s.handle("GET /api/items/suggestions", s.suggestItems)
