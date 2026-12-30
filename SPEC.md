@@ -94,7 +94,8 @@ The server limits failed sign-ins per account within 15 minutes: 10 from one net
 from all addresses together. Neither count MUST affect a browser that has been signed in to the
 account since its password was last set. That browser has its own limit of 10, so a stranger's
 guesses can't lock it out. Known and unknown usernames have the same limits. Signing in and
-completing a password reset clear the counts they were blocked by.
+completing a password reset clear the counts they were blocked by. Where a signed-in user has to
+confirm their password, wrong ones are limited to 10 in 15 minutes per session, apart from sign-in.
 
 Setting a password ends every outstanding reset link for that account in the same transaction.
 A 2FA code MUST work only once. Accepting one also retires the codes before it. A code sent with a

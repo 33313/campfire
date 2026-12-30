@@ -298,6 +298,10 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:
         "204": { description: Changed }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 
   /api/auth/totp/setup:
     post:
@@ -334,6 +338,7 @@ paths:
         "200": { $ref: "#/components/responses/Ok" }
         "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 
   /api/auth/totp/disable:
     post:
@@ -343,6 +348,9 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/Json" }
       responses:
         "204": { description: Disabled }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
 
   /api/users:
     get:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -204,7 +205,11 @@ func openSession(ctx context.Context, t *wtx, u store.User, code string) (SignIn
 		return SignInResult{}, err
 	}
 	expires := t.now + int64(sessionLifetime/time.Microsecond)
-	if _, err := store.CreateSession(ctx, t.Tx, u.ID, hash, t.now, expires); err != nil {
+	sessionID, err := store.CreateSession(ctx, t.Tx, u.ID, hash, t.now, expires)
+	if err != nil {
+		return SignInResult{}, err
+	}
+	if err := store.ClearAttempts(ctx, t.Tx, ownPasswordBucket(sessionID)); err != nil {
 		return SignInResult{}, err
 	}
 	if err := store.RecordLogin(ctx, t.Tx, u.ID, t.now); err != nil {
@@ -290,8 +295,8 @@ func (s *Service) ChangePassword(ctx context.Context, a Actor, current, next str
 		return err
 	}
 	defer turn.Done()
-	if ok, err := turn.Verify(u.PasswordHash, current); err != nil || !ok {
-		return errf(CodeUnauthenticated, "your current password is not right")
+	if err := s.verifyOwnPassword(ctx, a, turn, u, current); err != nil {
+		return err
 	}
 	hash, err := turn.Hash(next)
 	if err != nil {
@@ -365,10 +370,22 @@ func (s *Service) confirmPassword(ctx context.Context, a Actor, password string)
 		return u, err
 	}
 	defer turn.Done()
-	if ok, err := turn.Verify(u.PasswordHash, password); err != nil || !ok {
-		return u, errf(CodeUnauthenticated, "your password is not right")
+	return u, s.verifyOwnPassword(ctx, a, turn, u, password)
+}
+
+func ownPasswordBucket(sessionID int64) string { return fmt.Sprint("session ", sessionID) }
+
+func (s *Service) verifyOwnPassword(ctx context.Context, a Actor, turn *auth.Turn, u store.User, password string) error {
+	attempts := ownPasswordBucket(a.SessionID)
+	if err := s.countAttempt(ctx, attemptLimit{attempts, signInAttempts}); err != nil {
+		return err
 	}
-	return u, nil
+	if ok, err := turn.Verify(u.PasswordHash, password); err != nil || !ok {
+		return errf(CodeUnauthenticated, "your current password is not right")
+	}
+	return s.DB.Write(ctx, func(tx *sql.Tx) error {
+		return store.ClearAttempts(ctx, tx, attempts)
+	})
 }
 
 func (s *Service) DisableTOTP(ctx context.Context, a Actor, password string) error {

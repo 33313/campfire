@@ -183,6 +183,49 @@ func TestFailedSignInsAreForgottenAfterTheirWindow(t *testing.T) {
 	}
 }
 
+func TestGuessingThePasswordFromAnOpenSessionIsLimited(t *testing.T) {
+	const wrong = "wrong password here"
+	f := newFixture(t)
+	f.later(0)
+	signIn := func() Actor {
+		t.Helper()
+		res, err := f.SignIn(f.ctx, "root", passphrase, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := f.ResolveSession(f.ctx, res.Token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	guesses := []func(a Actor, password string) error{
+		func(a Actor, password string) error {
+			return f.ChangePassword(f.ctx, a, password, "a whole new passphrase")
+		},
+		func(a Actor, password string) error { return f.DisableTOTP(f.ctx, a, password) },
+		func(a Actor, password string) error {
+			_, err := f.CreateRecoveryCodes(f.ctx, a, password)
+			return err
+		},
+	}
+	open, elsewhere := signIn(), signIn()
+	for i := range signInAttempts {
+		requireCode(t, guesses[i%len(guesses)](open, wrong), CodeUnauthenticated)
+	}
+	for _, guess := range guesses {
+		requireCode(t, guess(open, passphrase), CodeRateLimited)
+	}
+	signIn()
+	if err := f.DisableTOTP(f.ctx, elsewhere, passphrase); err != nil {
+		t.Fatalf("guesses in one session blocked another: %v", err)
+	}
+	f.later(time.Duration(signInWindow) * time.Microsecond)
+	if err := f.ChangePassword(f.ctx, open, passphrase, "a whole new passphrase"); err != nil {
+		t.Fatalf("still blocked after the window: %v", err)
+	}
+}
+
 func TestSignOutInvalidatesTheSession(t *testing.T) {
 	f := newFixture(t)
 	res, _ := f.SignIn(f.ctx, "root", "correct horse battery", "")
