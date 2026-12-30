@@ -3,6 +3,7 @@
   import OptionIcon from "./OptionIcon.svelte";
   import { plural } from "../lib/format.js";
   import { ranked } from "../lib/matches.js";
+  import { FIND } from "../lib/options.js";
 
   let { field, count, options, close } = $props();
 
@@ -12,7 +13,7 @@
 
   let value = $state(null);
   let query = $state("");
-  let shown = $derived(field === "Bucket" ? ranked(named, query) : named);
+  let shown = $derived(ranked(named, query));
   let chosen = $derived(shown.some((o) => o.value === value));
 
   function focusList(list) {
@@ -34,8 +35,8 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div role="group" aria-label={field} tabindex="-1" use:focusList onkeydown={arrow}
          style="display:flex;flex-direction:column;gap:2px;outline:none">
-      {#if field === "Bucket"}
-        <input class="input" aria-label="Find a bucket" placeholder="Find a bucket" bind:value={query} />
+      {#if FIND[field]}
+        <input class="input" aria-label={FIND[field]} placeholder={FIND[field]} bind:value={query} />
       {/if}
       {#each shown as o}
         <button class="option-row" class:on={value === o.value} aria-pressed={value === o.value}

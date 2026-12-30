@@ -20,7 +20,7 @@
   import DescriptionField from "./DescriptionField.svelte";
   import MediaButton from "./MediaButton.svelte";
   import { openModal, failure } from "../lib/ui.svelte.js";
-  import { assigneeOptions, priorityOptions } from "../lib/options.js";
+  import { FIND, assigneeOptions, priorityOptions } from "../lib/options.js";
   import { fieldName, eventChange, actorName } from "../lib/events.svelte.js";
   import { ensure } from "../lib/catalog.svelte.js";
   import { pictures } from "../lib/pictures.js";
@@ -65,7 +65,7 @@
   }
 
   async function pick(title, options, then) {
-    const picked = await openModal(PickDialog, { title, options: await options });
+    const picked = await openModal(PickDialog, { title, options: await options, find: FIND[title] });
     if (picked !== undefined) patch(then(picked));
   }
 

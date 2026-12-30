@@ -8,7 +8,7 @@
   import { app, reloadContext } from "../lib/state.svelte.js";
   import { onNotify } from "../lib/stream.svelte.js";
   import { announce, openModal, failure } from "../lib/ui.svelte.js";
-  import { userOptions } from "../lib/options.js";
+  import { FIND, userOptions } from "../lib/options.js";
   import { gapAt } from "../lib/drag.svelte.js";
   import { NAV } from "../lib/icons.js";
 
@@ -133,7 +133,8 @@
   }
 
   async function addMember() {
-    const picked = await openModal(PickDialog, { title: "Add a member", options: userOptions() });
+    const picked = await openModal(PickDialog,
+      { title: "Add a member", options: userOptions(), find: FIND.Assignee });
     if (picked) guard(() => api.setMember(teamId, picked, "member"));
   }
 
