@@ -20,6 +20,7 @@
   import Avatar from "../components/Avatar.svelte";
   import LiveIndicator from "../components/LiveIndicator.svelte";
   import LoadOlder from "../components/LoadOlder.svelte";
+  import PickChip from "../components/PickChip.svelte";
   import ScreenHeader from "../components/ScreenHeader.svelte";
   import ErrorPanel from "../components/ErrorPanel.svelte";
   import PickDialog from "../dialogs/PickDialog.svelte";
@@ -159,27 +160,19 @@
   <div class="filter-bar">
     <span class="eyebrow">Scope</span>
     {#if team}
-      <button class="chip" class:on={scope === "team"}
+      <button class="chip" class:on={scope === "team"} aria-pressed={scope === "team"}
               onclick={() => (scope = "team")}>Current team</button>
     {/if}
     {#if app.user.isAdmin}
-      <button class="chip" class:on={scope === "instance"}
+      <button class="chip" class:on={scope === "instance"} aria-pressed={scope === "instance"}
               onclick={() => (scope = "instance")}>All teams</button>
     {/if}
     <span class="rule-v"></span>
-    <button class="chip" class:on={!!actorId} onclick={pickActor}>
-      <span>{actorId ? app.users.find((u) => u.id === actorId)?.username || `user ${actorId}` : "Actor"}</span>
-      <Icon body={actorId ? NAV.close : NAV.chevron} size={10} />
-    </button>
-    <button class="chip" class:on={!!fieldFilter} onclick={pickField}>
-      <span>{fieldFilter || "Field"}</span>
-      <Icon body={fieldFilter ? NAV.close : NAV.chevron} size={10} />
-    </button>
-    <button class="chip" class:on={!!itemFilter} onclick={pickItem}>
-      <span>{itemFilter ? itemFilter.identifier : "Item"}</span>
-      <Icon body={itemFilter ? NAV.close : NAV.chevron} size={10} />
-    </button>
-    <button class="chip" class:on={agentOnly} onclick={() => (agentOnly = !agentOnly)}>
+    <PickChip title="Actor" value={actorId && (app.users.find((u) => u.id === actorId)?.username || `user ${actorId}`)}
+              onclick={pickActor} />
+    <PickChip title="Field" value={fieldFilter} onclick={pickField} />
+    <PickChip title="Item" value={itemFilter?.identifier} onclick={pickItem} />
+    <button class="chip" class:on={agentOnly} aria-pressed={agentOnly} onclick={() => (agentOnly = !agentOnly)}>
       <Icon body={NAV.agent} size={11} /><span>Agent</span>
     </button>
     <div class="right"><LiveIndicator /></div>

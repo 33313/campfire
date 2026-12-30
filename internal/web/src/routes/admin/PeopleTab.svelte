@@ -116,7 +116,7 @@
         <button class="btn small" onclick={() => showLink("Invitation", api.createInvitation)}>Invitation link</button>
         {#if deactivatedCount}
           <span style="margin-left:auto;font-size:12px;color:var(--muted)">Show deactivated</span>
-          <button class="toggle" class:on={showDeactivated} aria-label="Show deactivated"
+          <button class="toggle" class:on={showDeactivated} aria-label="Show deactivated" aria-pressed={showDeactivated}
                   onclick={() => (showDeactivated = !showDeactivated)}><i></i></button>
         {/if}
       </div>

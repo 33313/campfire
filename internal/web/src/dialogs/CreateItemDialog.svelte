@@ -90,7 +90,7 @@
 </script>
 
 {#snippet complaint(field)}
-  {#if invalid?.field === field}<span class="field-error">{invalid.message}</span>{/if}
+  {#if invalid?.field === field}<span class="field-error" role="alert">{invalid.message}</span>{/if}
 {/snippet}
 
 <Dialog title={from ? `Clone ${from.identifier}` : `New item in ${team.name}`} {dirty} {close}>
@@ -98,7 +98,7 @@
     {#if !from}
       <div style="display:flex;gap:6px">
         {#each ["ticket", "bucket"] as k}
-          <button class="chip" class:on={chosen === k} onclick={() => (chosen = k)}>
+          <button class="chip" class:on={chosen === k} aria-pressed={chosen === k} onclick={() => (chosen = k)}>
             {k === "ticket" ? "Ticket" : "Bucket"}
           </button>
         {/each}

@@ -80,14 +80,14 @@
     </div>
     {#if looks.colorMode !== "off"}
       <div class="icon-colours">
-        <button class="swatch" class:on={!color} title="No colour" aria-label="No colour"
+        <button class="swatch" class:on={!color} aria-pressed={!color} title="No colour" aria-label="No colour"
                 onclick={() => onpick({ color: "" })}></button>
         {#each colours as [name, value] (name)}
-          <button class="swatch" class:on={color === name} title={name} aria-label={name}
+          <button class="swatch" class:on={color === name} aria-pressed={color === name} title={name} aria-label={name}
                   style="background:{value};border-color:{value}" onclick={() => onpick({ color: name })}></button>
         {/each}
         {#if own}
-          <button class="swatch on" title={own} aria-label={own}
+          <button class="swatch on" aria-pressed="true" title={own} aria-label={own}
                   style="background:{own};border-color:{own}"></button>
         {/if}
         {#if looks.colorMode === "hex"}

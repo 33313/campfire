@@ -25,6 +25,8 @@
     { icon: "log", label: "Log", href: "/log" },
   ] : []);
 
+  const current = (...paths) => (paths.includes(route.path) ? "page" : null);
+
   const mine = (n) => !!app.team && n.teamId === app.team.id;
   $effect(() => onNotify(refreshBacklogCount, mine));
   $effect(() => onNotify(() => reloadViews().catch(() => {}),
@@ -84,9 +86,10 @@
         <Icon body={NAV.chevron} size={11} color="var(--faint)" />
       </button>
       {#if open}
-        <div class="team-list" role="menu">
+        <div class="team-list" role="menu" aria-label="Teams">
           {#each app.allTeams as t}
-            <button class="team-option" class:on={t.id === teamId} onclick={() => choose(t.id)}>
+            <button class="team-option" class:on={t.id === teamId} role="menuitemradio"
+                    aria-checked={t.id === teamId} onclick={() => choose(t.id)}>
               <TeamMark team={t} size={22} showCode={false} />
               <span class="team-name">{t.name}</span>
               <span class="note">
@@ -101,7 +104,7 @@
             </p>
           {/each}
           {#if app.user.isAdmin}
-            <button class="team-option" onclick={createTeam}>
+            <button class="team-option" role="menuitem" onclick={createTeam}>
               <Icon body={NAV.plus} size={11} />
               <span class="team-name">New team</span>
             </button>
@@ -114,7 +117,7 @@
   {#if teamId}
     <nav class="nav">
       {#each NAV_ITEMS as item}
-        <a class="nav-item" class:on={route.path === item.href} href={item.href}>
+        <a class="nav-item" class:on={route.path === item.href} aria-current={current(item.href)} href={item.href}>
           <Icon body={NAV[item.icon]} size={15} />
           <span class="label">{item.label}</span>
           {#if item.count > 0}<span class="count">{item.count}</span>{/if}
@@ -166,17 +169,18 @@
     {#if teamId}
       <a class="nav-item"
          class:on={[`/t/${teamId}/profile`, `/t/${teamId}/settings`].includes(route.path)}
+         aria-current={current(`/t/${teamId}/profile`, `/t/${teamId}/settings`)}
          href="/t/{teamId}/profile">
         <Icon body={NAV.team} size={15} />
         <span class="label">Team</span>
       </a>
     {/if}
-    <a class="nav-item" class:on={route.path === "/docs"} href="/docs">
+    <a class="nav-item" class:on={route.path === "/docs"} aria-current={current("/docs")} href="/docs">
       <Icon body={NAV.docs} size={15} />
       <span class="label">Documentation</span>
     </a>
     {#if app.user.isAdmin}
-      <a class="nav-item" class:on={route.path === "/admin"} href="/admin">
+      <a class="nav-item" class:on={route.path === "/admin"} aria-current={current("/admin")} href="/admin">
         <Icon body={NAV.admin} size={15} />
         <span class="label">Administration</span>
       </a>

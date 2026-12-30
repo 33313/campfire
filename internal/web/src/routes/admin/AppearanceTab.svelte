@@ -192,7 +192,7 @@
     {#snippet children()}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         {#each MODES as [mode, label] (mode)}
-          <button class="chip" class:on={app.appearance.colorMode === mode}
+          <button class="chip" class:on={app.appearance.colorMode === mode} aria-pressed={app.appearance.colorMode === mode}
                   onclick={() => setLooks({ colorMode: mode })}>{label}</button>
         {/each}
       </div>

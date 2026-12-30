@@ -78,6 +78,7 @@
   <input class="input" class:error={invalid} bind:this={input} bind:value={text} aria-label={label}
          {placeholder} autocomplete="off" spellcheck="false" role="combobox" aria-controls={list}
          aria-expanded={open && hits.length > 0} aria-autocomplete="list"
+         aria-activedescendant={open && hits[active] ? `${list}-${active}` : null}
          oninput={typed} onkeydown={key} onfocus={() => { if (hits.length) { measure(); open = true; } }}
          onblur={close} />
 </div>
@@ -86,7 +87,7 @@
   <div class="query-offers item-offers" id={list} role="listbox"
        style="left:{place.left}px;top:{place.top}px;width:{place.width}px">
     {#each hits as it, i (it.id)}
-      <button class="search-suggestion" class:on={i === active} role="option" aria-selected={i === active}
+      <button class="search-suggestion" class:on={i === active} id="{list}-{i}" role="option" aria-selected={i === active}
               onmousedown={(e) => { e.preventDefault(); pick(it); }} onmouseenter={() => (active = i)}>
         <span class="ident">{it.identifier}</span>
         <span class="title">{it.title}</span>
