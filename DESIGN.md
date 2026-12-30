@@ -6,7 +6,8 @@ rule changes. The client implements the tokens in [style.css](internal/web/src/s
 ## 1. Tokens
 
 Use theme tokens or `color-mix` for interface colours. The tables give the default values.
-Highlights and shadows use translucent white or black. Bucket colours are defined in §4.
+Highlights and shadows use translucent white or black. Bucket colours are defined in §4. A QR code is
+black on white in every theme, with a margin of four modules, so that phones can scan it.
 
 ### Surfaces and lines
 

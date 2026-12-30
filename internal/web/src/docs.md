@@ -312,7 +312,10 @@ access tokens. Each 2FA code works once. To sign in again right away, wait for t
 your password signs you out in other browsers and ends any unused password reset links. Access
 tokens keep working.
 
-Turning on 2FA shows ten recovery codes, once. Each one signs you in once in place of a 2FA code, so
+To turn on 2FA, scan the QR code with an authenticator app, or type in the secret below it, and enter
+the 2FA code the app shows.
+
+Campfire then shows ten recovery codes, once. Each one signs you in once in place of a 2FA code, so
 keep them somewhere you can reach without your authenticator app. *Account* shows how many are left.
 **New recovery codes** replaces them with a new set, and also creates the first set if you turned on
 2FA before Campfire had recovery codes.
