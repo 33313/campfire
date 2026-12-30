@@ -12,7 +12,7 @@ type User struct {
 	ID           int64  `json:"id"`
 	Username     string `json:"username"`
 	PasswordHash string `json:"-"`
-	Email        string `json:"email,omitempty"`
+	Contact      string `json:"contact,omitempty"`
 	TOTPSecret   string `json:"-"`
 	Avatar       string `json:"avatar,omitempty"`
 	Bio          string `json:"bio,omitempty"`
@@ -22,12 +22,12 @@ type User struct {
 	Deactivated  bool   `json:"-"`
 }
 
-const userColumns = `id, username, password_hash, email, totp_secret, avatar, bio, is_admin, created_at, last_login_at, deactivated_at IS NOT NULL`
+const userColumns = `id, username, password_hash, contact, totp_secret, avatar, bio, is_admin, created_at, last_login_at, deactivated_at IS NOT NULL`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	var email, secret, avatar, bio sql.NullString
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &email, &secret, &avatar, &bio,
+	var contact, secret, avatar, bio sql.NullString
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &contact, &secret, &avatar, &bio,
 		&u.IsAdmin, &u.CreatedAt, &u.LastLoginAt, &u.Deactivated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
@@ -35,18 +35,17 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
-	u.Email, u.TOTPSecret, u.Avatar, u.Bio = text(email), text(secret), text(avatar), text(bio)
+	u.Contact, u.TOTPSecret, u.Avatar, u.Bio = text(contact), text(secret), text(avatar), text(bio)
 	return u, nil
 }
 
 func CreateUser(ctx context.Context, q Q, u User) (int64, error) {
 	res, err := q.ExecContext(ctx, `
-		INSERT INTO users (username, username_folded, password_hash, email, email_folded,
+		INSERT INTO users (username, username_folded, password_hash, contact,
 		                   totp_secret, avatar, is_admin, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		u.Username, Fold(u.Username), u.PasswordHash,
-		null(u.Email), null(Fold(u.Email)), null(u.TOTPSecret), null(u.Avatar),
-		u.IsAdmin, u.CreatedAt)
+		null(u.Contact), null(u.TOTPSecret), null(u.Avatar), u.IsAdmin, u.CreatedAt)
 	if err != nil {
 		return 0, err
 	}
@@ -168,10 +167,10 @@ func UseTOTPStep(ctx context.Context, q Q, userID, step int64) error {
 	return nil
 }
 
-func SetProfile(ctx context.Context, q Q, userID int64, email, avatar, bio string) error {
+func SetProfile(ctx context.Context, q Q, userID int64, contact, avatar, bio string) error {
 	_, err := q.ExecContext(ctx,
-		`UPDATE users SET email = ?, email_folded = ?, avatar = ?, bio = ? WHERE id = ?`,
-		null(email), null(Fold(email)), null(avatar), null(bio), userID)
+		`UPDATE users SET contact = ?, avatar = ?, bio = ? WHERE id = ?`,
+		null(contact), null(avatar), null(bio), userID)
 	return err
 }
 

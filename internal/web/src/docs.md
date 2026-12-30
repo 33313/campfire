@@ -304,8 +304,10 @@ Your role can differ from team to team.
 
 ### Your account
 
-Click your name at the foot of the sidebar to open your profile: picture, email and bio. Its
-**Settings** opens *Account*: your password, 2FA (an authenticator app code at sign-in) and
+Click your name at the foot of the sidebar to open your profile: picture, contact and bio. The
+contact is any text that tells people how to reach you, such as an email address or a chat username.
+Everyone signed in can read your profile; only you and instance administrators see whether you use
+2FA. Its **Settings** opens *Account*: your password, 2FA (an authenticator app code at sign-in) and
 agent tokens. Each 2FA code works once. To sign in again right away, wait for the next one. Changing
 your password signs you out in other browsers and ends any unused password reset links. Agent
 tokens keep working.

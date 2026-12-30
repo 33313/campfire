@@ -285,6 +285,10 @@ CREATE TABLE forge_repos (
 ) STRICT, WITHOUT ROWID;
 `, `
 ALTER TABLE users ADD COLUMN deactivated_at INTEGER;
+`, `
+DROP INDEX users_email_folded;
+ALTER TABLE users DROP COLUMN email_folded;
+ALTER TABLE users RENAME COLUMN email TO contact;
 `}
 
 func Version() int { return 1 + len(migrations) }

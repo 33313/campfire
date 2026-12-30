@@ -156,7 +156,7 @@ export const api = {
   createUser: (body) => post("/api/users", body),
   updateUser: (id, body) => patch(`/api/users/${id}`, body),
   createPasswordReset: (id) => post(`/api/users/${id}/reset`),
-  updateProfile: (email, avatar, bio) => patch("/api/profile", { email, avatar, bio }),
+  updateProfile: (contact, avatar, bio) => patch("/api/profile", { contact, avatar, bio }),
   getProfile: (username) => get(`/api/users/${encodeURIComponent(username)}/profile`),
   createInvitation: () => post("/api/invitations"),
   listAgentTokens: (userId) => get(`/api/agent-tokens?userId=${userId}`),

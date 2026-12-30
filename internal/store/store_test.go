@@ -199,6 +199,34 @@ func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 	}
 }
 
+func TestMigrationKeepsEmailAddressesAsContacts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "campfire.db")
+	old, err := sql.Open("sqlite", dsn(path, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{schemaAt(t, 12), `PRAGMA user_version = 12`,
+		`INSERT INTO users (id, username, username_folded, password_hash, email, email_folded, created_at)
+		 VALUES (1, 'marta', 'marta', 'x', 'Marta@example.invalid', 'marta@example.invalid', 1), (2, 'sam', 'sam', 'x', NULL, NULL, 1)`} {
+		if _, err := old.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for id, want := range map[int64]string{1: "Marta@example.invalid", 2: ""} {
+		u, err := UserByID(t.Context(), db.R, id)
+		if err != nil || u.Contact != want {
+			t.Fatalf("user %d has the contact %q, want %q: %v", id, u.Contact, want, err)
+		}
+	}
+}
+
 func TestMigrationTakesTheLastLoginFromTheNewestSession(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	old, err := sql.Open("sqlite", dsn(path, false))

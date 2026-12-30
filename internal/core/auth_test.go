@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -585,6 +586,49 @@ func TestProfilePictureIsAnInlineImage(t *testing.T) {
 	}
 }
 
+func TestTwoPeopleCanHaveTheSameContact(t *testing.T) {
+	w := newWorld(t)
+	for _, a := range []Actor{w.marta, w.sam} {
+		if err := w.UpdateProfile(w.ctx, a, " @workshop on the shop chat ", "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made, err := w.CreateUser(w.ctx, w.admin, "ana", "correct horse battery", "@Workshop on the shop chat", false)
+	if err != nil || made.Contact != "@Workshop on the shop chat" {
+		t.Fatalf("created %+v: %v", made, err)
+	}
+	p, err := w.Profile(w.ctx, w.marta, "sam")
+	if err != nil || p.User.Contact != "@workshop on the shop chat" {
+		t.Fatalf("read %+v: %v", p, err)
+	}
+	requireCode(t, w.UpdateProfile(w.ctx, w.marta, strings.Repeat("x", maxContact+1), "", ""), CodeInvalid)
+}
+
+func TestOnlyAdministratorsSeeAnotherUsers2FA(t *testing.T) {
+	w := newWorld(t)
+	for _, c := range []struct {
+		who   Actor
+		about string
+		told  bool
+	}{
+		{w.admin, "marta", true}, {w.marta, "marta", true}, {w.sam, "marta", false}, {w.marta, "root", false},
+	} {
+		p, err := w.Profile(w.ctx, c.who, c.about)
+		if err != nil {
+			t.Fatal(err)
+		}
+		users, err := w.ListUsers(w.ctx, c.who, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed := users[slices.IndexFunc(users, func(u *User) bool { return u.Username == c.about })]
+		if (p.User.HasTOTP != nil) != c.told || (listed.HasTOTP != nil) != c.told {
+			t.Errorf("%s about %s: profile %v, list %v, want told %v",
+				c.who.Username, c.about, p.User.HasTOTP, listed.HasTOTP, c.told)
+		}
+	}
+}
+
 func TestProfileIsReadableByAnyoneAndScopesActivityByRole(t *testing.T) {
 	w := newWorld(t)
 
@@ -604,8 +648,8 @@ func TestProfileIsReadableByAnyoneAndScopesActivityByRole(t *testing.T) {
 	if p.User.Bio != "Fixes boilers. Find me in the workshop." {
 		t.Fatalf("bio %q is not trimmed prose", p.User.Bio)
 	}
-	if p.User.Email != "marta@example.invalid" {
-		t.Fatalf("email %q", p.User.Email)
+	if p.User.Contact != "marta@example.invalid" {
+		t.Fatalf("contact %q", p.User.Contact)
 	}
 	if len(p.User.Teams) != 1 || p.User.Teams[0].ShortCode != "SOL" {
 		t.Fatalf("teams %+v", p.User.Teams)

@@ -48,7 +48,7 @@
       fields: [
         { name: "username", label: "Username" },
         { name: "password", label: "Password", type: "password" },
-        { name: "email", label: "Email — optional", type: "email" },
+        { name: "contact", label: "Contact — optional" },
         { name: "isAdmin", label: "Instance administrator", type: "checkbox", value: false },
       ],
     });
@@ -111,7 +111,7 @@
         <thead>
           <tr>
             <th>Username</th>
-            <th style="width:180px">Email</th>
+            <th style="width:180px">Contact</th>
             <th style="width:140px">Instance role</th>
             <th style="width:200px">Teams</th>
             <th style="width:70px">2FA</th>
@@ -128,7 +128,7 @@
                   {#if u.deactivated}<span class="state-badge">deactivated</span>{/if}
                 </span>
               </td>
-              <td class="explain">{u.email || "no email"}</td>
+              <td class="explain" style="overflow-wrap:anywhere">{u.contact || "no contact"}</td>
               <td>
                 <select class="input" style="height:26px" aria-label="Role for {u.username}"
                         disabled={u.deactivated}

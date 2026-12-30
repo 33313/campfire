@@ -501,13 +501,13 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request, a core.Actor)
 
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	var in struct {
-		Username, Password, Email string
-		IsAdmin                   bool
+		Username, Password, Contact string
+		IsAdmin                     bool
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return s.svc.CreateUser(r.Context(), a, in.Username, in.Password, in.Email, in.IsAdmin)
+	return s.svc.CreateUser(r.Context(), a, in.Username, in.Password, in.Contact, in.IsAdmin)
 }
 
 func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -539,11 +539,11 @@ func (s *Server) createReset(w http.ResponseWriter, r *http.Request, a core.Acto
 }
 
 func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	var in struct{ Email, Avatar, Bio string }
+	var in struct{ Contact, Avatar, Bio string }
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return nil, s.svc.UpdateProfile(r.Context(), a, in.Email, in.Avatar, in.Bio)
+	return nil, s.svc.UpdateProfile(r.Context(), a, in.Contact, in.Avatar, in.Bio)
 }
 
 func (s *Server) profile(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
