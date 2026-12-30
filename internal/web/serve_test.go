@@ -71,6 +71,34 @@ func TestThePageCarriesItsReadersColors(t *testing.T) {
 	}
 }
 
+func TestHashedFilesAreKeptAndThePageIsChecked(t *testing.T) {
+	h := handler(fstest.MapFS{
+		"index.html":          {Data: []byte("<!doctype html><script src=/assets/index-B.js></script>")},
+		"assets/index-B.js":   {Data: []byte("console.log('campfire')")},
+		"mark.svg":            {Data: []byte("<svg/>")},
+		"assets/Admin-B.js":   {Data: []byte("export default 1")},
+		"assets/plex-B.woff2": {Data: []byte("font")},
+	})
+	const kept = "public, max-age=31536000, immutable"
+	for path, want := range map[string]struct {
+		code  int
+		cache string
+	}{
+		"/assets/index-B.js":   {http.StatusOK, kept},
+		"/assets/plex-B.woff2": {http.StatusOK, kept},
+		"/assets/Admin-A.js":   {http.StatusNotFound, "no-cache"},
+		"/mark.svg":            {http.StatusOK, "no-cache"},
+		"/":                    {http.StatusOK, "private, no-cache"},
+		"/SOL-42":              {http.StatusOK, "private, no-cache"},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if cache := w.Header().Get("Cache-Control"); w.Code != want.code || cache != want.cache {
+			t.Errorf("%s: %d %q, want %d %q", path, w.Code, cache, want.code, want.cache)
+		}
+	}
+}
+
 func TestTheClientIsCompressedAndRevalidated(t *testing.T) {
 	h := handler(fstest.MapFS{
 		"index.html": {Data: []byte("<!doctype html><script src=/app.js></script>")},
