@@ -57,7 +57,7 @@
 
   const columnOf = (stateId) => board.columns.find((c) => c.state.id === stateId);
   const loading = new Set();
-  let added = new Set();
+  const added = new Set();
 
   function firstPages(cached) {
     for (const col of cached.columns) {
@@ -75,7 +75,7 @@
         return hidden(col) ? api.getBoardColumn(teamId, stateId, filter, allDone, col.cursor, PAGE) : null;
       });
       if (!page) return;
-      added = new Set(page.items.map((i) => i.id));
+      for (const i of page.items) added.add(i.id);
       append(board.columns, stateId, page);
       await tick();
       added.clear();

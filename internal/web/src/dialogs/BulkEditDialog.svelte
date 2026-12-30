@@ -31,6 +31,7 @@
 
 <Dialog title="{field} for {plural(count, 'item')}" {close}>
   {#snippet body()}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div role="group" aria-label={field} tabindex="-1" use:focusList onkeydown={arrow}
          style="display:flex;flex-direction:column;gap:2px;outline:none">
       {#if field === "Bucket"}
