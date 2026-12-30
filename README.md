@@ -80,9 +80,10 @@ chmod +x campfire
 | macOS | `campfire-darwin-arm64` (Apple silicon), `campfire-darwin-amd64` (Intel) |
 | Windows | `campfire-windows-amd64.exe`, `campfire-windows-arm64.exe` |
 
-Linux is the primary platform. The binaries are not signed for macOS or Windows: on macOS, download
-with `curl` as above or run `xattr -d com.apple.quarantine campfire` once; on Windows, SmartScreen
-needs *More info*, then *Run anyway*.
+Linux is the primary platform. Releases are tested on Linux and Windows, not on macOS. The binaries are
+not signed for macOS or Windows: on macOS, download with `curl` as above or run
+`xattr -d com.apple.quarantine campfire` once; on Windows, SmartScreen needs *More info*, then
+*Run anyway*.
 
 ### Check a release
 

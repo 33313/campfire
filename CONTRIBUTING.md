@@ -74,11 +74,12 @@ carries the `skip-changeset` label instead. The `changeset` check requires one o
 summary previews the release.
 
 The `skip-ci` label skips the `ci` workflow's jobs on a pull request. Changing labels starts a new run,
-so adding or removing `skip-ci` takes effect without a push. Tests on Windows and macOS run only on pushes
-to main: in the `release` workflow if there is something to release, otherwise in `ci`.
+so adding or removing `skip-ci` takes effect without a push. Tests on Windows run only on pushes
+to main: in the `release` workflow if there is something to release, otherwise in `ci`. Nothing is tested
+on macOS, because waiting for GitHub's macOS runners held up releases.
 
-On the merge, [`release.yaml`](.github/workflows/release.yaml) runs the Go tests on Linux, Windows and
-macOS. Only if all three pass does it write `CHANGELOG.md`, build the binaries, [sign](#release-signing)
+On the merge, [`release.yaml`](.github/workflows/release.yaml) runs the Go tests on Linux and Windows.
+Only if both pass does it write `CHANGELOG.md`, build the binaries, [sign](#release-signing)
 `SHA256SUMS`, commit and tag `Release vX.Y.Z` with the deploy key in the `GH_DK` secret, push the image to
 ghcr.io, and publish the GitHub release. If a runner was unavailable or a later step failed, rerun it: it also
 finishes a release that was tagged but not published. If main moves while the tests run, the run for

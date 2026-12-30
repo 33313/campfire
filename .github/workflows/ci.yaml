@@ -75,14 +75,10 @@ jobs:
       - name: Test the client
         run: npm test
 
-  test-os:
+  test-windows:
     needs: changes
     if: needs.changes.outputs.code && github.event_name == 'push'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
