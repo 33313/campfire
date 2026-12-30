@@ -46,7 +46,7 @@
       {#snippet children()}
         {#if !replica}
           <details>
-            <summary style="cursor:pointer">How to recover changes between snapshots</summary>
+            <summary class="settings-summary">How to recover changes between snapshots</summary>
             <p>Set <code>snapshots.replica</code> in Campfire’s configuration to a folder on a separate disk
               and restart Campfire. Recovery starts when the replica begins recording changes.</p>
           </details>
@@ -54,13 +54,13 @@
           <p>Preparing the replica in <code>{replica.directory}</code>. Recovery times will appear here once it’s ready.</p>
         {:else}
           <p>Choose a time between {at(replica.from)} and {at(replica.to)} to recover from the replica.</p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
+          <div class="settings-backup">
             <input class="input" type="datetime-local" aria-label="Moment to restore to"
                    min={local(replica.from)} max={local(replica.to)} bind:value={moment} />
             <button class="btn" disabled={!moment} onclick={restoreMoment}>Get restore command</button>
           </div>
-          <details style="margin-top:10px">
-            <summary style="cursor:pointer">Replica folder</summary>
+          <details class="settings-more">
+            <summary class="settings-summary">Replica folder</summary>
             <code>{replica.directory}</code>
           </details>
         {/if}

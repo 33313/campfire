@@ -142,7 +142,7 @@
           {:else if updates?.check && !updates.latest}
             <p class="explain">Checking GitHub…</p>
           {/if}
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+          <div class="settings-actions">
             <button class="btn small" disabled={checking} onclick={checkNow}>
               {checking ? "Checking…" : "Check now"}
             </button>
@@ -180,14 +180,14 @@
                 To move it, mount a different volume.
               </p>
             {:else}
-              <form style="display:flex;gap:8px;align-items:center" onsubmit={moveData}>
-                <input class="input" style="flex:1" aria-label="New data directory" placeholder="/path/to/directory"
+              <form class="settings-row" onsubmit={moveData}>
+                <input class="settings-grow input" aria-label="New data directory" placeholder="/path/to/directory"
                        disabled={moving} bind:value={moveTo} />
                 <button class="btn primary small" disabled={moving || !moveTo.trim()}>
                   {moving ? "Moving…" : "Move"}
                 </button>
               </form>
-              <p class="explain" style="margin-top:8px">
+              <p class="settings-detail explain">
                 Moves the database{data.movesSnapshots ? " and its snapshots" : ""} and restarts the
                 server. A full path on a local disk: network shares and synced folders (Dropbox,
                 iCloud Drive, OneDrive) corrupt the database.
@@ -203,7 +203,7 @@
         {#each rows as s (s.label)}
           <button class="status-row" onclick={() => onpick(s.tab)}>
             <span class="pip" class:final={s.on}></span>
-            <span style="flex:1">{s.label}</span>
+            <span class="settings-grow">{s.label}</span>
             <span class="ident">{s.note}</span>
           </button>
         {:else}
