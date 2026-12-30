@@ -4,7 +4,7 @@
   import { liveData } from "../../lib/live.svelte.js";
   import { openModal, failure } from "../../lib/ui.svelte.js";
   import { newTeam } from "../../lib/teams.js";
-  import { ago } from "../../lib/format.js";
+  import { ago, plural } from "../../lib/format.js";
   import Avatar from "../../components/Avatar.svelte";
   import TeamMark from "../../components/TeamMark.svelte";
   import Section from "../../components/Section.svelte";
@@ -17,6 +17,11 @@
 
   let users = $state([]);
   let teams = $state([]);
+  let showDeactivated = $state(false);
+  let activeUsers = $derived(users.filter((u) => !u.deactivated));
+  let deactivatedCount = $derived(users.length - activeUsers.length);
+  let accounts = $derived(plural(activeUsers.length, "account")
+    + (deactivatedCount ? `, ${deactivatedCount} deactivated` : ""));
 
   const people = liveData({
     active: () => active,
@@ -29,7 +34,7 @@
 
   async function setRole(id, select) {
     try {
-      await api.updateUser(id, select.value === "admin");
+      await api.updateUser(id, { isAdmin: select.value === "admin" });
     } catch (err) {
       failure(err);
       select.value = roleOf(users.find((u) => u.id === id));
@@ -62,6 +67,18 @@
     try { await api.resetTotp(u.id); await people.refresh(); } catch (err) { failure(err); }
   }
 
+  async function setDeactivated(u, deactivated) {
+    const ok = !deactivated || await openModal(ConfirmDialog, {
+      title: `Deactivate ${u.username}`,
+      lines: [`${u.username} is signed out everywhere and can't sign in. Their agent tokens are revoked, and links they created or were sent stop working.`,
+        "Their tickets, comments and history stay. They can't be assigned to anything new.",
+        "Reactivating the account doesn't bring the tokens or links back."],
+      consequence: "Reversible", action: "Deactivate",
+    });
+    if (!ok) return;
+    try { await api.updateUser(u.id, { deactivated }); await people.refresh(); } catch (err) { failure(err); }
+  }
+
   async function showLink(title, create) {
     try {
       const invitation = await create();
@@ -79,11 +96,16 @@
 {#if !active}{:else if people.error}
   <ErrorPanel error={people.error} retry={people.refresh} />
 {:else if people.loaded}
-  <Section title="Users" sub="{users.length} accounts">
+  <Section title="Users" sub={accounts}>
     {#snippet children()}
-      <div style="display:flex;gap:8px;margin:10px 0">
+      <div style="display:flex;align-items:center;gap:8px;margin:10px 0">
         <button class="btn primary small" onclick={newAccount}>New account</button>
         <button class="btn small" onclick={() => showLink("Invitation", api.createInvitation)}>Invitation link</button>
+        {#if deactivatedCount}
+          <span style="margin-left:auto;font-size:12px;color:var(--muted)">Show deactivated</span>
+          <button class="toggle" class:on={showDeactivated} aria-label="Show deactivated"
+                  onclick={() => (showDeactivated = !showDeactivated)}><i></i></button>
+        {/if}
       </div>
       <table class="table">
         <thead>
@@ -98,16 +120,18 @@
           </tr>
         </thead>
         <tbody>
-          {#each users as u (u.id)}
+          {#each showDeactivated ? users : activeUsers as u (u.id)}
             <tr>
               <td>
                 <span style="display:flex;align-items:center;gap:8px">
                   <Avatar name={u.username} /><span>{u.username}</span>
+                  {#if u.deactivated}<span class="state-badge">deactivated</span>{/if}
                 </span>
               </td>
               <td class="explain">{u.email || "no email"}</td>
               <td>
                 <select class="input" style="height:26px" aria-label="Role for {u.username}"
+                        disabled={u.deactivated}
                         value={roleOf(u)} onchange={(e) => setRole(u.id, e.currentTarget)}>
                   <option value="member">Member</option>
                   <option value="admin">Administrator</option>
@@ -129,9 +153,16 @@
               </td>
               <td class="num" class:dash={!u.lastLoginAt}>{ago(u.lastLoginAt)}</td>
               <td>
-                <button class="btn quiet small" onclick={() => resetPassword(u)}>Reset password</button>
-                {#if u.hasTotp && u.id !== app.user.id}
-                  <button class="btn quiet small" onclick={() => resetTotp(u)}>Reset 2FA</button>
+                {#if u.deactivated}
+                  <button class="btn quiet small" onclick={() => setDeactivated(u, false)}>Reactivate</button>
+                {:else}
+                  <button class="btn quiet small" onclick={() => resetPassword(u)}>Reset password</button>
+                  {#if u.id !== app.user.id}
+                    {#if u.hasTotp}
+                      <button class="btn quiet small" onclick={() => resetTotp(u)}>Reset 2FA</button>
+                    {/if}
+                    <button class="btn quiet small" onclick={() => setDeactivated(u, true)}>Deactivate</button>
+                  {/if}
                 {/if}
               </td>
             </tr>

@@ -160,7 +160,7 @@
                    style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis">
                   {m.username}
                 </a>
-                <span class="state-badge">{m.role}</span>
+                <span class="state-badge">{m.deactivated ? "deactivated" : m.role}</span>
               </div>
             {:else}
               <div class="explain">No members.</div>

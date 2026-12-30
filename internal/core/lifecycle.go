@@ -222,10 +222,16 @@ func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sou
 	if err != nil {
 		return store.Item{}, err
 	}
+	assigneeID := src.AssigneeID
+	if active, err := store.IsActive(ctx, t.Tx, assigneeID); err != nil {
+		return store.Item{}, err
+	} else if !active {
+		assigneeID = 0
+	}
 	created, err := store.CreateItem(ctx, t.Tx, store.Item{
 		Kind: store.KindTicket, OriginTeamID: src.TeamID, TeamID: src.TeamID,
 		Title: title, Description: src.Description, ReporterID: t.actor.UserID,
-		AssigneeID: src.AssigneeID, Priority: src.Priority, BucketID: src.BucketID,
+		AssigneeID: assigneeID, Priority: src.Priority, BucketID: src.BucketID,
 		StateID: def.ID, CreatedAt: t.now, UpdatedAt: t.now,
 	})
 	if err != nil {

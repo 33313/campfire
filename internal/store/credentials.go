@@ -121,6 +121,12 @@ func RevokeAgentToken(ctx context.Context, q Q, id, now int64) error {
 	return err
 }
 
+func RevokeUserAgentTokens(ctx context.Context, q Q, userID, now int64) error {
+	_, err := q.ExecContext(ctx,
+		`UPDATE agent_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now, userID)
+	return err
+}
+
 func ListAgentTokens(ctx context.Context, q Q, userID int64) ([]AgentToken, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, user_id, name, created_at, last_used_at, revoked_at
@@ -198,6 +204,12 @@ func UseOneTimeLink(ctx context.Context, q Q, id, now int64) error {
 func DeleteResetLinks(ctx context.Context, q Q, userID int64) error {
 	_, err := q.ExecContext(ctx,
 		`DELETE FROM one_time_links WHERE kind = 'reset' AND user_id = ?`, userID)
+	return err
+}
+
+func DeleteLinksByOrFor(ctx context.Context, q Q, userID int64) error {
+	_, err := q.ExecContext(ctx,
+		`DELETE FROM one_time_links WHERE created_by = ?1 OR user_id = ?1`, userID)
 	return err
 }
 

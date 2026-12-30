@@ -515,11 +515,19 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, a core.Actor
 	if err != nil {
 		return nil, err
 	}
-	var in struct{ IsAdmin bool }
+	var in struct{ IsAdmin, Deactivated *bool }
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	return nil, s.svc.SetUserAdmin(r.Context(), a, id, in.IsAdmin)
+	if in.IsAdmin != nil {
+		if err := s.svc.SetUserAdmin(r.Context(), a, id, *in.IsAdmin); err != nil {
+			return nil, err
+		}
+	}
+	if in.Deactivated != nil {
+		return nil, s.svc.SetUserDeactivated(r.Context(), a, id, *in.Deactivated)
+	}
+	return nil, nil
 }
 
 func (s *Server) createReset(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

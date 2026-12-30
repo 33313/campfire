@@ -10,6 +10,7 @@
   import ItemSearch from "../components/ItemSearch.svelte";
   import { mediaWrites } from "../lib/uploads.svelte.js";
   import { app } from "../lib/state.svelte.js";
+  import { activeUsers, unlessDeactivated } from "../lib/options.js";
   import { PRIORITY, NAV, RELATION_LABELS } from "../lib/icons.js";
   import { pictures } from "../lib/pictures.js";
 
@@ -21,7 +22,7 @@
   let title = $state("");
   let description = $state("");
   let priority = $state(untrack(() => from?.priority ?? 3));
-  let assigneeId = $state(untrack(() => from?.assigneeId || ""));
+  let assigneeId = $state(untrack(() => unlessDeactivated(from?.assigneeId)));
   let bucketId = $state(untrack(() => from?.bucketId || 0));
   let plannedEnd = $state("");
   let labels = $state(untrack(() => [...(from?.labels || [])]));
@@ -136,7 +137,7 @@
         </span>
         <select class="input" aria-label={chosen === "bucket" ? "Owner" : "Assignee"} bind:value={assigneeId}>
           <option value="">Unassigned</option>
-          {#each app.users as u}<option value={u.id}>{u.username}</option>{/each}
+          {#each activeUsers() as u}<option value={u.id}>{u.username}</option>{/each}
         </select>
       </div>
     </div>

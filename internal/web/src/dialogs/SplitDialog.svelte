@@ -8,7 +8,7 @@
   import RelationList from "../components/RelationList.svelte";
   import ItemSearch from "../components/ItemSearch.svelte";
   import { api } from "../lib/api.js";
-  import { app } from "../lib/state.svelte.js";
+  import { activeUsers, unlessDeactivated } from "../lib/options.js";
   import { PRIORITY, RELATION_LABELS } from "../lib/icons.js";
   import { pictures } from "../lib/pictures.js";
 
@@ -28,7 +28,7 @@
 
   let source = $state(untrack(() => item));
   let old = $state(untrack(() => fields(item, held(item))));
-  let made = $state(untrack(() => fields(item, [])));
+  let made = $state(untrack(() => ({ ...fields(item, []), assigneeId: unlessDeactivated(item.assigneeId) })));
   let invalid = $state(null);
   let busy = $state(false);
 
@@ -174,7 +174,7 @@
       <span class="field-label">Assignee</span>
       <select class="input" bind:value={d.assigneeId}>
         <option value="">Unassigned</option>
-        {#each app.users as u}<option value={u.id}>{u.username}</option>{/each}
+        {#each activeUsers(side === "old" ? item.assigneeId : 0) as u}<option value={u.id}>{u.username}</option>{/each}
       </select>
     </label>
   </div>

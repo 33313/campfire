@@ -26,7 +26,7 @@ func (s *Service) RecordRestore(ctx context.Context, by Actor, snapshot string) 
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	if err != nil || u.ID != by.UserID {
+	if err != nil || u.ID != by.UserID || u.Deactivated {
 		return s.RecordInstance(ctx, Actor{}, "snapshot_restored", "", snapshot+" by "+by.Username)
 	}
 	return s.RecordInstance(ctx, Actor{UserID: u.ID}, "snapshot_restored", "", snapshot)
