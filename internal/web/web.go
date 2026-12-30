@@ -98,9 +98,10 @@ func (c *Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Vary", "Accept-Encoding")
+	hashed := strings.HasPrefix(r.URL.Path, "/assets/")
 	a := c.assets[strings.TrimPrefix(r.URL.Path, "/")]
 	if a == nil {
-		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
+		if hashed || strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 			http.NotFound(w, r)
 			return
 		}
@@ -112,6 +113,8 @@ func (c *Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a = c.render(r)
 		h.Set("Cache-Control", "private, no-cache")
 		h.Set("Vary", "Accept-Encoding, Cookie")
+	} else if hashed {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
 	body, tag := a.plain, a.tag
 	if a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {

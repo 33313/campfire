@@ -27,10 +27,12 @@
   import Log from "./routes/Log.svelte";
   import TeamSettings from "./routes/TeamSettings.svelte";
   import TeamProfile from "./routes/TeamProfile.svelte";
-  import Admin from "./routes/Admin.svelte";
   import Account from "./routes/Account.svelte";
   import Profile from "./routes/Profile.svelte";
-  import Docs from "./routes/Docs.svelte";
+  import LazyScreen from "./components/LazyScreen.svelte";
+
+  const Admin = () => import("./routes/Admin.svelte");
+  const Docs = () => import("./routes/Docs.svelte");
 
   let booted = $state(false);
   let bootError = $state(null);
@@ -128,9 +130,9 @@
     if ((m = path.match(/^\/t\/(\d+)\/profile$/))) return { c: TeamProfile, p: { teamId: +m[1] } };
     if (path === "/buckets") return { c: Buckets, p: {} };
     if (path === "/log") return { c: Log, p: {} };
-    if (path === "/admin") return { c: Admin, p: {} };
+    if (path === "/admin") return { c: LazyScreen, p: { source: Admin } };
     if (path === "/account") return { c: Account, p: {} };
-    if (path === "/docs") return { c: Docs, p: {} };
+    if (path === "/docs") return { c: LazyScreen, p: { source: Docs } };
     if ((m = path.match(/^\/users\/([^/]+)$/))) {
       return { c: Profile, p: { username: decodeURIComponent(m[1]) } };
     }
