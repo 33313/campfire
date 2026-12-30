@@ -78,7 +78,7 @@
   const scroller = () => document.querySelector(".preview-layout > .body");
 
   const drag = createDrag({
-    edges: () => [{ el: scroller(), axis: "y", beyond: true, rounded: true }],
+    edges: () => [{ el: scroller(), axis: "y" }],
     aim: follow,
     drop,
   });
