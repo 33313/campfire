@@ -5,6 +5,7 @@
   import { onNotify } from "../lib/stream.svelte.js";
   import { openModal, failure } from "../lib/ui.svelte.js";
   import { userOptions } from "../lib/options.js";
+  import { gapAt } from "../lib/drag.svelte.js";
   import { NAV } from "../lib/icons.js";
 
   import Icon from "../components/Icon.svelte";
@@ -37,6 +38,8 @@
   let teamName = $state("");
   let loadedName = "";
   let dragged = null;
+  let gap = $state(null);
+  let stateRows = $state(null);
 
   async function load() {
     try {
@@ -70,17 +73,29 @@
     return `Board column ${board.indexOf(s) + 1}`;
   }
 
-  function dropOn(target) {
-    if (!dragged || dragged.id === target.id) return;
-    const order = states.filter((s) => s.id !== dragged.id);
-    order.splice(order.indexOf(target), 0, dragged);
-    guard(async () => {
-      for (let i = 0; i < order.length; i++) {
-        if (order[i].position !== i + 1) {
-          await api.updateWorkState(order[i].id, { role: order[i].role, position: i + 1 });
-        }
-      }
-    });
+  function aim(e) {
+    if (!dragged) return;
+    e.preventDefault();
+    const { after, edge } = gapAt(stateRows.querySelectorAll("tr[data-id]"), [dragged.id], e.clientY);
+    if (edge === null) return;
+    const rest = states.filter((s) => s.id !== dragged.id);
+    gap = { position: rest.findIndex((s) => s.id === after) + 2,
+            top: edge - stateRows.getBoundingClientRect().top - 1 };
+  }
+
+  function drop(e) {
+    if (!dragged) return;
+    e.preventDefault();
+    aim(e);
+    const { id, role } = dragged;
+    const position = gap?.position;
+    letGo();
+    if (position && states[position - 1].id !== id) guard(() => api.updateWorkState(id, { role, position }));
+  }
+
+  function letGo() {
+    dragged = null;
+    gap = null;
   }
 
   async function editState(existing) {
@@ -120,6 +135,10 @@
   }
 </script>
 
+{#snippet readOnly()}
+  <p class="explain" style="margin-top:12px">Only team administrators can change this.</p>
+{/snippet}
+
 {#if error}
   <ErrorPanel {error} retry={load} />
 {:else if team}
@@ -132,25 +151,28 @@
         {#if tab === "states"}
           <div style="display:flex;align-items:flex-start">
             <div style="flex:1;min-width:0">
-              <Section title="Work states" sub="{states.length} states · drag to reorder">
+              <Section title="Work states" sub="{states.length} states{acting ? ' · drag to reorder' : ''}">
                 {#snippet children()}
+                  <div class="state-rows" role="presentation" bind:this={stateRows}
+                       ondragover={aim} ondrop={drop}
+                       ondragleave={(e) => { if (!stateRows.contains(e.relatedTarget)) gap = null; }}>
+                  {#if gap}<i class="drop-line" style:top="{gap.top}px"></i>{/if}
                   <table class="table">
                     <thead>
                       <tr>
-                        <th style="width:30px"></th>
+                        {#if acting}<th style="width:30px"></th>{/if}
                         <th>State</th>
                         <th style="width:130px">Role</th>
                         <th style="width:180px">Appears in</th>
-                        <th style="width:90px"></th>
+                        {#if acting}<th style="width:90px"></th>{/if}
                       </tr>
                     </thead>
                     <tbody>
                       {#each states as s (s.id)}
-                        <tr draggable="true"
+                        <tr draggable={acting} data-id={s.id}
                             ondragstart={(e) => { dragged = s; e.dataTransfer.effectAllowed = "move"; }}
-                            ondragover={(e) => e.preventDefault()}
-                            ondrop={(e) => { e.preventDefault(); dropOn(s); }}>
-                          <td style="width:30px;cursor:grab;color:var(--ghost)">≡</td>
+                            ondragend={letGo}>
+                          {#if acting}<td style="width:30px;cursor:grab;color:var(--ghost)">≡</td>{/if}
                           <td>
                             <span style="display:flex;align-items:center;gap:8px">
                               <StatePip role={s.role} /><span>{s.name}</span>
@@ -158,26 +180,33 @@
                           </td>
                           <td><RoleBadge role={s.role} /></td>
                           <td class="explain">{appearsIn(s)}</td>
-                          <td>
-                            <div style="display:flex;gap:4px;justify-content:flex-end">
-                              <button class="btn quiet small" title="Edit" onclick={() => editState(s)}>
-                                <Icon body={NAV.pen} size={13} />
-                              </button>
-                              {#if !s.role}
-                                <button class="btn quiet small" title="Delete"
-                                        onclick={() => guard(() => api.deleteWorkState(s.id))}>
-                                  <Icon body={NAV.close} size={11} />
+                          {#if acting}
+                            <td>
+                              <div style="display:flex;gap:4px;justify-content:flex-end">
+                                <button class="btn quiet small" title="Edit" onclick={() => editState(s)}>
+                                  <Icon body={NAV.pen} size={13} />
                                 </button>
-                              {/if}
-                            </div>
-                          </td>
+                                {#if !s.role}
+                                  <button class="btn quiet small" title="Delete"
+                                          onclick={() => guard(() => api.deleteWorkState(s.id))}>
+                                    <Icon body={NAV.close} size={11} />
+                                  </button>
+                                {/if}
+                              </div>
+                            </td>
+                          {/if}
                         </tr>
                       {/each}
                     </tbody>
                   </table>
-                  <button class="btn small" style="margin-top:10px" onclick={() => editState(null)}>
-                    <Icon body={NAV.plus} size={11} /><span>Add state</span>
-                  </button>
+                  </div>
+                  {#if acting}
+                    <button class="btn small" style="margin-top:10px" onclick={() => editState(null)}>
+                      <Icon body={NAV.plus} size={11} /><span>Add state</span>
+                    </button>
+                  {:else}
+                    {@render readOnly()}
+                  {/if}
                 {/snippet}
               </Section>
             </div>
@@ -210,7 +239,10 @@
             {#snippet children()}
               <table class="table">
                 <thead>
-                  <tr><th>Member</th><th style="width:140px">Role</th><th style="width:160px"></th></tr>
+                  <tr>
+                    <th>Member</th><th style="width:140px">Role</th>
+                    {#if acting}<th style="width:160px"></th>{/if}
+                  </tr>
                 </thead>
                 <tbody>
                   {#each members as m (m.userId)}
@@ -220,35 +252,50 @@
                           <Avatar name={m.username} /><span>{m.username}</span>
                         </span>
                       </td>
-                      <td>
-                        <select class="input" style="height:26px" aria-label="Role for {m.username}"
-                                onchange={(e) => guard(() => api.setMember(teamId, m.userId, e.currentTarget.value))}>
-                          {#each ["member", "admin"] as r}
-                            <option value={r} selected={m.role === r}>{r}</option>
-                          {/each}
-                        </select>
-                      </td>
-                      <td>
-                        <button class="btn quiet small"
-                                onclick={() => guard(() => api.removeMember(teamId, m.userId))}>
-                          Remove
-                        </button>
-                      </td>
+                      {#if acting}
+                        <td>
+                          <select class="input" style="height:26px" aria-label="Role for {m.username}"
+                                  onchange={(e) => guard(() => api.setMember(teamId, m.userId, e.currentTarget.value))}>
+                            {#each ["member", "admin"] as r}
+                              <option value={r} selected={m.role === r}>{r}</option>
+                            {/each}
+                          </select>
+                        </td>
+                        <td>
+                          <button class="btn quiet small"
+                                  onclick={() => guard(() => api.removeMember(teamId, m.userId))}>
+                            Remove
+                          </button>
+                        </td>
+                      {:else}
+                        <td>{m.role}</td>
+                      {/if}
                     </tr>
                   {/each}
                 </tbody>
               </table>
-              <button class="btn small" style="margin-top:10px" onclick={addMember}>Add a member</button>
+              {#if acting}
+                <button class="btn small" style="margin-top:10px" onclick={addMember}>Add a member</button>
+              {:else}
+                {@render readOnly()}
+              {/if}
             {/snippet}
           </Section>
 
         {:else if tab === "identity"}
           <Section title="Identity">
             {#snippet children()}
-              <label class="field">
-                <span class="field-label">Name</span>
-                <input class="input" bind:value={teamName} />
-              </label>
+              {#if acting}
+                <label class="field">
+                  <span class="field-label">Name</span>
+                  <input class="input" bind:value={teamName} />
+                </label>
+              {:else}
+                <div class="field" style="margin-bottom:12px">
+                  <span class="field-label">Name</span>
+                  <span>{team.name}</span>
+                </div>
+              {/if}
               <div class="field">
                 <span class="field-label">Short code</span>
                 <div style="display:flex;align-items:center;gap:8px">
@@ -258,11 +305,15 @@
                   </span>
                 </div>
               </div>
-              <button class="btn primary" style="margin-top:12px;align-self:flex-start"
-                      onclick={() => guard(async () => {
-                        await api.updateTeam(teamId, { name: teamName });
-                        await reloadContext(teamId);
-                      })}>Save</button>
+              {#if acting}
+                <button class="btn primary" style="margin-top:12px;align-self:flex-start"
+                        onclick={() => guard(async () => {
+                          await api.updateTeam(teamId, { name: teamName });
+                          await reloadContext(teamId);
+                        })}>Save</button>
+              {:else}
+                {@render readOnly()}
+              {/if}
             {/snippet}
           </Section>
 

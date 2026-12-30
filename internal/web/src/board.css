@@ -29,8 +29,8 @@
   position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none;
   border-color: var(--border-strong); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
 }
-.backlog-rows { position: relative; }
-.backlog-rows .drop-line { left: 0; right: 0; z-index: 2; }
+.backlog-rows, .state-rows { position: relative; }
+:is(.backlog-rows, .state-rows) .drop-line { left: 0; right: 0; z-index: 2; }
 .table tbody tr.held, .table tbody tr.settling { position: relative; z-index: 1; transition: none; }
 .table tbody tr.held { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
 .table tbody tr:is(.held, .settling) td { background: var(--surface); }

@@ -92,6 +92,16 @@ func UpdateWorkState(ctx context.Context, q Q, s WorkState) error {
 	return err
 }
 
+func NumberWorkStates(ctx context.Context, q Q, inOrder []WorkState) error {
+	for i, s := range inOrder {
+		if _, err := q.ExecContext(ctx, `UPDATE work_states SET position = ? WHERE id = ? AND position <> ?`,
+			i+1, s.ID, i+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func DeleteWorkState(ctx context.Context, q Q, id int64) error {
 	var n int
 	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM items WHERE state_id = ?`, id).Scan(&n); err != nil {

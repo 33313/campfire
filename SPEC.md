@@ -268,7 +268,8 @@ with that image selected.
 ### 7.1 Definition
 
 Each team orders its own states. Exactly one state MUST hold each role. Any number of intermediate
-states may have no role.
+states may have no role. A new state goes after the last accepted or intermediate one. Adding, moving
+or deleting a state numbers the team's states from 1 without gaps.
 
 | Role | Meaning |
 |---|---|
