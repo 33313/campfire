@@ -62,14 +62,17 @@
   ]);
 
   const ask = latest();
+  let answered = null;
   const pager = createPager(() => load());
   const load = () => pager.during(async () => {
-    const res = await ask((signal) => api.listBuckets(query, "", signal));
+    const asked = query;
+    const res = await ask((signal) => api.listBuckets(asked, "", signal));
     if (res.superseded) return;
     if (res.error) {
-      if (page) failure(res.error); else error = res.error;
+      if (answered === asked) failure(res.error); else error = res.error;
       return;
     }
+    answered = asked;
     page = res.value;
     paged = false;
     stale = false;
@@ -86,7 +89,17 @@
   }
 
   $effect(() => { if (query) untrack(load); });
-  $effect(() => onNotify(() => (paged ? (stale = true) : load())));
+  $effect(() => onNotify(() => (paged ? (stale = true) : load()), changesBuckets));
+
+  function changesBuckets(n) {
+    if (/^(team|work_state)\.(updated|deleted)$/.test(n.kind)) return true;
+    if (n.kind === "item.deleted" || n.field === "bucket") return true;
+    if (!n.bucket) return false;
+    if (n.bucket === n.identifier) return /^item\.(created|updated|state_changed)$/.test(n.kind);
+    if (n.kind === "item.created" || n.field === "team") return true;
+    return n.kind === "item.state_changed"
+      && (answered !== query || buckets.some((b) => b.identifier === n.bucket));
+  }
 
   function setScope(id) {
     scope = id;

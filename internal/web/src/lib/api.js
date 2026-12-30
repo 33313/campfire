@@ -205,7 +205,7 @@ export const api = {
   deleteForge: (id) => del(`/api/forges/${id}`),
   syncForge: (id) => post(`/api/forges/${id}/sync`),
 
-  getLog: (params) => get(`/api/log?${new URLSearchParams(params)}`),
+  getLog: (params, signal) => get(`/api/log?${new URLSearchParams(params)}`, signal),
   listSnapshots: () => get("/api/snapshots"),
   importSnapshot: async (file) => {
     await get(`/api/snapshots/import?size=${file.size}&zip=${/\.db$/i.test(file.name) ? 0 : 1}`);

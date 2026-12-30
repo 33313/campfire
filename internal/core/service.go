@@ -46,8 +46,8 @@ func (t *wtx) log(ctx context.Context, e store.Event) error {
 	e.ActorID = t.actor.UserID
 	e.AgentTokenID = t.actor.AgentTokenID
 	if e.ItemID != 0 && e.ItemIdentifier == "" {
-		if identifier, err := store.IdentifierOf(ctx, t.Tx, e.ItemID); err == nil {
-			e.ItemIdentifier = identifier
+		if identifier, bucket, err := store.IdentifiersOf(ctx, t.Tx, e.ItemID); err == nil {
+			e.ItemIdentifier, e.BucketIdentifier = identifier, bucket
 		}
 	}
 	if e.LiveOnly() {

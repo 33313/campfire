@@ -54,7 +54,9 @@ type Event struct {
 	AgentName      string `json:"agentName,omitempty"`
 	ItemIdentifier string `json:"itemIdentifier,omitempty"`
 	TeamShortCode  string `json:"teamShortCode,omitempty"`
-	ItemVersion    int64  `json:"-"`
+
+	ItemVersion      int64  `json:"-"`
+	BucketIdentifier string `json:"-"`
 }
 
 func (e Event) LiveOnly() bool {
@@ -178,10 +180,12 @@ func LatestSeq(ctx context.Context, q Q) (int64, error) {
 
 func EventsAfter(ctx context.Context, q Q, afterSeq int64, limit int) ([]Event, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT e.seq, e.kind, e.item_id, e.team_id, i.number, ot.short_code
+		SELECT e.seq, e.kind, e.field, e.item_id, e.team_id, i.number, ot.short_code, b.number, bt.short_code
 		FROM events e
 		LEFT JOIN items i ON i.id = e.item_id
 		LEFT JOIN teams ot ON ot.id = i.origin_team_id
+		LEFT JOIN items b ON b.id = CASE i.kind WHEN 'bucket' THEN i.id ELSE i.bucket_id END
+		LEFT JOIN teams bt ON bt.id = b.origin_team_id
 		WHERE e.seq > ? ORDER BY e.seq LIMIT ?`, afterSeq, limit)
 	if err != nil {
 		return nil, err
@@ -190,14 +194,18 @@ func EventsAfter(ctx context.Context, q Q, afterSeq int64, limit int) ([]Event, 
 	var out []Event
 	for rows.Next() {
 		var e Event
-		var itemID, teamID, number sql.NullInt64
-		var originCode sql.NullString
-		if err := rows.Scan(&e.Seq, &e.Kind, &itemID, &teamID, &number, &originCode); err != nil {
+		var itemID, teamID, number, bucketNumber sql.NullInt64
+		var field, originCode, bucketCode sql.NullString
+		if err := rows.Scan(&e.Seq, &e.Kind, &field, &itemID, &teamID,
+			&number, &originCode, &bucketNumber, &bucketCode); err != nil {
 			return nil, err
 		}
-		e.ItemID, e.TeamID = num(itemID), num(teamID)
+		e.Field, e.ItemID, e.TeamID = text(field), num(itemID), num(teamID)
 		if originCode.Valid && number.Valid {
 			e.ItemIdentifier = Identifier(originCode.String, number.Int64)
+		}
+		if bucketCode.Valid && bucketNumber.Valid {
+			e.BucketIdentifier = Identifier(bucketCode.String, bucketNumber.Int64)
 		}
 		out = append(out, e)
 	}

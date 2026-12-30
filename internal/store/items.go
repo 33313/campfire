@@ -187,19 +187,27 @@ func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
 	return ItemByID(ctx, q, id)
 }
 
-func IdentifierOf(ctx context.Context, q Q, id int64) (string, error) {
+func IdentifiersOf(ctx context.Context, q Q, id int64) (item, bucket string, err error) {
 	var code string
 	var number int64
-	err := q.QueryRowContext(ctx, `
-		SELECT ot.short_code, i.number FROM items i
-		JOIN teams ot ON ot.id = i.origin_team_id WHERE i.id = ?`, id).Scan(&code, &number)
+	var bucketCode sql.NullString
+	var bucketNumber sql.NullInt64
+	err = q.QueryRowContext(ctx, `
+		SELECT ot.short_code, i.number, bt.short_code, b.number FROM items i
+		JOIN teams ot ON ot.id = i.origin_team_id
+		LEFT JOIN items b ON b.id = CASE i.kind WHEN 'bucket' THEN i.id ELSE i.bucket_id END
+		LEFT JOIN teams bt ON bt.id = b.origin_team_id
+		WHERE i.id = ?`, id).Scan(&code, &number, &bucketCode, &bucketNumber)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
+		return "", "", ErrNotFound
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return Identifier(code, number), nil
+	if bucketCode.Valid {
+		bucket = Identifier(bucketCode.String, bucketNumber.Int64)
+	}
+	return Identifier(code, number), bucket, nil
 }
 
 func ItemByID(ctx context.Context, q Q, id int64) (Item, error) {
