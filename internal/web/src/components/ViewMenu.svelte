@@ -2,7 +2,7 @@
 
   import { untrack, tick } from "svelte";
   import { editView, deleteView } from "../lib/views.js";
-  import { rememberFocus } from "../lib/focus.js";
+  import { openMenu } from "../lib/dismiss.js";
 
   let { view, x, y, onclose } = $props();
 
@@ -10,17 +10,7 @@
   let el = $state(null);
 
   $effect(() => {
-    const returnFocus = rememberFocus();
-    el.querySelector("button").focus();
-    const away = (e) => { if (!el?.contains(e.target)) onclose(); };
-    const key = (e) => e.key === "Escape" && onclose();
-    addEventListener("pointerdown", away, true);
-    addEventListener("keydown", key);
-    return () => {
-      removeEventListener("pointerdown", away, true);
-      removeEventListener("keydown", key);
-      returnFocus();
-    };
+    return openMenu(el, onclose);
   });
 
   const top = $derived(Math.min(y, innerHeight - 110));

@@ -143,13 +143,13 @@
         </p>
 
         {#each forges || [] as f (f.id)}
-          <div style="display:flex;align-items:center;gap:8px;margin:18px 0 6px">
+          <div class="settings-forge-heading">
             <a href={f.url} target="_blank" rel="noopener">{f.url}</a>
             <span class="explain" title={f.syncError || ""}>
               {FORGES[f.kind].name} · as {f.account} · {f.mode === "poll" ? `polled every ${f.pollMinutes} min` : "webhook"} ·
               {syncing[f.id] ? "syncing…" : f.syncError ? `sync failed: ${f.syncError}` : f.syncedAt ? `synced ${ago(f.syncedAt)}` : "not synced yet"}
             </span>
-            <span style="margin-left:auto"></span>
+            <span class="settings-spacer"></span>
             <button class="btn quiet small" disabled={syncing[f.id]} onclick={() => sync(f)}>Sync</button>
             <button class="btn quiet small" onclick={() => newToken(f)}>New token</button>
             <button class="btn quiet small" onclick={() => removeForge(f)}>Remove</button>
@@ -158,9 +158,9 @@
             <table class="table">
               <tbody>
                 <tr>
-                  <td class="explain" style="width:120px">Webhook</td>
+                  <td class="settings-width-120 explain">Webhook</td>
                   <td><code>{hookOf(f)}</code></td>
-                  <td style="width:80px"><button class="btn quiet small" onclick={() => copy(hookOf(f))}>Copy</button></td>
+                  <td class="settings-width-80"><button class="btn quiet small" onclick={() => copy(hookOf(f))}>Copy</button></td>
                 </tr>
                 <tr>
                   <td class="explain">Secret</td>
@@ -169,14 +169,14 @@
                 </tr>
               </tbody>
             </table>
-            <p class="explain" style="margin-top:6px">{FORGES[f.kind].hook}</p>
+            <p class="settings-hint explain">{FORGES[f.kind].hook}</p>
           {/if}
         {/each}
 
-        <form style="margin-top:22px" onsubmit={addForge}>
+        <form class="settings-new-forge" onsubmit={addForge}>
           <span class="field-label">{forges?.length ? "Add another forge" : "Add a forge"}</span>
-          <div style="display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap">
-            <select class="input" style="width:200px" aria-label="Kind of forge"
+          <div class="settings-forge-fields">
+            <select class="settings-width-200 input" aria-label="Kind of forge"
                     value={choice.id} onchange={(e) => (choice = CHOICES.find((c) => c.id === e.currentTarget.value))}>
               <optgroup label="Hosted">
                 {#each CHOICES.filter((c) => c.hosted) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
@@ -186,23 +186,23 @@
               </optgroup>
             </select>
             {#if !choice.hosted}
-              <input class="input" style="width:240px" aria-label="Address" placeholder="https://git.example.com"
+              <input class="settings-width-240 input" aria-label="Address" placeholder="https://git.example.com"
                      bind:value={forgeURL} />
             {/if}
-            <input class="input" style="width:240px" type="password" aria-label="Access token"
+            <input class="settings-width-240 input" type="password" aria-label="Access token"
                    placeholder="Access token" autocomplete="off" bind:value={forgeToken} />
             <button class="btn primary small" disabled={!(choice.hosted || forgeURL) || !forgeToken}>Add</button>
           </div>
           {#if pollable(choice.kind)}
-            <div class="explain" style="display:flex;gap:6px;align-items:center;margin-top:8px">
+            <div class="settings-poll explain">
               Updates by
-              <select class="input" style="width:120px" aria-label="How it updates" bind:value={mode}>
+              <select class="settings-width-120 input" aria-label="How it updates" bind:value={mode}>
                 <option value="poll">Polling</option>
                 <option value="webhook">Webhook</option>
               </select>
               {#if mode === "poll"}
                 every
-                <input class="input" style="width:64px" type="number" min="1" max="1440"
+                <input class="settings-width-64 input" type="number" min="1" max="1440"
                        aria-label="Minutes between checks" bind:value={pollMinutes} />
                 minutes
               {:else if choice.kind === "github"}
@@ -210,7 +210,7 @@
               {/if}
             </div>
           {/if}
-          <p class="explain" style="margin-top:8px">{FORGES[choice.kind].token}</p>
+          <p class="settings-detail explain">{FORGES[choice.kind].token}</p>
         </form>
       {/if}
     {/snippet}
@@ -228,21 +228,21 @@
         <table class="table">
           <thead>
             <tr>
-              <th>Token</th><th style="width:180px">Acts as</th>
-              <th style="width:160px">Last used</th><th style="width:100px"></th>
+              <th>Token</th><th class="settings-width-180">Acts as</th>
+              <th class="settings-width-160">Last used</th><th class="settings-width-100"></th>
             </tr>
           </thead>
           <tbody>
             {#each tokens as t (t.id)}
               <tr>
                 <td>
-                  <span style="display:flex;align-items:center;gap:8px">
+                  <span class="settings-row">
                     <Icon body={NAV.agent} size={13} color="var(--accent)" />
                     <span>{t.name}</span>
                   </span>
                 </td>
                 <td>
-                  <span style="display:flex;align-items:center;gap:8px">
+                  <span class="settings-row">
                     <Avatar name={usernameOf(t.userId)} /><span>{usernameOf(t.userId)}</span>
                   </span>
                 </td>

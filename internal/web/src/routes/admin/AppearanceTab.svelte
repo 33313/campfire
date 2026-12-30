@@ -111,25 +111,25 @@
             {/if}
           </span></div>
       </div>
-      <p class="explain" style="margin-top:6px">PNG, ICO, SVG, GIF, WebP or JPEG, at most 512KB.</p>
+      <p class="settings-hint explain">PNG, ICO, SVG, GIF, WebP or JPEG, at most 512KB.</p>
     {/snippet}
   </Section>
   <ThemeSettings scope="instance" />
   <Section title="Bucket icons" sub="{offered} of {Object.keys(BUCKET_ICONS).length} offered">
     {#snippet children()}
       <p class="explain">Hidden groups leave the pickers. Buckets keep their icons.</p>
-      <table class="table" style="margin-top:8px">
+      <table class="settings-detail table">
         <tbody>
           {#each Object.entries(BUCKET_ICON_GROUPS) as [group, set] (group)}
             {@const on = !app.appearance.hiddenGroups.includes(group)}
             <tr>
-              <td style="width:46px">
+              <td class="settings-width-46">
                 <button class="toggle" class:on aria-label="Offer {GROUP_NAMES[group]}" aria-pressed={on}
                         onclick={() => setLooks({ hiddenGroups: flip(app.appearance.hiddenGroups, group) })}><i></i></button>
               </td>
-              <td style="width:110px">{GROUP_NAMES[group]}</td>
+              <td class="settings-width-110">{GROUP_NAMES[group]}</td>
               <td>
-                <span style="display:flex;gap:8px;flex-wrap:wrap;opacity:{on ? 1 : 0.35}">
+                <span class="settings-icons" style:opacity={on ? 1 : 0.35}>
                   {#each Object.keys(set) as name (name)}<BucketIcon {name} size={14} />{/each}
                 </span>
               </td>
@@ -146,22 +146,22 @@
         Only stroked shapes are kept; other files are skipped.
       </p>
       {#if app.iconSets.length}
-        <table class="table" style="margin-top:8px">
+        <table class="settings-detail table">
           <tbody>
             {#each app.iconSets as set (set.id)}
               <tr>
-                <td style="width:46px">
+                <td class="settings-width-46">
                   <button class="toggle" class:on={!set.hidden} aria-label="Offer {set.name}"
                           aria-pressed={!set.hidden} onclick={() => hideSet(set)}><i></i></button>
                 </td>
-                <td style="width:110px">{set.name}</td>
-                <td style="width:110px"><span class="code-badge">{set.prefix}.*</span></td>
+                <td class="settings-width-110">{set.name}</td>
+                <td class="settings-width-110"><span class="code-badge">{set.prefix}.*</span></td>
                 <td>
-                  <span style="display:flex;gap:8px;flex-wrap:wrap;opacity:{set.hidden ? 0.35 : 1}">
+                  <span class="settings-icons" style:opacity={set.hidden ? 0.35 : 1}>
                     {#each set.icons as i (i.key)}<span title={i.key}><BucketIcon name={i.key} size={14} /></span>{/each}
                   </span>
                 </td>
-                <td style="width:80px"><button class="btn quiet small" onclick={() => deleteSet(set)}>Delete</button></td>
+                <td class="settings-width-80"><button class="btn quiet small" onclick={() => deleteSet(set)}>Delete</button></td>
               </tr>
             {/each}
           </tbody>
@@ -181,7 +181,7 @@
         <button class="btn primary small" disabled={!setName.trim() || !setPrefix.trim() || !setFiles.length}>Add set</button>
       </form>
       {#if skipped.length}
-        <p class="explain" style="margin-top:8px">Skipped {skipped.length}:</p>
+        <p class="settings-detail explain">Skipped {skipped.length}:</p>
         <ul class="explain icon-set-skipped">
           {#each skipped as s (s.file)}<li><code>{s.file}</code>: {s.reason}</li>{/each}
         </ul>
@@ -190,23 +190,23 @@
   </Section>
   <Section title="Bucket colours" sub={MODES.find(([m]) => m === app.appearance.colorMode)?.[1]}>
     {#snippet children()}
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div class="settings-choices">
         {#each MODES as [mode, label] (mode)}
           <button class="chip" class:on={app.appearance.colorMode === mode} aria-pressed={app.appearance.colorMode === mode}
                   onclick={() => setLooks({ colorMode: mode })}>{label}</button>
         {/each}
       </div>
-      <p class="explain" style="margin-top:6px">{MODES.find(([m]) => m === app.appearance.colorMode)?.[2]}</p>
+      <p class="settings-hint explain">{MODES.find(([m]) => m === app.appearance.colorMode)?.[2]}</p>
       {#if app.appearance.colorMode !== "off"}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:14px">
+        <div class="settings-palette">
           {#each Object.entries(BUCKET_COLOURS) as [name, value] (name)}
             {@const on = !app.appearance.hiddenColors.includes(name)}
             <button class="swatch" aria-pressed={on} title="{on ? '' : 'Hidden: '}{name}"
-                    aria-label="Offer {name}" style="background:{value};border-color:{value};opacity:{on ? 1 : 0.25}"
+                    aria-label="Offer {name}" style:background={value} style:border-color={value} style:opacity={on ? 1 : 0.25}
                     onclick={() => setLooks({ hiddenColors: flip(app.appearance.hiddenColors, name) })}></button>
           {/each}
         </div>
-        <p class="explain" style="margin-top:6px">Click to hide or show a colour.</p>
+        <p class="settings-hint explain">Click to hide or show a colour.</p>
       {/if}
     {/snippet}
   </Section>

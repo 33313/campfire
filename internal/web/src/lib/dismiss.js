@@ -1,6 +1,6 @@
-import { unfocused } from "./focus.js";
+import { rememberFocus, unfocused } from "./focus.js";
 
-export function dismiss(els, away, escape = away) {
+export function dismiss(els, away, escape = away, restore) {
   const trigger = els().at(-1);
   const down = (e) => { if (!els().some((el) => el?.contains(e.target))) away(); };
   const key = (e) => {
@@ -14,8 +14,15 @@ export function dismiss(els, away, escape = away) {
   return () => {
     removeEventListener("pointerdown", down, true);
     removeEventListener("keydown", key, true);
-    if (unfocused()) (trigger.querySelector("button") || trigger).focus({ preventScroll: true });
+    if (restore) restore();
+    else if (unfocused()) (trigger.querySelector("button") || trigger).focus({ preventScroll: true });
   };
+}
+
+export function openMenu(menu, close) {
+  const restore = rememberFocus();
+  menu.querySelector("button").focus();
+  return dismiss(() => [menu], close, close, restore);
 }
 
 export function under(anchor, width = 260) {

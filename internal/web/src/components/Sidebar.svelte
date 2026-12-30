@@ -1,4 +1,5 @@
 <script>
+  import { dismiss } from "../lib/dismiss.js";
   import Icon from "./Icon.svelte";
   import Avatar from "./Avatar.svelte";
   import TeamMark from "./TeamMark.svelte";
@@ -52,9 +53,7 @@
 
   $effect(() => {
     if (!open) return;
-    const away = (e) => { if (!menu?.contains(e.target)) open = false; };
-    addEventListener("pointerdown", away, true);
-    return () => removeEventListener("pointerdown", away, true);
+    return dismiss(() => [menu], () => open = false);
   });
 
   function choose(id) {
@@ -79,8 +78,7 @@
     </div>
     <div class="team-menu" bind:this={menu}>
       <button class="team-switch" class:on={open} aria-expanded={open} aria-haspopup="menu"
-              onclick={() => (open = !open)}
-              onkeydown={(e) => e.key === "Escape" && (open = false)}>
+              onclick={() => (open = !open)}>
         <TeamMark team={known} size={22} showCode={false} />
         <span class="team-name">{known ? known.name : "No team yet"}</span>
         <Icon body={NAV.chevron} size={11} color="var(--faint)" />
