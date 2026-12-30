@@ -1,0 +1,3 @@
+kind: Fixed
+body: Campfire stops and restarts right away when someone has it open in a browser. It used to wait 5 seconds, also for updates and restores. Saves in progress still finish, and open tabs reconnect by themselves.
+time: 2026-12-30T01:57:06.172056359+01:00

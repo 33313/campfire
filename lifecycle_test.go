@@ -56,10 +56,34 @@ func testServe(t *testing.T, restore bool) {
 		t.Fatal(res.Status)
 	}
 
+	svc := core.New(db)
+	if _, err := svc.Bootstrap(ctx, "root", "correct horse battery"); err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.SignIn(ctx, "root", "correct horse battery", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unused, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unused.Close()
+	tab, err := http.NewRequestWithContext(t.Context(), "GET", "http://"+listener.Addr().String()+"/api/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tab.AddCookie(&http.Cookie{Name: "campfire_session", Value: session.Token})
+	stream, err := http.DefaultClient.Do(tab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+	if stream.StatusCode != http.StatusOK {
+		t.Fatal(stream.Status)
+	}
+
 	if restore {
-		if _, err := core.New(db).Bootstrap(ctx, "root", "correct horse battery"); err != nil {
-			t.Fatal(err)
-		}
 		snap, err := takeSnapshot(ctx, cfg, db)
 		if err != nil {
 			t.Fatal(err)
@@ -83,8 +107,8 @@ func testServe(t *testing.T, restore bool) {
 	var stopped result
 	select {
 	case stopped = <-done:
-	case <-time.After(8 * time.Second):
-		t.Fatal("shutdown stalled")
+	case <-time.After(3 * time.Second):
+		t.Fatal("shutdown waited for an open tab")
 	}
 	if stopped.err != nil {
 		t.Fatal(stopped.err)
