@@ -181,14 +181,7 @@ func (s *Server) setThemes(w http.ResponseWriter, r *http.Request, a core.Actor)
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	scope := r.PathValue("scope")
-	if err := s.svc.SetThemeSettings(r.Context(), a, scope, in); err != nil {
-		return nil, err
-	}
-	if scope == "instance" {
-		s.Announce("themes")
-	}
-	return nil, nil
+	return nil, s.svc.SetThemeSettings(r.Context(), a, r.PathValue("scope"), in)
 }
 
 func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -330,7 +323,7 @@ func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request, a core.Ac
 	if s.InstallUpdate == nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Message: "this instance cannot install updates"}
 	}
-	if err := s.InstallUpdate(r.Context()); err != nil {
+	if err := s.InstallUpdate(r.Context(), a); err != nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Message: err.Error()}
 	}
 	return nil, nil

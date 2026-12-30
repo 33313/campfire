@@ -12,6 +12,7 @@ import (
 
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/config"
+	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -191,14 +192,14 @@ func withRecoveryAdvice(cfg config.Config, err error) error {
 		err, snaps[0].Path, snaps[0].Taken.Format(time.RFC3339), snaps[0].Path)
 }
 
-func prepareRestore(ctx context.Context, cfg config.Config, path string, expected []int64) (func() error, error) {
+func prepareRestore(ctx context.Context, cfg config.Config, a core.Actor, path string, expected []int64) (func() error, error) {
 	work, err := os.MkdirTemp(filepath.Dir(cfg.Database), ".snapshot-restore-")
 	if err != nil {
 		return nil, err
 	}
 	staged := cfg
 	staged.Database = filepath.Join(work, "campfire.db")
-	if err := stageSnapshot(staged, path, expected); err != nil {
+	if err := stageSnapshot(ctx, staged, a, path, expected); err != nil {
 		os.RemoveAll(work)
 		return nil, err
 	}
@@ -212,7 +213,7 @@ func prepareRestore(ctx context.Context, cfg config.Config, path string, expecte
 	}, nil
 }
 
-func stageSnapshot(cfg config.Config, path string, expected []int64) error {
+func stageSnapshot(ctx context.Context, cfg config.Config, a core.Actor, path string, expected []int64) error {
 	missing, err := backup.RestoreWithMedia(path, cfg.Database, len(expected) > 0)
 	if err != nil {
 		return err
@@ -231,6 +232,9 @@ func stageSnapshot(cfg config.Config, path string, expected []int64) error {
 	}
 	if err == nil {
 		_, err = db.W.Exec("DELETE FROM sessions; DELETE FROM one_time_links; UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL", store.Now())
+	}
+	if err == nil {
+		err = core.New(db).RecordRestore(ctx, a, filepath.Base(path))
 	}
 	if err == nil {
 		err = db.CheckIntegrity(context.Background())

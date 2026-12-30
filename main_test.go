@@ -470,7 +470,7 @@ func TestBrowserRestorePreservesCurrentDatabaseAndExpiresAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor := core.Actor{UserID: user.ID, IsAdmin: true}
+	actor := core.Actor{UserID: user.ID, Username: user.Username, IsAdmin: true}
 	token, err := svc.IssueAgentToken(ctx, actor, "test")
 	if err != nil {
 		t.Fatal(err)
@@ -482,10 +482,10 @@ func TestBrowserRestorePreservesCurrentDatabaseAndExpiresAccess(t *testing.T) {
 	if _, err := svc.CreateTeam(ctx, actor, "After", "AF"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := prepareRestore(ctx, cfg, snap.Path, []int64{999}); err == nil {
+	if _, err := prepareRestore(ctx, cfg, actor, snap.Path, []int64{999}); err == nil {
 		t.Fatal("accepted a different set of missing files")
 	}
-	install, err := prepareRestore(ctx, cfg, snap.Path, nil)
+	install, err := prepareRestore(ctx, cfg, actor, snap.Path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,6 +517,15 @@ func TestBrowserRestorePreservesCurrentDatabaseAndExpiresAccess(t *testing.T) {
 		agent, err := s.ResolveAgentToken(ctx, token.Token)
 		if err != nil || (agent.UserID != 0) != (want == 1) {
 			t.Fatalf("agent for %s: %v %v", path, agent, err)
+		}
+		page, err := s.Log(ctx, actor, store.EventFilter{Field: "snapshot_restored"}, 0, 10)
+		if err != nil || len(page.Events) != 1-want {
+			t.Fatalf("restores recorded in %s: %v %v", path, page, err)
+		}
+		for _, e := range page.Events {
+			if e.ActorName != "root" || e.NewValue != filepath.Base(snap.Path) {
+				t.Fatalf("restore recorded as %+v", e)
+			}
 		}
 	}
 }

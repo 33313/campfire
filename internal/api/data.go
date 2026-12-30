@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"path/filepath"
 
@@ -13,7 +14,7 @@ type Data struct {
 	Snapshots      string
 	MovesSnapshots bool
 	Fixed          bool
-	Move           func(dir string) error
+	Move           func(ctx context.Context, a core.Actor, dir string) error
 }
 
 func (s *Server) getData(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -37,7 +38,7 @@ func (s *Server) moveData(w http.ResponseWriter, r *http.Request, a core.Actor) 
 	if s.Data.Fixed || s.Data.Move == nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "directory", Message: "this deployment decides where the data lives"}
 	}
-	if err := s.Data.Move(in.Directory); err != nil {
+	if err := s.Data.Move(r.Context(), a, in.Directory); err != nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "directory", Message: err.Error()}
 	}
 	return map[string]string{"directory": filepath.Clean(in.Directory)}, nil

@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/33313/campfire/internal/api"
 	"github.com/33313/campfire/internal/config"
+	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/updates"
 )
 
@@ -37,9 +39,9 @@ func (r *restarts) request(prepare func() (func() error, error)) error {
 	return nil
 }
 
-func (r *restarts) restore(ctx context.Context, cfg config.Config, path string, missing []int64, id string) error {
+func (r *restarts) restore(ctx context.Context, cfg config.Config, a core.Actor, path string, missing []int64, id string) error {
 	return r.request(func() (func() error, error) {
-		install, err := prepareRestore(ctx, cfg, path, missing)
+		install, err := prepareRestore(ctx, cfg, a, path, missing)
 		if err != nil {
 			return nil, err
 		}
@@ -54,7 +56,7 @@ func (r *restarts) restore(ctx context.Context, cfg config.Config, path string, 
 	})
 }
 
-func (r *restarts) update(ctx context.Context, exe string, checker *updates.Checker) error {
+func (r *restarts) update(ctx context.Context, exe string, checker *updates.Checker, record func(version string) error) error {
 	return r.request(func() (func() error, error) {
 		status := checker.Status()
 		if !status.Newer || status.Error != "" {
@@ -64,13 +66,20 @@ func (r *restarts) update(ctx context.Context, exe string, checker *updates.Chec
 		if err != nil {
 			return nil, err
 		}
+		if err := record(status.Latest.Version); err != nil {
+			os.Remove(staged)
+			return nil, err
+		}
 		return func() error { return installAndRestart(exe, staged) }, nil
 	})
 }
 
-func (r *restarts) move(cfg config.Config, configPath, dir string) error {
+func (r *restarts) move(cfg config.Config, configPath, dir string, record func() error) error {
 	return r.request(func() (func() error, error) {
 		if err := checkMoveTarget(cfg, configPath, dir); err != nil {
+			return nil, err
+		}
+		if err := record(); err != nil {
 			return nil, err
 		}
 		return func() error {

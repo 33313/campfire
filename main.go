@@ -366,8 +366,8 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 		Take: func(ctx context.Context) (backup.Snapshot, error) { return takeSnapshot(ctx, cfg, db) }}
 	apiServer.Updates = updates.New(buildVersion())
 	apiServer.Snapshots.LastRestore = *changes.last
-	apiServer.Snapshots.Restore = func(ctx context.Context, path string, missing []int64, id string) error {
-		return changes.restore(ctx, cfg, path, missing, id)
+	apiServer.Snapshots.Restore = func(ctx context.Context, a core.Actor, path string, missing []int64, id string) error {
+		return changes.restore(ctx, cfg, a, path, missing, id)
 	}
 	exe, updateErr := updates.Executable(buildVersion())
 	svc.AutomaticUpdatesDefault = cfg.Updates.Automatic
@@ -377,15 +377,19 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	if updateErr != nil {
 		apiServer.UpdateUnavailable = updateErr.Error()
 	} else {
-		apiServer.InstallUpdate = func(ctx context.Context) error {
-			return changes.update(ctx, exe, apiServer.Updates)
+		apiServer.InstallUpdate = func(ctx context.Context, a core.Actor) error {
+			return changes.update(ctx, exe, apiServer.Updates, func(version string) error {
+				return svc.RecordInstance(ctx, a, "update", buildVersion(), version)
+			})
 		}
 	}
 	apiServer.Data = api.Data{Database: cfg.Database, Config: configPath, Snapshots: cfg.Snapshots.Dir,
 		MovesSnapshots: movesSnapshots(cfg),
 		Fixed:          os.Getenv("CAMPFIRE_CONTAINER") != "",
-		Move: func(dir string) error {
-			return changes.move(cfg, configPath, dir)
+		Move: func(ctx context.Context, a core.Actor, dir string) error {
+			return changes.move(cfg, configPath, dir, func() error {
+				return svc.RecordInstance(ctx, a, "data_directory", filepath.Dir(cfg.Database), filepath.Clean(dir))
+			})
 		}}
 	mux.Handle("/api/", apiServer)
 	if cfg.MCP.Enabled {
@@ -437,7 +441,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 				if on, err := svc.AutomaticUpdates(ctx); err != nil {
 					log.Printf("automatic update: %v", err)
 				} else if on {
-					if err := apiServer.InstallUpdate(ctx); err != nil {
+					if err := apiServer.InstallUpdate(ctx, core.Actor{}); err != nil {
 						log.Printf("automatic update: %v", err)
 					}
 				}
