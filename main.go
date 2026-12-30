@@ -308,12 +308,36 @@ func startServer(cfg config.Config, configPath string, last *api.RestoreResult) 
 	return serve(ctx, cfg, configPath, db, listener, newRestarts(last))
 }
 
+type unusedConns struct {
+	mu   sync.Mutex
+	open map[net.Conn]bool
+}
+
+func (u *unusedConns) track(conn net.Conn, state http.ConnState) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if state == http.StateNew {
+		u.open[conn] = true
+	} else {
+		delete(u.open, conn)
+	}
+}
+
+func (u *unusedConns) close() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for conn := range u.open {
+		conn.Close()
+	}
+}
+
 func serve(parent context.Context, cfg config.Config, configPath string, db *store.DB, listener net.Listener, changes *restarts) (func() error, error) {
 	defer listener.Close()
 	defer db.Close()
 
 	svc := core.New(db)
-	apiServer := api.New(svc, stream.NewBus())
+	bus := stream.NewBus()
+	apiServer := api.New(svc, bus)
 	client := web.Handler()
 	var tabMu sync.Mutex
 	setTab := func() {
@@ -381,6 +405,9 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	unused := unusedConns{open: map[net.Conn]bool{}}
+	srv.ConnState = unused.track
+	srv.RegisterOnShutdown(unused.close)
 
 	stopSnapshots := startSnapshots(cfg, db, func() { apiServer.Announce("snapshots") })
 	defer stopSnapshots()
@@ -431,6 +458,7 @@ func serve(parent context.Context, cfg config.Config, configPath string, db *sto
 	case change = <-changes.ready:
 	}
 	cancel()
+	bus.Close()
 	shutdown, done := context.WithTimeout(context.Background(), 5*time.Second)
 	defer done()
 	if srv.Shutdown(shutdown) != nil {

@@ -43,6 +43,24 @@ func TestCancelStopsDelivery(t *testing.T) {
 	cancel()
 }
 
+func TestCloseEndsEverySubscription(t *testing.T) {
+	bus := NewBus()
+	before, _, cancel := bus.Subscribe()
+	bus.Publish(Notification{Seq: 1})
+	bus.Close()
+	after, _, _ := bus.Subscribe()
+	bus.Publish(Notification{Seq: 2})
+	if n, ok := <-before; !ok || n.Seq != 1 {
+		t.Fatalf("what was published before the close was lost: %+v", n)
+	}
+	for when, ch := range map[string]<-chan Notification{"before": before, "after": after} {
+		if n, ok := <-ch; ok {
+			t.Errorf("a subscriber from %s the close received %+v", when, n)
+		}
+	}
+	cancel()
+}
+
 func TestASlowSubscriberIsResetRatherThanSkipped(t *testing.T) {
 	bus := NewBus()
 	ch, reset, cancel := bus.Subscribe()

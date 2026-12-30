@@ -19,9 +19,10 @@ type subscriber struct {
 }
 
 type Bus struct {
-	mu   sync.Mutex
-	next int64
-	subs map[int64]*subscriber
+	mu     sync.Mutex
+	next   int64
+	subs   map[int64]*subscriber
+	closed bool
 }
 
 func NewBus() *Bus { return &Bus{subs: map[int64]*subscriber{}} }
@@ -32,10 +33,24 @@ func (b *Bus) Subscribe() (<-chan Notification, <-chan struct{}, func()) {
 	b.next++
 	id := b.next
 	s := &subscriber{ch: make(chan Notification, queue), reset: make(chan struct{}, 1)}
-	b.subs[id] = s
+	if b.closed {
+		close(s.ch)
+	} else {
+		b.subs[id] = s
+	}
 	return s.ch, s.reset, func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()
+		delete(b.subs, id)
+	}
+}
+
+func (b *Bus) Close() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.closed = true
+	for id, s := range b.subs {
+		close(s.ch)
 		delete(b.subs, id)
 	}
 }
