@@ -44,7 +44,7 @@
   $effect(() => onNotify(list.refresh,
     (n) => list.touched(n) || (showBuckets && n.kind.startsWith("item.")),
     { reorders: list.reordered }));
-  $effect(() => clearAway(() => (list.selected = [])));
+  $effect(() => clearAway(() => { if (!drag.held) list.selected = []; }));
 
   function setShowBuckets(on) {
     showBuckets = on;
