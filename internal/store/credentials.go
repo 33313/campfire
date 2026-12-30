@@ -58,6 +58,12 @@ func DeleteOtherUserSessions(ctx context.Context, q Q, userID, keepID int64) err
 	return err
 }
 
+func EndAllAccess(ctx context.Context, q Q, now int64) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM sessions; DELETE FROM one_time_links;
+		UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL`, now)
+	return err
+}
+
 func ReapExpiredSessions(ctx context.Context, q Q, now int64) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now)
 	return err

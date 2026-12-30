@@ -55,6 +55,11 @@ func TeamByCode(ctx context.Context, q Q, code string) (Team, error) {
 		`SELECT `+teamColumns+` FROM teams WHERE short_code_folded = ?`, Fold(code)))
 }
 
+func TeamByName(ctx context.Context, q Q, name string) (Team, error) {
+	return scanTeam(q.QueryRowContext(ctx,
+		`SELECT `+teamColumns+` FROM teams WHERE name_folded = ?`, Fold(name)))
+}
+
 func ListTeams(ctx context.Context, q Q, includeArchived bool) ([]Team, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT `+teamColumns+` FROM teams WHERE (? OR archived_at IS NULL) ORDER BY name_folded`,

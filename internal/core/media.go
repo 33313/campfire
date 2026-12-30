@@ -49,16 +49,14 @@ func reserve(ctx context.Context, t *wtx, it store.Item, u *Upload, request stri
 		if n > 1 {
 			filename = fmt.Sprintf("%s-%d%s", stem, n, ext)
 		}
-		err := t.QueryRowContext(ctx, `INSERT INTO media (item_id,uploader_id,filename,content_type,size,status,created_at,touched,owner,request_key)
-			SELECT ?,?,?,'',0,'pending',?,?,?,nullif(?,'') WHERE NOT EXISTS (SELECT 1 FROM legacy_media_items l JOIN media m ON m.id=l.media_id
-			WHERE l.item_id=? AND m.filename=?) ON CONFLICT DO NOTHING RETURNING id`,
-			it.ID, t.actor.UserID, filename, t.now, t.now, it.Identifier, request, it.ID, filename).Scan(&u.ID)
-		if errors.Is(err, sql.ErrNoRows) {
+		id, err := store.ReserveMedia(ctx, t.Tx, it, t.actor.UserID, filename, request, t.now)
+		if errors.Is(err, store.ErrConflict) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
+		u.ID = id
 		u.URL = "/" + it.Identifier + "/media/" + filename
 		return nil
 	}
@@ -125,17 +123,16 @@ func (s *Service) ReserveUpload(ctx context.Context, a Actor, item int64, u Uplo
 			if len(u.Key) > 100 {
 				return invalidField("key", "upload key too long")
 			}
-			var filename, status string
-			err := t.QueryRowContext(ctx, `SELECT id,filename,status FROM media WHERE item_id=? AND uploader_id=? AND request_key=?`,
-				item, a.UserID, u.Key).Scan(&u.ID, &filename, &status)
+			id, filename, status, err := store.MediaByKey(ctx, t.Tx, item, a.UserID, u.Key)
 			if err == nil {
 				if status == "deleted" {
 					return store.ErrNotFound
 				}
+				u.ID = id
 				u.URL = "/" + it.Identifier + "/media/" + filename
 				return nil
 			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			if !errors.Is(err, store.ErrNotFound) {
 				return err
 			}
 		}
@@ -160,13 +157,7 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 		return out, err
 	}
 	defer tx.Rollback()
-	filter := `status!='deleted' AND (item_id=? OR id IN (SELECT media_id FROM legacy_media_items WHERE item_id=?))`
-	args := []any{item, item}
-	if item == 0 {
-		filter = `status!='deleted' AND item_id IS NULL AND (uploader_id=? OR ?) AND NOT EXISTS
-			(SELECT 1 FROM legacy_media_items l WHERE l.media_id=media.id)`
-		args = []any{a.UserID, a.IsAdmin}
-	} else {
+	if item != 0 {
 		it, err := store.ItemByID(ctx, tx, item)
 		if err != nil {
 			return out, mapErr(err)
@@ -176,19 +167,15 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 			return out, err
 		}
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM media WHERE `+filter, args...).Scan(&out.Count); err != nil || countOnly {
+	filter := store.MediaFilter{ItemID: item, UploaderID: a.UserID, AllUploaders: a.IsAdmin}
+	if out.Count, err = store.CountMedia(ctx, tx, filter); err != nil || countOnly {
 		return out, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM media WHERE `+filter+` AND id>? ORDER BY id LIMIT 50`, append(args, after)...)
+	ids, err := store.MediaIDs(ctx, tx, filter, after)
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return out, err
-		}
+	for _, id := range ids {
 		m, err := store.MediaByID(ctx, tx, id)
 		if err != nil {
 			return out, err
@@ -202,25 +189,19 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 		}
 		out.Files = append(out.Files, m)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (s *Service) ReadMedia(ctx context.Context, a Actor, ident, name string) (store.MediaStream, error) {
-	var out store.MediaStream
 	if err := requireUser(a); err != nil {
-		return out, err
+		return store.MediaStream{}, err
 	}
 	id, err := store.MediaID(ctx, s.DB.R, ident, name)
 	if err != nil {
-		return out, mapErr(err)
+		return store.MediaStream{}, mapErr(err)
 	}
-	var length int64
-	err = s.DB.R.QueryRowContext(ctx, `SELECT content_type,size FROM media WHERE id=? AND status='ready'`, id).Scan(&out.ContentType, &length)
-	if errors.Is(err, sql.ErrNoRows) {
-		return out, errNotFound
-	}
-	out.Reader = store.MediaReader(ctx, s.DB.R, id, length)
-	return out, err
+	out, err := store.OpenMedia(ctx, s.DB.R, id)
+	return out, mapErr(err)
 }
 
 func (s *Service) DeleteMedia(ctx context.Context, a Actor, ids []int64, force bool) error {
@@ -242,10 +223,7 @@ func (s *Service) DeleteMedia(ctx context.Context, a Actor, ids []int64, force b
 			if len(m.References) > 0 && !force {
 				return errf(CodeConflict, "%s is still referenced; review its links before deleting", m.Name)
 			}
-			if _, err := t.ExecContext(ctx, `UPDATE media SET status='deleted',digest=NULL WHERE id=?`, id); err != nil {
-				return err
-			}
-			if _, err := t.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id=?`, id); err != nil {
+			if err := store.DeleteMedia(ctx, t.Tx, id); err != nil {
 				return err
 			}
 			if err := logMedia(ctx, t, m, false); err != nil {
@@ -259,9 +237,9 @@ func (s *Service) DeleteMedia(ctx context.Context, a Actor, ids []int64, force b
 func logMedia(ctx context.Context, t *wtx, m store.Medium, added bool) error {
 	e := store.Event{Entity: "item", ItemID: m.ItemID, EntityID: m.ItemID, Field: "media"}
 	if added {
-		e.Kind, e.NewValue = "item.media_added", m.Name
+		e.Kind, e.NewValue = store.EvMediaAdded, m.Name
 	} else {
-		e.Kind, e.OldValue = "item.media_deleted", m.Name
+		e.Kind, e.OldValue = store.EvMediaDeleted, m.Name
 	}
 	if m.ItemID != 0 {
 		it, err := store.ItemByID(ctx, t.Tx, m.ItemID)
@@ -271,16 +249,12 @@ func logMedia(ctx context.Context, t *wtx, m store.Medium, added bool) error {
 		e.TeamID = it.TeamID
 		return t.log(ctx, e)
 	}
-	rows, err := t.QueryContext(ctx, `SELECT i.id,i.team_id FROM legacy_media_items l JOIN items i ON l.item_id=i.id WHERE l.media_id=?`, m.ID)
+	items, err := store.LegacyMediaItems(ctx, t.Tx, m.ID)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		if err := rows.Scan(&e.ItemID, &e.TeamID); err != nil {
-			return err
-		}
-		e.EntityID = e.ItemID
+	for _, it := range items {
+		e.ItemID, e.EntityID, e.TeamID = it.ItemID, it.ItemID, it.TeamID
 		if err := t.log(ctx, e); err != nil {
 			return err
 		}
@@ -289,7 +263,7 @@ func logMedia(ctx context.Context, t *wtx, m store.Medium, added bool) error {
 		e.Entity = "instance"
 		return t.log(ctx, e)
 	}
-	return rows.Err()
+	return nil
 }
 
 func readPart(body io.Reader, buf []byte) (int, error) {
@@ -360,20 +334,12 @@ func (s *Service) uploadMedia(ctx context.Context, a Actor, id int64, body io.Re
 		return invalidField("file", "uploads of this type are disabled")
 	}
 	var attempt int64
-	err = s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = s.DB.Write(ctx, func(tx *sql.Tx) (err error) {
 		now := s.Clock()
-		if err := expireTransfers(ctx, tx, now); err != nil {
+		if err := store.ExpireUploads(ctx, tx, now-(24*time.Hour).Microseconds()); err != nil {
 			return err
 		}
-		err := tx.QueryRowContext(ctx, `UPDATE media SET attempt=attempt+1,touched=?,status='pending'
-			WHERE id=? AND status IN ('pending','missing') RETURNING attempt`, now, id).Scan(&attempt)
-		if errors.Is(err, sql.ErrNoRows) {
-			return store.ErrConflict
-		}
-		if err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id=?`, id)
+		attempt, err = store.StartUpload(ctx, tx, id, now)
 		return err
 	})
 	if err != nil {
@@ -382,8 +348,7 @@ func (s *Service) uploadMedia(ctx context.Context, a Actor, id int64, body io.Re
 	complete := false
 	defer func() {
 		if !complete {
-			s.DB.W.Exec(`DELETE FROM media_chunks WHERE media_id=? AND EXISTS
-				(SELECT 1 FROM media WHERE id=? AND attempt=? AND status='pending')`, id, id, attempt)
+			store.AbandonUpload(context.Background(), s.DB.W, id, attempt)
 		}
 	}()
 	h := sha256.New()
@@ -403,12 +368,8 @@ func (s *Service) uploadMedia(ctx context.Context, a Actor, id int64, body io.Re
 		}
 		h.Write(buf[:n])
 		err = s.DB.Write(ctx, func(tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, `UPDATE media SET touched=? WHERE id=? AND attempt=? AND status='pending'`, s.Clock(), id, attempt)
-			if err != nil {
+			if err := store.TouchUpload(ctx, tx, id, attempt, s.Clock()); err != nil {
 				return err
-			}
-			if affected, _ := res.RowsAffected(); affected != 1 {
-				return store.ErrConflict
 			}
 			return store.PutChunk(ctx, tx, id, part, buf[:n])
 		})
@@ -422,33 +383,19 @@ func (s *Service) uploadMedia(ctx context.Context, a Actor, id int64, body io.Re
 	}
 	digest := fmt.Sprintf("%x", h.Sum(nil))
 	err = s.write(ctx, a, func(t *wtx) error {
-		var expected sql.NullString
-		if err := t.QueryRowContext(ctx, `SELECT digest FROM media WHERE id=?`, id).Scan(&expected); err != nil {
-			return err
-		}
-		if expected.Valid && expected.String != digest {
-			return invalidField("file", "select the original file to recover missing media")
-		}
-		res, err := t.ExecContext(ctx, `UPDATE media SET status='ready',size=?,content_type=?,digest=?
-			WHERE id=? AND status='pending' AND attempt=? AND coalesce(item_id,0)=?`, total, kind, digest, id, attempt, m.ItemID)
+		expected, err := store.MediaDigest(ctx, t.Tx, id)
 		if err != nil {
 			return err
 		}
-		if affected, _ := res.RowsAffected(); affected != 1 {
-			return store.ErrConflict
+		if expected != "" && expected != digest {
+			return invalidField("file", "select the original file to recover missing media")
+		}
+		m.Size, m.ContentType = total, kind
+		if err := store.FinishUpload(ctx, t.Tx, m, attempt, digest); err != nil {
+			return err
 		}
 		return logMedia(ctx, t, m, true)
 	})
 	complete = err == nil
-	return err
-}
-
-func expireTransfers(ctx context.Context, tx *sql.Tx, now int64) error {
-	before := now - (24 * time.Hour).Microseconds()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id IN
-		(SELECT id FROM media WHERE status='pending' AND touched<?)`, before); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(ctx, `UPDATE media SET status='missing' WHERE status='pending' AND touched<?`, before)
 	return err
 }
