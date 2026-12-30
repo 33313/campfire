@@ -121,6 +121,23 @@ jobs:
         if: steps.plan.outputs.go
         run: ./build.sh release "$VERSION"
 
+      - name: Sign the checksums
+        if: steps.plan.outputs.go
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::error title=No signing key::Set the RELEASE_SIGNING_KEY secret. CONTRIBUTING.md, \"Release signing\", says how."
+            exit 1
+          fi
+          openssl pkeyutl -sign -rawin -inkey <(printf '%s\n' "$RELEASE_SIGNING_KEY") \
+            -in dist/SHA256SUMS -out dist/SHA256SUMS.sig
+          if ! openssl pkeyutl -verify -rawin -pubin -inkey internal/updates/release-key.pem \
+               -in dist/SHA256SUMS -sigfile dist/SHA256SUMS.sig; then
+            echo "::error title=Wrong release key::internal/updates/release-key.pem is missing or doesn't belong to the RELEASE_SIGNING_KEY secret. CONTRIBUTING.md, \"Release signing\", says how to set both."
+            exit 1
+          fi
+
       - name: Push the release commit
         if: steps.plan.outputs.cut
         run: git push --atomic origin HEAD:main "refs/tags/$VERSION"

@@ -21,5 +21,6 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 wi
   CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
     -ldflags "-s -w -X main.version=$version" -o "dist/campfire-$os-$arch$ext" .
 done
+echo "$version" > dist/VERSION
 (cd dist && sha256sum -- * > SHA256SUMS)
 echo "built $version into dist/"
