@@ -135,8 +135,8 @@
     <Section title="Access tokens" sub="{tokens.length} active">
       {#snippet children()}
         <p class="explain">
-          For agents and scripts. A token acts as you, with your current permissions. It cannot
-          create accounts, change teams, delete tickets or comments, or issue tokens.
+          Agents and scripts use your permissions, including permission to delete saved views. They cannot
+          create accounts, change teams, delete tickets, buckets or comments, or issue tokens.
         </p>
         <button class="btn small" style="margin:10px 0" onclick={issueToken}>Issue a token</button>
         <table class="table">

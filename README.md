@@ -365,6 +365,9 @@ The app updates live over server-sent events on `/api/stream`. Behind a proxy:
 4. **Pass on the client's address** in `X-Forwarded-For`. Campfire uses the last address in it to
    limit wrong passwords per address. Without it, everyone behind the proxy shares one limit, and
    someone else's guesses can block a person who signs in from a new browser.
+5. **Allow large uploads.** The nginx example allows 512 MB per request, enough for the default
+   video limit of 500 MB. Raise `client_max_body_size` if you import larger snapshots or increase
+   the upload limits.
 
 ```nginx
 location /api/stream {
@@ -377,6 +380,7 @@ location /api/stream {
 }
 
 location / {
+    client_max_body_size 512m;
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
