@@ -6,7 +6,9 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -57,6 +59,9 @@ func OpenMigrating(path string, snapshot func(db *DB, from int) error) (*DB, err
 	if err != nil {
 		return nil, err
 	}
+	if err := keepPrivate(abs); err != nil {
+		return nil, fmt.Errorf("open %s: %w", abs, err)
+	}
 
 	w, err := sql.Open("sqlite", dsn(abs, false))
 	if err != nil {
@@ -99,6 +104,26 @@ func OpenMigrating(path string, snapshot func(db *DB, from int) error) (*DB, err
 	}
 	db.R = r
 	return db, nil
+}
+
+func keepPrivate(path string) error {
+	created, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL, 0o600)
+	if err == nil {
+		return created.Close()
+	}
+	if !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		info, err := os.Stat(path + suffix)
+		if err != nil || info.Mode().Perm()&0o077 == 0 {
+			continue
+		}
+		if err := os.Chmod(path+suffix, info.Mode().Perm()&^0o077); err != nil {
+			log.Printf("other users of this machine may be able to read the database: %v", err)
+		}
+	}
+	return nil
 }
 
 func (d *DB) Close() error {

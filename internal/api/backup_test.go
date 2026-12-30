@@ -137,6 +137,9 @@ func TestSnapshotActionsNeedAnInstanceAdmin(t *testing.T) {
 	if code, _ := c.do("POST", "/api/snapshots/import", nil); code != http.StatusForbidden {
 		t.Fatalf("member import: %d", code)
 	}
+	if code, _ := c.do("GET", "/api/snapshots/import?size=1", nil); code != http.StatusForbidden {
+		t.Fatalf("member import check: %d", code)
+	}
 	if code, _ := c.do("GET", "/api/snapshots/"+filepath.Base(snap)+"/export", nil); code != http.StatusForbidden {
 		t.Fatalf("member export: %d", code)
 	}

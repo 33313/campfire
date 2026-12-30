@@ -183,6 +183,9 @@ func backupErr(err error) error {
 }
 
 func stopped(what string, err error) error {
+	if errors.Is(err, backup.ErrNoRoom) {
+		return &core.Error{Code: core.CodeTooLarge, Message: what + " stopped: " + err.Error()}
+	}
 	message := what + " stopped. " + err.Error()
 	var disk *fs.PathError
 	if errors.As(err, &disk) {
@@ -202,11 +205,21 @@ func (w *watchedWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+func (s *Server) checkImport(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	if err := core.RequireInstanceAdmin(a); err != nil {
+		return nil, err
+	}
+	if err := backup.CheckRoom(s.Snapshots.Dir, queryInt(r, "size"), queryBool(r, "zip")); err != nil {
+		return nil, stopped("Import", err)
+	}
+	return nil, nil
+}
+
 func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
 	}
-	snap, err := backup.Import(r.Context(), s.Snapshots.Dir, r.Body)
+	snap, err := backup.Import(r.Context(), s.Snapshots.Dir, r.Body, r.ContentLength)
 	if err != nil {
 		return nil, stopped("Import", err)
 	}

@@ -3,6 +3,7 @@ package backup
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -38,7 +39,7 @@ func TestPortableSnapshots(t *testing.T) {
 		if err := Remove(snap.Path); err != nil {
 			t.Fatal(err)
 		}
-		imported, err := Import(ctx, dest, bytes.NewReader(buf.Bytes()))
+		imported, err := Import(ctx, dest, bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 		if err != nil || !imported.Verified || imported.Taken.Unix() != snap.Taken.Unix() {
 			t.Fatalf("%+v %v", imported, err)
 		}
@@ -59,7 +60,7 @@ func TestPortableSnapshots(t *testing.T) {
 			t.Fatal(err)
 		}
 		buf.Bytes()[off] ^= 1
-		partial, err := Import(ctx, dest, &buf)
+		partial, err := Import(ctx, dest, &buf, -1)
 		if err != nil || partial.Verified || !slices.Equal(partial.Missing, []int64{2}) {
 			t.Fatalf("%+v %v", partial, err)
 		}
@@ -86,7 +87,7 @@ func TestImportSingleFileAndRejectInvalidSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Import(t.Context(), t.TempDir(), bytes.NewReader(data)); err != nil {
+	if _, err := Import(t.Context(), t.TempDir(), bytes.NewReader(data), int64(len(data))); err != nil {
 		t.Fatal(err)
 	}
 	db, err = store.Open(path)
@@ -123,11 +124,74 @@ func TestImportSingleFileAndRejectInvalidSnapshots(t *testing.T) {
 	}
 	dir := t.TempDir()
 	for i, raw := range invalid {
-		if _, err := Import(t.Context(), dir, bytes.NewReader(raw)); err == nil {
+		if _, err := Import(t.Context(), dir, bytes.NewReader(raw), int64(len(raw))); err == nil {
 			t.Fatalf("accepted invalid import %d", i)
 		}
 	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Fatal(entries, err)
+	}
+}
+
+func TestImportThatDoesNotFitIsRefused(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	snap, err := Take(t.Context(), db, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var zipped bytes.Buffer
+	if err := Export(t.Context(), snap, &zipped); err != nil {
+		t.Fatal(err)
+	}
+	size := int64(zipped.Len())
+
+	dir := t.TempDir()
+	var room, used int64
+	measure := func(string) (uint64, error) {
+		used = 0
+		err := filepath.WalkDir(dir, func(_ string, e os.DirEntry, err error) error {
+			if err == nil && e.Type().IsRegular() {
+				info, statErr := e.Info()
+				used, err = used+info.Size(), statErr
+			}
+			return err
+		})
+		return uint64(keptFree + max(room-used, 0)), err
+	}
+	freeSpace = measure
+	defer func() { freeSpace = availableBytes }()
+
+	for _, tc := range []struct {
+		what           string
+		room, declared int64
+		mayRead        int64
+	}{
+		{"declared size", size * 3 / 2, size, 4096},
+		{"no declared size, too large to extract", size * 3 / 2, -1, size},
+		{"no declared size, too large to store", size / 2, -1, size/2 + 64<<10},
+	} {
+		room = tc.room
+		src := bytes.NewReader(zipped.Bytes())
+		_, err := Import(t.Context(), dir, src, tc.declared)
+		if !errors.Is(err, ErrNoRoom) {
+			t.Errorf("%s: %v", tc.what, err)
+		}
+		if read := size - int64(src.Len()); read > tc.mayRead {
+			t.Errorf("%s: read %d of %d bytes", tc.what, read, size)
+		}
+		if used > room {
+			t.Errorf("%s: used %d bytes of %d", tc.what, used, room)
+		}
+		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+			t.Errorf("%s: left %v %v", tc.what, entries, err)
+		}
+	}
+	room = size * 2
+	if _, err := Import(t.Context(), dir, &zipped, size); err != nil {
+		t.Errorf("with room for the ZIP and its contents: %v", err)
 	}
 }

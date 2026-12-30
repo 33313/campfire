@@ -1,0 +1,3 @@
+kind: Security
+body: Only the account that runs Campfire can read the database file. It used to be readable by every user of the machine if the data folder was. A snapshot import that doesn't fit on the disk is refused before it uploads.
+time: 2026-12-30T01:48:27.958740084+01:00
