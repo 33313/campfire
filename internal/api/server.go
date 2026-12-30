@@ -204,7 +204,18 @@ func respond(w http.ResponseWriter, code int, body any) {
 	}
 }
 
+type inspectorKey struct{}
+
+type inspector func(part string, body any)
+
+func inspect(r *http.Request, part string, body any) {
+	if see, ok := r.Context().Value(inspectorKey{}).(inspector); ok {
+		see(part, body)
+	}
+}
+
 func reply(w http.ResponseWriter, r *http.Request, a core.Actor, body any) {
+	inspect(r, "response", body)
 	buf, err := json.Marshal(body)
 	if err != nil {
 		fail(w, r, a, err)
@@ -264,7 +275,9 @@ func fail(w http.ResponseWriter, r *http.Request, a core.Actor, err error) {
 	if e.Code == core.CodeTooLarge {
 		io.CopyN(io.Discard, r.Body, maxDiscard)
 	}
-	respond(w, statusFor(e.Code), map[string]any{"error": e})
+	body := map[string]any{"error": e}
+	inspect(r, "error", body)
+	respond(w, statusFor(e.Code), body)
 }
 
 const (
@@ -278,6 +291,7 @@ func decode(r *http.Request, v any) error {
 	if err := dec.Decode(v); err != nil {
 		return bodyErr(err, "the request body is not valid: "+err.Error())
 	}
+	inspect(r, "request", v)
 	return nil
 }
 

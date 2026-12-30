@@ -135,6 +135,7 @@ func (s *Server) routes() {
 	s.handle("POST /api/forges/{id}/webhook", s.forgeWebhook)
 
 	s.handle("GET /api/log", s.log)
+	s.patterns = append(s.patterns, "GET /api/stream")
 	s.mux.HandleFunc("GET /api/stream", s.streamHandler)
 }
 
@@ -272,22 +273,24 @@ func (s *Server) getInstanceStatus(w http.ResponseWriter, r *http.Request, a cor
 	return out, nil
 }
 
+type updateStatus struct {
+	updates.Status
+	Automatic   bool   `json:"automatic"`
+	Unavailable string `json:"unavailable,omitempty"`
+}
+
 func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
 	}
 	if s.Updates == nil {
-		return updates.Status{}, nil
+		return updateStatus{}, nil
 	}
 	automatic, err := s.svc.AutomaticUpdates(r.Context())
 	if err != nil {
 		return nil, err
 	}
-	return struct {
-		updates.Status
-		Automatic   bool   `json:"automatic"`
-		Unavailable string `json:"unavailable,omitempty"`
-	}{s.Updates.Status(), automatic && s.InstallUpdate != nil, s.UpdateUnavailable}, nil
+	return updateStatus{s.Updates.Status(), automatic && s.InstallUpdate != nil, s.UpdateUnavailable}, nil
 }
 
 func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -353,19 +356,19 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, a core.Actor) (a
 	if err != nil {
 		return nil, err
 	}
-	return s.setSession(w, r, res), nil
+	setSession(w, r, res.Token)
+	return res, nil
 }
 
-func (s *Server) setSession(w http.ResponseWriter, r *http.Request, res core.SignInResult) core.SignInResult {
-	if res.Token != "" {
-		http.SetCookie(w, &http.Cookie{
-			Name: sessionCookie, Value: res.Token, Path: "/",
-			HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode,
-			Expires: time.Now().Add(30 * 24 * time.Hour),
-		})
-		res.Token = ""
+func setSession(w http.ResponseWriter, r *http.Request, token string) {
+	if token == "" {
+		return
 	}
-	return res
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: token, Path: "/",
+		HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode,
+		Expires: time.Now().Add(30 * 24 * time.Hour),
+	})
 }
 
 func withBrowser(r *http.Request) context.Context {
@@ -432,7 +435,8 @@ func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor) (a
 	if err != nil {
 		return nil, err
 	}
-	return s.setSession(w, r, res), nil
+	setSession(w, r, res.Token)
+	return res, nil
 }
 
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

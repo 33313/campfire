@@ -64,6 +64,28 @@ func (s *Server) CheckSnapshots(ctx context.Context) {
 	s.snapshotChecks.Run(ctx, s.Snapshots.Dir, func() { s.Announce("snapshots") })
 }
 
+type snapshotList struct {
+	Snapshots []backup.Snapshot `json:"snapshots"`
+	Directory string            `json:"directory"`
+	Enabled   bool              `json:"enabled"`
+	Keep      int               `json:"keep"`
+	Interval  string            `json:"interval"`
+	Version   int               `json:"version"`
+	Replica   *replicaStatus    `json:"replica,omitempty"`
+}
+
+type replicaStatus struct {
+	Directory string    `json:"directory"`
+	From      time.Time `json:"from,omitzero"`
+	To        time.Time `json:"to,omitzero"`
+}
+
+type restoreInstructions struct {
+	Command string  `json:"command"`
+	Note    string  `json:"note"`
+	Missing []int64 `json:"missing,omitempty"`
+}
+
 func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	if err := core.RequireInstanceAdmin(a); err != nil {
 		return nil, err
@@ -74,18 +96,14 @@ func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Ac
 	}
 	s.snapshotChecks.Fill(snaps)
 	c := s.Snapshots.Snapshots
-	out := map[string]any{"snapshots": snaps, "directory": c.Dir, "enabled": c.Enabled,
-		"keep": c.Keep, "interval": c.Interval, "version": store.Version()}
+	out := snapshotList{Snapshots: snaps, Directory: c.Dir, Enabled: c.Enabled,
+		Keep: c.Keep, Interval: c.Interval, Version: store.Version()}
 	if c.Replica != "" {
 		from, to, err := backup.Window(r.Context(), c.Replica)
 		if err != nil {
 			return nil, backupErr(err)
 		}
-		replica := map[string]any{"directory": c.Replica}
-		if !to.IsZero() {
-			replica["from"], replica["to"] = from, to
-		}
-		out["replica"] = replica
+		out.Replica = &replicaStatus{Directory: c.Replica, From: from, To: to}
 	}
 	return out, nil
 }
@@ -152,15 +170,15 @@ func (s *Server) restoreSnapshot(w http.ResponseWriter, r *http.Request, a core.
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "path", Message: "that snapshot did not verify: " + err.Error()}
 	}
 	if len(missing) != 0 {
-		return map[string]any{
-			"command": "campfire restore -allow-missing-media " + path,
-			"note":    "Some files are missing or damaged. This command recovers all records and the remaining files. Stop the server before running it.",
-			"missing": missing,
+		return restoreInstructions{
+			Command: "campfire restore -allow-missing-media " + path,
+			Note:    "Some files are missing or damaged. This command recovers all records and the remaining files. Stop the server before running it.",
+			Missing: missing,
 		}, nil
 	}
-	return map[string]string{
-		"command": "campfire restore " + path,
-		"note":    "Stop the server, run this command, then start it again.",
+	return restoreInstructions{
+		Command: "campfire restore " + path,
+		Note:    "Stop the server, run this command, then start it again.",
 	}, nil
 }
 
@@ -176,9 +194,9 @@ func (s *Server) restoreAt(r *http.Request, at time.Time) (any, error) {
 	if to.IsZero() || at.Before(from) || at.After(to) {
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "at", Message: "the replica does not reach that moment"}
 	}
-	return map[string]string{
-		"command": "campfire restore -at " + at.UTC().Format(time.RFC3339),
-		"note":    "Stop the server, run this command, then start it again.",
+	return restoreInstructions{
+		Command: "campfire restore -at " + at.UTC().Format(time.RFC3339),
+		Note:    "Stop the server, run this command, then start it again.",
 	}, nil
 }
 

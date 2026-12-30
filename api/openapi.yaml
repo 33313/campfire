@@ -30,6 +30,26 @@ security:
   - token: []
 
 paths:
+  /api/stream:
+    get:
+      operationId: stream
+      summary: Live notifications as server-sent events
+      x-agent: false
+      security: [{ session: [] }]
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          description: Resume after this event sequence number
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Each data line carries a JSON notification. A reset asks the client to reload.
+          content:
+            text/event-stream:
+              schema: { type: string }
+              x-event-schema: { $ref: "#/components/schemas/Notification" }
+        "401": { $ref: "#/components/responses/Error" }
+
   /api/instance:
     get:
       operationId: getInstance
@@ -42,7 +62,14 @@ paths:
           description: With the restore ID, return finished and success flags instead of instance settings.
           schema: { type: string }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Instance" }
+                  - { $ref: "#/components/schemas/RestoreStatus" }
 
   /api/instance/status:
     get:
@@ -50,7 +77,11 @@ paths:
       summary: Counts of accounts, teams, access tokens and forges, and whether snapshots and the replica are on
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetInstanceStatusResponse" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/instance/updates:
@@ -59,7 +90,11 @@ paths:
       summary: This build's version, and whether a newer release exists while the check is on
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
         "403": { $ref: "#/components/responses/Error" }
     post:
       operationId: installUpdate
@@ -82,7 +117,11 @@ paths:
               required: [automatic]
               properties: { automatic: { type: boolean } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /api/instance/updates/check:
@@ -91,7 +130,11 @@ paths:
       summary: Ask GitHub for the latest release now, whether or not the periodic check is on, and return the same status as getUpdates
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateStatus" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/themes:
@@ -100,7 +143,11 @@ paths:
       summary: The instance theme library and the signed-in user's own themes and selection
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Themes" }
   /api/themes/{scope}:
     put:
       operationId: setThemes
@@ -112,7 +159,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [selected, themes] }
+            schema: { $ref: "#/components/schemas/ThemeSettings" }
       responses:
         "204": { description: Saved }
         "400": { $ref: "#/components/responses/Error" }
@@ -129,7 +176,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/AppearancePatch" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appearance" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
@@ -159,7 +210,11 @@ paths:
           image/webp: { schema: { type: string, format: binary } }
           image/jpeg: { schema: { type: string, format: binary } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appearance" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
     delete:
@@ -167,7 +222,11 @@ paths:
       summary: Put Campfire's icon back on the browser tab; the reply is the appearance
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appearance" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/instance/data:
@@ -176,15 +235,27 @@ paths:
       summary: Where the database, its snapshots and the configuration file are
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetDataResponse" }
         "403": { $ref: "#/components/responses/Error" }
     post:
       operationId: moveData
       summary: Move the database, and the snapshots in the data directory, to another directory; restarts the server
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveDataRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MoveDataResponse" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
@@ -199,7 +270,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/NewIconSet" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IconSetUpload" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
@@ -215,7 +290,7 @@ paths:
           application/json:
             schema: { type: object, required: [hidden], properties: { hidden: { type: boolean } } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "204": { description: Updated }
         "403": { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteIconSet
@@ -232,9 +307,17 @@ paths:
       summary: Create the first account on an empty instance
       x-agent: false
       security: []
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BootstrapRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/auth/signin:
@@ -243,9 +326,17 @@ paths:
       summary: Sign in, with a 2FA or recovery code if the account has 2FA
       x-agent: false
       security: []
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignInRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignInResult" }
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
 
@@ -263,7 +354,11 @@ paths:
       summary: The signed-in user and their teams
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetSessionResponse" }
         "401": { $ref: "#/components/responses/Error" }
 
   /api/auth/link:
@@ -272,9 +367,17 @@ paths:
       summary: Whether a one-time link still works, and whether it is an invitation or a password reset
       x-agent: false
       security: []
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckLinkRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckLinkResponse" }
         "404": { $ref: "#/components/responses/Error" }
 
   /api/auth/redeem:
@@ -283,9 +386,17 @@ paths:
       summary: Redeem an invitation or a password reset and sign in; a reset needs a 2FA or recovery code if the account has 2FA
       x-agent: false
       security: []
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RedeemLinkRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignInResult" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -297,7 +408,11 @@ paths:
       operationId: changePassword
       summary: Change your own password
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
       responses:
         "204": { description: Changed }
         "400": { $ref: "#/components/responses/Error" }
@@ -311,16 +426,28 @@ paths:
       summary: Generate a second-factor secret, without enabling it
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SetupTotpResponse" }
 
   /api/auth/totp/enable:
     post:
       operationId: enableTotp
       summary: Enable 2FA by proving a code, and return recovery codes, shown only here
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnableTotpRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnableTotpResponse" }
         "400": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
@@ -330,14 +457,26 @@ paths:
       summary: How many of your recovery codes are left
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CountRecoveryCodesResponse" }
     post:
       operationId: createRecoveryCodes
       summary: Replace your recovery codes with a new set, given your password
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreateRecoveryCodesResponse" }
         "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
@@ -347,7 +486,11 @@ paths:
       operationId: disableTotp
       summary: Disable 2FA
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordRequest" }
       responses:
         "204": { description: Disabled }
         "401": { $ref: "#/components/responses/Error" }
@@ -363,14 +506,26 @@ paths:
         - { $ref: "#/components/parameters/After" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/User" } }
     post:
       operationId: createUser
       summary: Create an account
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUserRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/users/{username}/profile:
@@ -384,7 +539,11 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
         "404": { $ref: "#/components/responses/Error" }
 
   /api/users/{id}:
@@ -395,7 +554,11 @@ paths:
         account with deactivated
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateUserRequest" }
       responses:
         "204": { description: Updated }
         "400": { $ref: "#/components/responses/Error" }
@@ -409,7 +572,11 @@ paths:
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invitation" }
 
   /api/users/{id}/totp:
     delete:
@@ -427,7 +594,11 @@ paths:
       operationId: updateProfile
       summary: Update your own contact, avatar and bio
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProfileRequest" }
       responses:
         "204": { description: Updated }
 
@@ -437,7 +608,11 @@ paths:
       summary: Issue a one-time invitation link
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invitation" }
 
   /api/agent-tokens:
     get:
@@ -445,14 +620,26 @@ paths:
       summary: List access tokens
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AgentToken" } }
     post:
       operationId: issueAgentToken
       summary: Issue an access token, shown once
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IssueAgentTokenRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IssuedAgentToken" }
 
   /api/agent-tokens/{id}:
     delete:
@@ -471,14 +658,26 @@ paths:
       parameters:
         - { name: includeArchived, in: query, schema: { type: boolean } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Team" } }
     post:
       operationId: createTeam
       summary: Create a team, with the six default work states
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTeamRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Team" }
 
   /api/teams/{id}:
     get:
@@ -487,15 +686,27 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Team" }
     patch:
       operationId: updateTeam
       summary: Rename a team, change its picture or description
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTeamRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Team" }
 
   /api/teams/{id}/archive:
     post:
@@ -503,7 +714,11 @@ paths:
       summary: Archive or restore a team
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ArchiveTeamRequest" }
       responses:
         "204": { description: Archived }
 
@@ -514,7 +729,11 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Member" } }
 
   /api/teams/{id}/members/{userId}:
     put:
@@ -524,7 +743,11 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/Id" }
         - { name: userId, in: path, required: true, schema: { type: integer } }
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetMemberRequest" }
       responses:
         "204": { description: Set }
     delete:
@@ -544,15 +767,27 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WorkState" } }
     post:
       operationId: createWorkState
       summary: Add a work state
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateWorkStateRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkState" }
 
   /api/states/{id}:
     patch:
@@ -560,7 +795,11 @@ paths:
       summary: Rename, re-role or move a work state; position is its new place from 1, and the others shift
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWorkStateRequest" }
       responses:
         "204": { description: Updated }
     delete:
@@ -585,7 +824,11 @@ paths:
         - { $ref: "#/components/parameters/FilterView" }
         - { $ref: "#/components/parameters/FilterZone" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Board" }
 
   /api/teams/{id}/board/{stateId}:
     get:
@@ -602,7 +845,11 @@ paths:
         - { $ref: "#/components/parameters/FilterView" }
         - { $ref: "#/components/parameters/FilterZone" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Column" }
 
   /api/teams/{id}/backlog:
     get:
@@ -618,7 +865,11 @@ paths:
         - { $ref: "#/components/parameters/FilterView" }
         - { $ref: "#/components/parameters/FilterZone" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Column" }
 
   /api/teams/{id}/views:
     get:
@@ -627,16 +878,28 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SavedView" } }
 
   /api/views:
     post:
       operationId: createSavedView
       summary: Save a CSQL query under a name
       x-agent: true
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ViewInput" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedView" }
 
   /api/views/{id}:
     patch:
@@ -644,9 +907,17 @@ paths:
       summary: Rename, repin or rewrite the query of a saved view
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ViewInput" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedView" }
     delete:
       operationId: deleteSavedView
       summary: Delete a saved view
@@ -669,7 +940,11 @@ paths:
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ListBucketsResponse" }
 
   /api/buckets/states:
     get:
@@ -683,7 +958,11 @@ paths:
         - { $ref: "#/components/parameters/BucketText" }
         - { $ref: "#/components/parameters/FilterQuery" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/StateName" } }
 
   /api/items/{id}/pull-requests:
     post:
@@ -719,7 +998,11 @@ paths:
         - { name: q, in: query, required: true, schema: { type: string } }
         - { name: team, in: query, schema: { type: integer } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ItemSummary" } }
 
   /api/items:
     get:
@@ -734,7 +1017,11 @@ paths:
         - { $ref: "#/components/parameters/FilterZone" }
         - { name: hideDoneBuckets, in: query, schema: { type: boolean } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemPage" }
     post:
       operationId: createItem
       summary: Create a ticket or a bucket
@@ -745,7 +1032,14 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/NewItem" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Item" }
+                  - { $ref: "#/components/schemas/ItemWithMedia" }
 
   /api/items/bulk:
     post:
@@ -758,7 +1052,11 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/BulkEdit" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkResult" }
 
   /api/items/{id}:
     get:
@@ -767,7 +1065,11 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
     patch:
       operationId: updateItem
       summary: Edit an item's fields
@@ -779,7 +1081,14 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ItemPatch" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Item" }
+                  - { $ref: "#/components/schemas/ItemWithMedia" }
         "409": { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteItem
@@ -796,7 +1105,11 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetItemImpactResponse" }
 
   /api/items/{id}/move:
     post:
@@ -804,9 +1117,17 @@ paths:
       summary: Move an item to a work state, with a rejection reason if rejecting
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveItemRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/items/{id}/rank:
     post:
@@ -814,9 +1135,17 @@ paths:
       summary: Place an item between two neighbours in a column
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RankItemRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/items/{id}/clone:
     post:
@@ -826,7 +1155,11 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/items/{id}/split:
     post:
@@ -834,9 +1167,17 @@ paths:
       summary: Split a ticket into several, each following up the source
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SplitItemRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SplitResult" }
 
   /api/items/{id}/reassign:
     post:
@@ -844,9 +1185,17 @@ paths:
       summary: Move a bucket to another owning team, keeping its identifier
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReassignBucketRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/items/{id}/contents:
     get:
@@ -855,7 +1204,11 @@ paths:
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/TeamGroup" } }
         "404": { $ref: "#/components/responses/Error" }
 
   /api/items/{id}/labels:
@@ -864,9 +1217,17 @@ paths:
       summary: Add a label, creating it if it is new
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddLabelRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/items/{id}/labels/{name}:
     delete:
@@ -877,7 +1238,11 @@ paths:
         - { $ref: "#/components/parameters/Id" }
         - { name: name, in: path, required: true, schema: { type: string } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/items/{id}/relations:
     post:
@@ -885,9 +1250,17 @@ paths:
       summary: Add a relation from this item to another
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddRelationRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/relations/{id}:
     delete:
@@ -909,15 +1282,30 @@ paths:
         - { $ref: "#/components/parameters/From" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommentPage" }
     post:
       operationId: addComment
       summary: Comment on an item
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Comment" }
+                  - { $ref: "#/components/schemas/CommentWithMedia" }
 
   /api/items/{id}/history:
     get:
@@ -930,7 +1318,11 @@ paths:
         - { $ref: "#/components/parameters/From" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventPage" }
 
   /api/comments/{id}:
     patch:
@@ -938,9 +1330,20 @@ paths:
       summary: Edit your own comment
       x-agent: true
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Comment" }
+                  - { $ref: "#/components/schemas/CommentWithMedia" }
     delete:
       operationId: deleteComment
       summary: Delete a comment
@@ -949,7 +1352,11 @@ paths:
         - { $ref: "#/components/parameters/Id" }
         - { name: media, in: query, schema: { type: boolean } }
       responses:
-        "200": { description: Newly unused files when media is requested }
+        "200":
+          description: Newly unused files when media is requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaEdit" }
         "204": { description: Deleted }
 
   /{identifier}/media/{filename}:
@@ -974,15 +1381,27 @@ paths:
         - { name: after, in: query, schema: { type: integer } }
         - { name: countOnly, in: query, schema: { type: boolean } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Gallery" }
     post:
       operationId: reserveMedia
       x-agent: false
       summary: Reserve a unique name for an item upload and return its ID and URL
       description: Pass name and an optional key. Reusing the key for this item and uploader returns the original reservation.
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReserveMediaRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Upload" }
   /api/unassigned-media:
     get:
       operationId: unassignedMedia
@@ -991,7 +1410,11 @@ paths:
       parameters:
         - { name: after, in: query, schema: { type: integer } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Gallery" }
   /api/uploads/{id}:
     put:
       operationId: uploadMedia
@@ -1014,7 +1437,11 @@ paths:
       operationId: deleteMedia
       x-agent: false
       summary: Delete unused files by IDs; force permits one confirmed referenced file
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeleteMediaRequest" }
       responses:
         "204": { description: Deleted }
         "409": { description: Still referenced }
@@ -1024,7 +1451,11 @@ paths:
       x-agent: false
       summary: Recent server upload failures for instance administrators
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: [array, "null"], items: { $ref: "#/components/schemas/UploadFailure" } }
   /api/upload-errors/{id}:
     delete:
       operationId: dismissUploadError
@@ -1047,7 +1478,11 @@ paths:
           image/gif: { schema: { type: string, format: binary } }
           image/webp: { schema: { type: string, format: binary } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadImageResponse" }
         "400": { $ref: "#/components/responses/Error" }
 
   /api/images/{id}:
@@ -1071,7 +1506,11 @@ paths:
       parameters:
         - { name: identifier, in: path, required: true, schema: { type: string } }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
 
   /api/labels:
     get:
@@ -1079,7 +1518,11 @@ paths:
       summary: Every label in the instance
       x-agent: true
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Label" } }
 
   /api/forges:
     get:
@@ -1087,15 +1530,27 @@ paths:
       summary: The forges pull requests are read from; never their tokens or webhook secrets
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Forge" } }
         "403": { $ref: "#/components/responses/Error" }
     post:
       operationId: addForge
       summary: Connect GitHub, Forgejo or GitLab with an access token, which is tried first; the answer carries the webhook secret, once
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddForgeRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ForgeWithSecret" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
@@ -1105,9 +1560,17 @@ paths:
       summary: Replace a forge's access token, keeping its webhook
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetForgeTokenRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Forge" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
     delete:
@@ -1126,7 +1589,11 @@ paths:
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RotateForgeSecretResponse" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/forges/{id}/sync:
@@ -1136,7 +1603,11 @@ paths:
       x-agent: false
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Forge" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/forges/{id}/webhook:
@@ -1146,7 +1617,20 @@ paths:
       x-agent: false
       security: []
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { $ref: "#/components/schemas/PullDelivery" }
+                - { $ref: "#/components/schemas/MergeDelivery" }
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [payload]
+              properties:
+                payload: { type: string, description: JSON delivery from the forge }
       responses:
         "204": { description: Taken }
         "401": { $ref: "#/components/responses/Error" }
@@ -1169,7 +1653,11 @@ paths:
         - { name: before, in: query, schema: { type: integer }, description: Sequence number to read older than }
         - { $ref: "#/components/parameters/Limit" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogPage" }
         "403": { $ref: "#/components/responses/Error" }
 
   /api/snapshots:
@@ -1178,13 +1666,21 @@ paths:
       summary: The snapshots taken of this instance
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SnapshotList" }
     post:
       operationId: createSnapshot
       summary: Take a snapshot now
       x-agent: false
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Snapshot" }
 
   /api/snapshots/import:
     get:
@@ -1210,7 +1706,11 @@ paths:
           application/octet-stream:
             schema: { type: string, format: binary }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Snapshot" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
@@ -1271,7 +1771,11 @@ paths:
                 confirm: { type: string, enum: [RESTORE] }
                 missing: { type: array, items: { type: integer } }
       responses:
-        "200": { description: "Poll /api/instance?restore={id} for completion" }
+        "200":
+          description: "Poll /api/instance?restore={id} for completion"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApplySnapshotResponse" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -1281,9 +1785,17 @@ paths:
       operationId: restoreSnapshot
       summary: Check a snapshot or replica and return shell restore instructions
       x-agent: false
-      requestBody: { $ref: "#/components/requestBodies/Json" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestoreSnapshotRequest" }
       responses:
-        "200": { $ref: "#/components/responses/Ok" }
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreInstructions" }
 
 components:
   securitySchemes:
@@ -1296,19 +1808,7 @@ components:
       scheme: bearer
       description: "An access token. Only for operations marked x-agent: true."
 
-  requestBodies:
-    Json:
-      required: true
-      content:
-        application/json:
-          schema: { type: object }
-
   responses:
-    Ok:
-      description: Success
-      content:
-        application/json:
-          schema: { type: object }
     Error:
       description: A refused request
       content:
@@ -1373,6 +1873,7 @@ components:
   schemas:
     ErrorBody:
       type: object
+      required: [error]
       properties:
         error:
           type: object
@@ -1387,35 +1888,6 @@ components:
               type: array
               description: The [start, end) byte range of a query the error is about
               items: { type: integer }
-
-    Item:
-      type: object
-      description: A ticket or a bucket. There is no type field, by design.
-      required: [id, kind, identifier, title, stateId, rank]
-      properties:
-        id: { type: integer }
-        kind: { type: string, enum: [ticket, bucket] }
-        identifier: { type: string, examples: ["SOL-42"] }
-        originTeamId: { type: integer, description: The team whose counter minted the number }
-        number: { type: integer }
-        teamId: { type: integer, description: The owning team. Never parsed out of the identifier. }
-        title: { type: string }
-        description: { type: string, description: Always empty in lists over HTTP. Read the item for the text. }
-        reporterId: { type: integer }
-        assigneeId: { type: integer }
-        priority: { type: integer, minimum: 1, maximum: 4 }
-        icon: { type: string, description: Buckets only. One of the instance's icon keys. }
-        color: { type: string, description: "Buckets only. Optional. A palette key, or #rrggbb while the instance takes hex colours." }
-        bucketId: { type: integer, description: Tickets only }
-        stateId: { type: integer }
-        plannedEnd: { type: string, format: date }
-        actualStart: { type: integer, description: Epoch microseconds. Set on the first move out of the default state. }
-        actualEnd: { type: integer, description: Epoch microseconds. Set on entering a terminal state, cleared on leaving one. }
-        rejectReason: { type: string, enum: [cancelled, duplicate] }
-        rejectNote: { type: string }
-        rank: { type: string, description: Lexical rank over 0-9A-Za-z }
-        version: { type: integer }
-        labels: { type: array, items: { type: string } }
 
     AppearancePatch:
       type: object
@@ -1446,6 +1918,7 @@ components:
       type: object
       required: [kind, teamId, title]
       properties:
+        media: { $ref: "#/components/schemas/MediaInput" }
         kind: { type: string, enum: [ticket, bucket] }
         teamId: { type: integer }
         title: { type: string, maxLength: 300 }
@@ -1477,6 +1950,7 @@ components:
       type: object
       description: A null field is left alone; a zero value clears.
       properties:
+        media: { $ref: "#/components/schemas/MediaInput" }
         title: { type: string }
         description: { type: string }
         assigneeId: { type: integer }
@@ -1496,3 +1970,993 @@ components:
         value: { type: integer }
         reason: { type: string, enum: [cancelled, duplicate] }
         note: { type: string }
+
+    Notification:
+      type: object
+      required: [seq, kind]
+      properties:
+        seq: { type: integer }
+        kind: { type: string }
+        field: { type: string }
+        identifier: { type: string }
+        bucket: { type: string }
+        teamId: { type: integer }
+        version: { type: integer }
+
+    MergeDelivery:
+      type: object
+      required: [object_kind, project, object_attributes]
+      properties:
+        object_kind: { type: string, enum: [merge_request] }
+        project:
+          type: object
+          properties:
+            id: { type: integer }
+            path_with_namespace: { type: string }
+        object_attributes:
+          type: object
+          properties:
+            iid: { type: integer }
+
+    PullDelivery:
+      type: object
+      required: [repository, pull_request]
+      properties:
+        repository:
+          type: object
+          properties:
+            full_name: { type: string }
+        pull_request:
+          type: object
+          properties:
+            id: { type: integer }
+            number: { type: integer }
+            title: { type: string }
+            html_url: { type: string }
+            state: { type: string }
+            draft: { type: boolean }
+            merged: { type: boolean }
+            merged_at: { type: [string, "null"], format: date-time }
+            updated_at: { type: string, format: date-time }
+            user:
+              type: object
+              properties:
+                login: { type: string }
+
+    AddForgeRequest:
+      type: object
+      required: [kind, url, mode]
+      properties:
+        kind: { type: string }
+        mode: { type: string }
+        pollMinutes: { type: integer }
+        token: { type: string }
+        url: { type: string }
+
+    AddLabelRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+
+    AddRelationRequest:
+      type: object
+      required: [kind, toId]
+      properties:
+        kind: { $ref: "#/components/schemas/RelationKind" }
+        toId: { type: integer }
+
+    AgentToken:
+      type: object
+      required: [id, userId, name, createdAt]
+      properties:
+        createdAt: { type: integer }
+        id: { type: integer }
+        lastUsedAt: { type: integer }
+        name: { type: string }
+        revokedAt: { type: integer }
+        userId: { type: integer }
+
+    Appearance:
+      type: object
+      required: [colorMode, hiddenGroups, hiddenColors, title, icon]
+      properties:
+        colorMode: { type: string }
+        hiddenColors: { type: array, items: { type: string } }
+        hiddenGroups: { type: array, items: { type: string } }
+        icon: { type: string }
+        title: { type: string }
+
+    ApplySnapshotResponse:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+
+    ArchiveTeamRequest:
+      type: object
+      required: [archived]
+      properties:
+        archived: { type: boolean }
+
+    Board:
+      type: object
+      required: [team, columns]
+      properties:
+        columns: { type: array, items: { $ref: "#/components/schemas/Column" } }
+        team: { $ref: "#/components/schemas/Team" }
+
+    BootstrapRequest:
+      type: object
+      required: [username, password]
+      properties:
+        password: { type: string }
+        username: { type: string }
+
+    BucketCard:
+      type: object
+      required: [id, kind, identifier, originTeamId, number, teamId, title, description, reporterId, priority, stateId, rank, version, createdAt, updatedAt, progress]
+      properties:
+        actualEnd: { type: integer }
+        actualStart: { type: integer }
+        assigneeId: { type: integer }
+        assigneeName: { type: string }
+        bucketColor: { type: string }
+        bucketIcon: { type: string }
+        bucketId: { type: integer }
+        bucketIdentifier: { type: string }
+        bucketTitle: { type: string }
+        color: { type: string }
+        createdAt: { type: integer }
+        description: { type: string }
+        icon: { type: string }
+        id: { type: integer }
+        identifier: { type: string }
+        kind: { type: string }
+        labels: { type: array, items: { type: string } }
+        number: { type: integer }
+        originTeamId: { type: integer }
+        plannedEnd: { type: string }
+        priority: { type: integer }
+        progress: { $ref: "#/components/schemas/Progress" }
+        rank: { type: string }
+        rejectNote: { type: string }
+        rejectReason: { type: string }
+        reporterId: { type: integer }
+        reporterName: { type: string }
+        stateId: { type: integer }
+        stateName: { type: string }
+        stateRole: { type: string }
+        teamId: { type: integer }
+        teamShortCode: { type: string }
+        title: { type: string }
+        updatedAt: { type: integer }
+        version: { type: integer }
+
+    BulkRefusal:
+      type: object
+      required: [itemId, reason]
+      properties:
+        itemId: { type: integer }
+        reason: { type: string }
+
+    BulkResult:
+      type: object
+      required: [changed, refused]
+      properties:
+        changed: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        refused: { type: array, items: { $ref: "#/components/schemas/BulkRefusal" } }
+
+    ChangePasswordRequest:
+      type: object
+      required: [current, next]
+      properties:
+        current: { type: string }
+        next: { type: string }
+
+    CheckLinkRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+
+    CheckLinkResponse:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string }
+
+    Column:
+      type: object
+      required: [state, items, count]
+      properties:
+        count: { type: integer }
+        cursor: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/ItemSummary" } }
+        state: { $ref: "#/components/schemas/WorkState" }
+
+    Comment:
+      type: object
+      required: [id, itemId, authorId, authorName, body, createdAt, updatedAt]
+      properties:
+        authorId: { type: integer }
+        authorName: { type: string }
+        body: { type: string }
+        createdAt: { type: integer }
+        id: { type: integer }
+        itemId: { type: integer }
+        updatedAt: { type: integer }
+
+    CommentPage:
+      type: object
+      required: [entries, total]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/Comment" } }
+        total: { type: integer }
+
+    CommentRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string }
+        media: { $ref: "#/components/schemas/MediaInput" }
+
+    CommentWithMedia:
+      type: object
+      required: [media, result]
+      properties:
+        media: { $ref: "#/components/schemas/MediaEdit" }
+        result: { $ref: "#/components/schemas/Comment" }
+
+    CountRecoveryCodesResponse:
+      type: object
+      required: [left]
+      properties:
+        left: { type: integer }
+
+    CreateRecoveryCodesResponse:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes: { type: array, items: { type: string } }
+
+    CreateTeamRequest:
+      type: object
+      required: [name, shortCode]
+      properties:
+        name: { type: string }
+        shortCode: { type: string }
+
+    CreateUserRequest:
+      type: object
+      required: [username, password]
+      properties:
+        contact: { type: string }
+        isAdmin: { type: boolean }
+        password: { type: string }
+        username: { type: string }
+
+    CreateWorkStateRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        role: { type: string }
+
+    DeleteMediaRequest:
+      type: object
+      required: [ids]
+      properties:
+        force: { type: boolean }
+        ids: { type: array, items: { type: integer } }
+
+    EnableTotpRequest:
+      type: object
+      required: [secret, code]
+      properties:
+        code: { type: string }
+        secret: { type: string }
+
+    EnableTotpResponse:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes: { type: array, items: { type: string } }
+
+    Event:
+      type: object
+      required: [seq, at, kind, entity]
+      properties:
+        actorId: { type: integer }
+        actorName: { type: string }
+        agentName: { type: string }
+        agentTokenId: { type: integer }
+        at: { type: integer }
+        entity: { type: string }
+        entityId: { type: integer }
+        field: { type: string }
+        itemId: { type: integer }
+        itemIdentifier: { type: string }
+        kind: { type: string }
+        newValue: { type: string }
+        oldValue: { type: string }
+        seq: { type: integer }
+        teamId: { type: integer }
+        teamShortCode: { type: string }
+
+    EventPage:
+      type: object
+      required: [entries, total]
+      properties:
+        entries: { type: array, items: { $ref: "#/components/schemas/Event" } }
+        total: { type: integer }
+
+    Forge:
+      type: object
+      required: [id, kind, mode, url, account, createdBy, createdAt, pollMinutes]
+      properties:
+        account: { type: string }
+        createdAt: { type: integer }
+        createdBy: { type: integer }
+        id: { type: integer }
+        kind: { type: string }
+        mode: { type: string }
+        pollMinutes: { type: integer }
+        syncError: { type: string }
+        syncedAt: { type: integer }
+        url: { type: string }
+
+    ForgeWithSecret:
+      type: object
+      required: [id, kind, mode, url, account, createdBy, createdAt, pollMinutes]
+      properties:
+        account: { type: string }
+        createdAt: { type: integer }
+        createdBy: { type: integer }
+        id: { type: integer }
+        kind: { type: string }
+        mode: { type: string }
+        pollMinutes: { type: integer }
+        syncError: { type: string }
+        syncedAt: { type: integer }
+        url: { type: string }
+        webhookSecret: { type: string }
+
+    Gallery:
+      type: object
+      required: [files, canUpload, count]
+      properties:
+        canUpload: { type: boolean }
+        count: { type: integer }
+        files: { type: array, items: { $ref: "#/components/schemas/Medium" } }
+
+    GetDataResponse:
+      type: object
+      required: [config, database, directory, fixed, movesSnapshots, snapshots]
+      properties:
+        config: { type: string }
+        database: { type: string }
+        directory: { type: string }
+        fixed: { type: boolean }
+        movesSnapshots: { type: boolean }
+        snapshots: { type: string }
+
+    GetInstanceStatusResponse:
+      type: object
+      required: [accounts, teams, agentTokens, forges, snapshotsEnabled, snapshotInterval, replica]
+      properties:
+        accounts: { type: integer }
+        agentTokens: { type: integer }
+        forges: { type: integer }
+        lastSnapshot: { type: string, format: date-time }
+        replica: { type: boolean }
+        snapshotInterval: { type: string }
+        snapshotsEnabled: { type: boolean }
+        teams: { type: integer }
+
+    GetItemImpactResponse:
+      type: object
+      required: [items, teams]
+      properties:
+        items: { type: integer }
+        teams: { type: integer }
+
+    GetSessionResponse:
+      type: object
+      required: [teams, user]
+      properties:
+        teams: { type: array, items: { $ref: "#/components/schemas/Member" } }
+        user: { $ref: "#/components/schemas/GetSessionResponseUser" }
+
+    GetSessionResponseUser:
+      type: object
+      required: [id, isAdmin, username]
+      properties:
+        id: { type: integer }
+        isAdmin: { type: boolean }
+        username: { type: string }
+
+    Icon:
+      type: object
+      required: [key, viewBox, body]
+      properties:
+        body: { type: string }
+        key: { type: string }
+        viewBox: { type: string }
+
+    IconSet:
+      type: object
+      required: [id, name, prefix, hidden, createdAt, icons]
+      properties:
+        createdAt: { type: integer }
+        hidden: { type: boolean }
+        icons: { type: array, items: { $ref: "#/components/schemas/Icon" } }
+        id: { type: integer }
+        name: { type: string }
+        prefix: { type: string }
+
+    IconSetUpload:
+      type: object
+      required: [set, skipped]
+      properties:
+        set: { $ref: "#/components/schemas/IconSet" }
+        skipped: { type: array, items: { $ref: "#/components/schemas/SkippedIcon" } }
+
+    Instance:
+      type: object
+      required: [appearance, bucketColors, bucketIcons, hiddenTabGrace, iconSets, imageMaxSize, needsBootstrap, videoMaxSize]
+      properties:
+        appearance: { $ref: "#/components/schemas/Appearance" }
+        bucketColors: { type: array, items: { type: string } }
+        bucketIcons: { type: array, items: { type: string } }
+        hiddenTabGrace: { type: integer }
+        iconSets: { type: array, items: { $ref: "#/components/schemas/IconSet" } }
+        imageMaxSize: { type: integer }
+        needsBootstrap: { type: boolean }
+        videoMaxSize: { type: integer }
+
+    Invitation:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        expiresAt: { type: integer }
+        token: { type: string }
+        username: { type: string }
+
+    IssueAgentTokenRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+
+    IssuedAgentToken:
+      type: object
+      required: [token, meta]
+      properties:
+        meta: { $ref: "#/components/schemas/AgentToken" }
+        token: { type: string }
+
+    Item:
+      allOf:
+        - { $ref: "#/components/schemas/ItemSummary" }
+        - type: object
+          properties:
+            relations: { type: array, items: { $ref: "#/components/schemas/Relation" } }
+            pullRequests: { type: array, items: { $ref: "#/components/schemas/PullRequest" } }
+            progress: { $ref: "#/components/schemas/Progress" }
+
+    ItemPage:
+      type: object
+      required: [items, total]
+      properties:
+        cursor: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/ItemSummary" } }
+        total: { type: integer }
+
+    ItemSummary:
+      type: object
+      required: [id, kind, identifier, originTeamId, number, teamId, title, description, reporterId, priority, stateId, rank, version, createdAt, updatedAt]
+      properties:
+        actualEnd: { type: integer, description: Epoch microseconds. Set on entering a terminal state, cleared on leaving one. }
+        actualStart: { type: integer, description: Epoch microseconds. Set on the first move out of the default state. }
+        assigneeId: { type: integer }
+        assigneeName: { type: string }
+        bucketColor: { type: string }
+        bucketIcon: { type: string }
+        bucketId: { type: integer, description: Tickets only }
+        bucketIdentifier: { type: string }
+        bucketTitle: { type: string }
+        color: { type: string, description: "Buckets only. Optional. A palette key, or #rrggbb while the instance takes hex colours." }
+        createdAt: { type: integer }
+        description: { type: string, description: Empty in lists. Read the item for the text. }
+        icon: { type: string, description: Buckets only. One of the instance's icon keys. }
+        id: { type: integer }
+        identifier: { type: string, examples: ["SOL-42"] }
+        kind: { type: string, enum: [ticket, bucket] }
+        labels: { type: array, items: { type: string } }
+        number: { type: integer }
+        originTeamId: { type: integer, description: The team whose counter minted the number }
+        plannedEnd: { type: string, format: date }
+        priority: { type: integer, minimum: 1, maximum: 4 }
+        rank: { type: string, description: Lexical rank over 0-9A-Za-z }
+        rejectNote: { type: string }
+        rejectReason: { type: string, enum: [cancelled, duplicate] }
+        reporterId: { type: integer }
+        reporterName: { type: string }
+        stateId: { type: integer }
+        stateName: { type: string }
+        stateRole: { type: string }
+        teamId: { type: integer, description: The owning team. Never parsed out of the identifier. }
+        teamShortCode: { type: string }
+        title: { type: string }
+        updatedAt: { type: integer }
+        version: { type: integer }
+
+    ItemWithMedia:
+      type: object
+      required: [media, result]
+      properties:
+        media: { $ref: "#/components/schemas/MediaEdit" }
+        result: { $ref: "#/components/schemas/Item" }
+
+    Label:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        createdAt: { type: integer }
+        id: { type: integer }
+        name: { type: string }
+
+    ListBucketsResponse:
+      type: object
+      required: [buckets, cursor]
+      properties:
+        buckets: { type: array, items: { $ref: "#/components/schemas/BucketCard" } }
+        cursor: { type: string }
+
+    LogPage:
+      type: object
+      required: [events]
+      properties:
+        cursor: { type: integer }
+        events: { type: array, items: { $ref: "#/components/schemas/Event" } }
+
+    MediaInput:
+      type: object
+      properties:
+        unused: { type: array, items: { $ref: "#/components/schemas/Medium" }, readOnly: true }
+        uploads: { type: array, items: { $ref: "#/components/schemas/Upload" } }
+
+    MediaEdit:
+      type: object
+      required: [uploads]
+      properties:
+        unused: { type: array, items: { $ref: "#/components/schemas/Medium" }, readOnly: true }
+        uploads: { type: [array, "null"], items: { $ref: "#/components/schemas/Upload" } }
+
+    MediaRef:
+      type: object
+      required: [identifier]
+      properties:
+        commentId: { type: integer }
+        identifier: { type: string }
+
+    Medium:
+      type: object
+      required: [id, itemId, uploaderId, uploader, name, contentType, size, status, createdAt, url, references]
+      properties:
+        contentType: { type: string }
+        createdAt: { type: integer }
+        id: { type: integer }
+        itemId: { type: integer }
+        name: { type: string }
+        references: { type: array, items: { $ref: "#/components/schemas/MediaRef" } }
+        size: { type: integer }
+        status: { type: string }
+        uploader: { type: string }
+        uploaderId: { type: integer }
+        url: { type: string }
+
+    Member:
+      type: object
+      required: [teamId, userId, username, role, addedAt]
+      properties:
+        addedAt: { type: integer }
+        deactivated: { type: boolean }
+        role: { type: string }
+        teamId: { type: integer }
+        userId: { type: integer }
+        username: { type: string }
+
+    MoveDataRequest:
+      type: object
+      required: [directory]
+      properties:
+        directory: { type: string }
+
+    MoveDataResponse:
+      type: object
+      required: [directory]
+      properties:
+        directory: { type: string }
+
+    MoveItemRequest:
+      type: object
+      required: [stateId]
+      properties:
+        note: { type: string }
+        reason: { type: string, enum: [cancelled, duplicate] }
+        stateId: { type: integer }
+
+    PasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string }
+
+    Profile:
+      type: object
+      required: [user, activity]
+      properties:
+        activity: { type: array, items: { $ref: "#/components/schemas/Event" } }
+        user: { $ref: "#/components/schemas/User" }
+
+    Progress:
+      type: object
+      required: [done, accepted, total]
+      properties:
+        accepted: { type: integer }
+        done: { type: integer }
+        total: { type: integer }
+
+    PullRequest:
+      type: object
+      required: [id, repo, number, title, url, state, author, updatedAt]
+      properties:
+        author: { type: string }
+        id: { type: integer }
+        manual: { type: boolean }
+        number: { type: integer }
+        repo: { type: string }
+        state: { type: string }
+        title: { type: string }
+        updatedAt: { type: integer }
+        url: { type: string }
+
+    RankItemRequest:
+      type: object
+      properties:
+        afterId: { type: integer }
+        beforeId: { type: integer }
+        stateId: { type: integer }
+
+    ReassignBucketRequest:
+      type: object
+      required: [teamId]
+      properties:
+        teamId: { type: integer }
+
+    RedeemLinkRequest:
+      type: object
+      required: [token, password]
+      properties:
+        code: { type: string }
+        password: { type: string }
+        token: { type: string }
+        username: { type: string }
+
+    Relation:
+      type: object
+      required: [id, kind, outgoing, itemId, identifier, title, itemKind, createdAt]
+      properties:
+        createdAt: { type: integer }
+        id: { type: integer }
+        identifier: { type: string }
+        itemId: { type: integer }
+        itemKind: { type: string }
+        kind: { type: string }
+        outgoing: { type: boolean }
+        stateName: { type: string }
+        stateRole: { type: string }
+        title: { type: string }
+
+    Release:
+      type: object
+      required: [version, url, checked]
+      properties:
+        checked: { type: string, format: date-time }
+        url: { type: string }
+        version: { type: string }
+
+    ReplicaStatus:
+      type: object
+      required: [directory]
+      properties:
+        directory: { type: string }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+
+    ReserveMediaRequest:
+      type: object
+      required: [name]
+      properties:
+        key: { type: string }
+        name: { type: string }
+
+    RestoreInstructions:
+      type: object
+      required: [command, note]
+      properties:
+        command: { type: string }
+        missing: { type: array, items: { type: integer } }
+        note: { type: string }
+
+    RestoreSnapshotRequest:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        path: { type: string }
+
+    RestoreStatus:
+      type: object
+      required: [finished, success]
+      properties:
+        finished: { type: boolean }
+        success: { type: boolean }
+
+    RotateForgeSecretResponse:
+      type: object
+      required: [webhookSecret]
+      properties:
+        webhookSecret: { type: string }
+
+    SavedView:
+      type: object
+      required: [id, teamId, name, pinBoard, pinBacklog, createdAt, updatedAt, query]
+      properties:
+        createdAt: { type: integer }
+        id: { type: integer }
+        missing: { type: array, items: { type: string } }
+        name: { type: string }
+        pinBacklog: { type: boolean }
+        pinBoard: { type: boolean }
+        query: { type: string }
+        teamId: { type: integer }
+        updatedAt: { type: integer }
+
+    SetForgeTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+
+    SetMemberRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [member, admin] }
+
+    SetupTotpResponse:
+      type: object
+      required: [secret, uri]
+      properties:
+        secret: { type: string }
+        uri: { type: string }
+
+    SignInRequest:
+      type: object
+      required: [username, password]
+      properties:
+        code: { type: string }
+        password: { type: string }
+        username: { type: string }
+
+    SignInResult:
+      type: object
+      properties:
+        recoveryCodesLeft: { type: integer }
+        totpRequired: { type: boolean }
+        user: { $ref: "#/components/schemas/User" }
+
+    SkippedIcon:
+      type: object
+      required: [file, reason]
+      properties:
+        file: { type: string }
+        reason: { type: string }
+
+    Snapshot:
+      type: object
+      required: [path, taken, size, verified]
+      properties:
+        checking: { type: boolean }
+        missing: { type: array, items: { type: integer } }
+        path: { type: string }
+        size: { type: integer }
+        taken: { type: string, format: date-time }
+        verified: { type: boolean }
+        version: { type: integer }
+
+    SnapshotList:
+      type: object
+      required: [snapshots, directory, enabled, keep, interval, version]
+      properties:
+        directory: { type: string }
+        enabled: { type: boolean }
+        interval: { type: string }
+        keep: { type: integer }
+        replica: { $ref: "#/components/schemas/ReplicaStatus" }
+        snapshots: { type: array, items: { $ref: "#/components/schemas/Snapshot" } }
+        version: { type: integer }
+
+    SplitItemRequest:
+      type: object
+      required: [titles]
+      properties:
+        rejectSource: { type: boolean }
+        titles: { type: array, items: { type: string } }
+
+    SplitResult:
+      type: object
+      required: [source, new]
+      properties:
+        new: { type: array, items: { $ref: "#/components/schemas/Item" } }
+        source: { $ref: "#/components/schemas/Item" }
+
+    StateName:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        role: { type: string }
+
+    Team:
+      type: object
+      required: [id, name, shortCode, createdAt]
+      properties:
+        archivedAt: { type: integer }
+        avatar: { type: string }
+        createdAt: { type: integer }
+        description: { type: string }
+        id: { type: integer }
+        name: { type: string }
+        shortCode: { type: string }
+
+    TeamBadge:
+      type: object
+      required: [shortCode, role]
+      properties:
+        role: { type: string }
+        shortCode: { type: string }
+
+    TeamGroup:
+      type: object
+      required: [team, items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ItemSummary" } }
+        team: { $ref: "#/components/schemas/Team" }
+
+    Theme:
+      type: object
+      required: [key, name, colors]
+      properties:
+        colors: { type: object, additionalProperties: { type: string } }
+        key: { type: string }
+        name: { type: string }
+
+    ThemeSettings:
+      type: object
+      required: [selected, themes]
+      properties:
+        selected: { type: string }
+        themes: { type: array, items: { $ref: "#/components/schemas/Theme" } }
+
+    Themes:
+      type: object
+      required: [instance, personal]
+      properties:
+        instance: { $ref: "#/components/schemas/ThemeSettings" }
+        personal: { $ref: "#/components/schemas/ThemeSettings" }
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        avatar: { type: string }
+        bio: { type: string }
+        contact: { type: string }
+
+    UpdateStatus:
+      type: object
+      required: [current, check, newer, automatic]
+      properties:
+        automatic: { type: boolean }
+        check: { type: boolean }
+        current: { type: string }
+        error: { type: string }
+        latest: { $ref: "#/components/schemas/Release" }
+        newer: { type: boolean }
+        unavailable: { type: string }
+
+    UpdateTeamRequest:
+      type: object
+      properties:
+        avatar: { type: string }
+        description: { type: string }
+        name: { type: string }
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        deactivated: { type: boolean }
+        isAdmin: { type: boolean }
+
+    UpdateWorkStateRequest:
+      type: object
+      required: [name, position]
+      properties:
+        name: { type: string }
+        position: { type: integer }
+        role: { type: string }
+
+    Upload:
+      type: object
+      required: [key, name, id, url]
+      properties:
+        id: { type: integer, readOnly: true }
+        key: { type: string }
+        name: { type: string }
+        url: { type: string, readOnly: true }
+
+    UploadFailure:
+      type: object
+      required: [id, at, user, mediaId, message]
+      properties:
+        at: { type: integer }
+        id: { type: integer }
+        mediaId: { type: integer }
+        message: { type: string }
+        user: { type: string }
+
+    UploadImageResponse:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: integer }
+        url: { type: string }
+
+    User:
+      type: object
+      required: [id, username, isAdmin]
+      properties:
+        avatar: { type: string }
+        bio: { type: string }
+        contact: { type: string }
+        deactivated: { type: boolean }
+        hasTotp: { type: boolean }
+        id: { type: integer }
+        isAdmin: { type: boolean }
+        lastLoginAt: { type: integer }
+        lastSeenAt: { type: integer }
+        teams: { type: array, items: { $ref: "#/components/schemas/TeamBadge" } }
+        username: { type: string }
+
+    ViewInput:
+      type: object
+      required: [teamId, name]
+      properties:
+        name: { type: string }
+        pinBacklog: { type: boolean }
+        pinBoard: { type: boolean }
+        query: { type: string }
+        teamId: { type: integer }
+
+    WorkState:
+      type: object
+      required: [id, teamId, name, position, createdAt]
+      properties:
+        createdAt: { type: integer }
+        id: { type: integer }
+        name: { type: string }
+        position: { type: integer }
+        role: { type: string }
+        teamId: { type: integer }
