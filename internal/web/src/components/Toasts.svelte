@@ -13,3 +13,4 @@
   {/each}
 </div>
 <p class="unseen" role="status">{spoken.text}</p>
+<p class="unseen" role="alert">{spoken.alert}</p>

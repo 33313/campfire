@@ -22,6 +22,7 @@
   let el = $state(null);
   let one = picked.length === 1;
   const ticket = target.kind === "ticket";
+  const head = one ? target.identifier : `${picked.length} selected`;
 
   const SUBS = {
     "Move to": { field: "state", now: target.stateId, options: () => workStates
@@ -112,7 +113,7 @@
 <svelte:window bind:innerWidth={viewportWidth} bind:innerHeight={viewportHeight} />
 
 {#snippet parent(name)}
-  <button class="team-option" class:open={sub?.name === name} aria-haspopup="menu"
+  <button class="team-option" class:open={sub?.name === name} role="menuitem" aria-haspopup="menu"
           aria-expanded={sub?.name === name}
           onpointerenter={(e) => hover(name, e.currentTarget)}
           onclick={(e) => { clearTimeout(wait); openSub(name, e.currentTarget); }}
@@ -123,12 +124,12 @@
 {/snippet}
 
 {#snippet plain(label, fn)}
-  <button class="team-option" onpointerenter={() => hover(null)} onclick={fn}>{label}</button>
+  <button class="team-option" role="menuitem" onpointerenter={() => hover(null)} onclick={fn}>{label}</button>
 {/snippet}
 
-<div class="card-menu" role="menu" bind:this={el} bind:offsetWidth={width} bind:offsetHeight={height}
+<div class="card-menu" role="menu" aria-label={head} bind:this={el} bind:offsetWidth={width} bind:offsetHeight={height}
      onscroll={(e) => { scrollY = e.currentTarget.scrollTop; }} style="left:{left}px;top:{top}px">
-  <span class="menu-head">{one ? target.identifier : `${picked.length} selected`}</span>
+  <span class="menu-head">{head}</span>
   {@render parent("Move to")}
   {@render plain("Reject…", reject)}
   <span class="menu-rule"></span>
@@ -155,7 +156,8 @@
       {/if}
       {#each ranked(sub.options, query) as o}
         <button class="team-option" class:on={one && o.value === SUBS[sub.name].now}
-                role="menuitem" onclick={() => apply(o.value)}>
+                role={one ? "menuitemradio" : "menuitem"} aria-checked={one ? o.value === SUBS[sub.name].now : null}
+                onclick={() => apply(o.value)}>
           <OptionIcon icon={o.icon} />
           <span class="sub-label">{o.label}</span>
         </button>

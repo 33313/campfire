@@ -133,7 +133,8 @@
   <input class="input" bind:this={input} bind:value aria-label={label} {placeholder}
          spellcheck="false" autocomplete="off" title={problem?.message || null}
          aria-invalid={!!problem} role="combobox" aria-controls={list} aria-expanded={open}
-         aria-autocomplete="list"
+         aria-autocomplete="list" aria-describedby={open && problem ? `${list}-problem` : null}
+         aria-activedescendant={open && chose && offers[active] ? `${list}-${active}` : null}
          oninput={typed} onkeydown={key} onclick={sync} onkeyup={sync} onscroll={sync}
          onfocus={() => { focused = true; measure(); sync(); }}
          onblur={() => setTimeout(() => {
@@ -145,9 +146,9 @@
 {#if open}
   <div class="query-offers" id={list} role="listbox"
        style="left:{place.left}px;top:{place.top}px;width:{place.width}px">
-    {#if problem}<div class="query-error">{problem.message}</div>{/if}
+    {#if problem}<div class="query-error" id="{list}-problem">{problem.message}</div>{/if}
     {#each offers as o, i}
-      <button class="search-suggestion" class:on={i === active && chose} role="option"
+      <button class="search-suggestion" class:on={i === active && chose} id="{list}-{i}" role="option"
               aria-selected={i === active && chose}
               onmousedown={(e) => { e.preventDefault(); take(o); }}>
         <span class="ident">{o.label}</span>

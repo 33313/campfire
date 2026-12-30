@@ -1,0 +1,3 @@
+kind: Fixed
+body: A checkbox now shows when it has keyboard focus. Screen readers are told about errors and confirmations, and about which filter, menu entry or suggestion is on.
+time: 2026-12-30T03:00:14.593426851+01:00

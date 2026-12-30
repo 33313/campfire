@@ -13,6 +13,7 @@
   let draft = $state({ plus: [], minus: [] });
   let search = $state("");
   let focus = $state(0);
+  const list = $props.id();
 
   const on = $derived(plus.length + minus.length > 0);
   const shown = $derived([...plus.map((t) => labelOf(field, t)), ...minus.map((t) => `−${labelOf(field, t)}`)]);
@@ -65,14 +66,14 @@
 
   $effect(() => {
     if (!open) return;
-    panel?.querySelector("input, button")?.focus();
+    panel?.querySelector("input, [role=listbox]")?.focus();
     return dismiss(() => [panel, chip], () => close(true), () => close(false));
   });
   $effect(() => { panel?.querySelectorAll(".tri")[focus]?.scrollIntoView({ block: "nearest" }); });
 </script>
 
 <span class="chip-group" bind:this={chip}>
-  <button class="chip" class:on aria-expanded={open} aria-haspopup="listbox"
+  <button class="chip" class:on aria-expanded={open} aria-haspopup="dialog"
           onclick={() => (open ? close(true) : show())}>
     <span>{label}</span>
     {#if !on}<Icon body={NAV.chevron} size={10} />{/if}
@@ -85,18 +86,23 @@
 </span>
 
 {#if open}
-  <div class="pop filter-pop" role="listbox" aria-label={title} aria-multiselectable="true" tabindex="-1"
+  {@const active = rows[focus] ? `${list}-${focus}` : null}
+  <div class="pop filter-pop" role="dialog" aria-label={title} tabindex="-1"
        bind:this={panel} style="left:{at.left}px;top:{at.top}px" onkeydown={key}>
     {#if values(field).length > 7}
       <input class="input pop-search" placeholder="Find a {title.toLowerCase()}" bind:value={search}
-             oninput={() => (focus = 0)} aria-label="Find" />
+             oninput={() => (focus = 0)} aria-label="Find" role="combobox" aria-expanded="true"
+             aria-autocomplete="list" aria-controls={list} aria-activedescendant={active} />
     {/if}
-    <div class="pop-rows">
+    <div class="pop-rows" id={list} role="listbox" aria-label={title} aria-multiselectable="true" tabindex="0"
+         aria-activedescendant={active}>
       {#each rows as v, i (v.token)}
         {@const s = stateOf(v.token)}
+        {@const word = s === "+" ? "Is" : s === "-" ? "Isn't" : null}
         <button class="tri" class:plus={s === "+"} class:minus={s === "-"} class:focus={i === focus}
-                role="option" aria-selected={s !== " "} title={s === "+" ? "Is" : s === "-" ? "Isn't" : null}
-                onclick={() => { focus = i; cycle(v.token); }}>
+                id="{list}-{i}" role="option" tabindex="-1" aria-selected={s !== " "} title={word}
+                aria-label={[word, v.label, v.note].filter(Boolean).join(" ")}
+                onmousedown={(e) => e.preventDefault()} onclick={() => { focus = i; cycle(v.token); }}>
           <span class="tri-box">[{s === "+" ? "+" : s === "-" ? "−" : " "}]</span>
           <span class="tri-label">{v.label}</span>
           {#if v.note}<span class="tri-note">{v.note}</span>{/if}

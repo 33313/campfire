@@ -77,7 +77,7 @@
   <div class="pop filter-pop day-pop" role="dialog" aria-label={title} bind:this={panel}
        style="left:{at.left}px;top:{at.top}px">
     {#each presets as [name, v] (name)}
-      <button class="tri" class:plus={same(v, value)} onclick={() => pick(v)}>
+      <button class="tri" class:plus={same(v, value)} aria-pressed={same(v, value)} onclick={() => pick(v)}>
         <span class="tri-label">{name}</span>
       </button>
     {/each}

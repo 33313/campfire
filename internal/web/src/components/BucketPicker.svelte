@@ -97,6 +97,7 @@
   <input class="input" class:error={invalid} class:iconed={!!chosen} bind:this={input} bind:value={text}
          aria-label={label} placeholder="None" autocomplete="off" spellcheck="false"
          role="combobox" aria-controls={list} aria-expanded={open} aria-autocomplete="list"
+         aria-activedescendant={open && offers[active] ? `${list}-${active}` : null}
          onfocus={show} onclick={show} oninput={() => { if (!open) show(); active = 0; }}
          onkeydown={key} onblur={hide} />
 </div>
@@ -105,7 +106,7 @@
   <div class="query-offers bucket-offers" id={list} role="listbox"
        style="left:{place.left}px;top:{place.top}px;width:{place.width}px">
     {#each offers as b, i (b.id)}
-      <button class="search-suggestion" class:on={i === active} role="option" aria-selected={i === active}
+      <button class="search-suggestion" class:on={i === active} id="{list}-{i}" role="option" aria-selected={i === active}
               onmousedown={(e) => { e.preventDefault(); pick(b); }} onmouseenter={() => (active = i)}>
         {#if b.id}
           <BucketIcon name={b.icon} size={13} color={b.color} />

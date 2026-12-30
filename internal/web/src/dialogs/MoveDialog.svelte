@@ -22,7 +22,7 @@
       {#if identifiers}<div class="explain">{identifiers}</div>{/if}
       <div style="display:flex;flex-direction:column;gap:2px">
         {#each states as s}
-          <button class="option-row" class:on={stateId === s.id} onclick={() => (stateId = s.id)}>
+          <button class="option-row" class:on={stateId === s.id} aria-pressed={stateId === s.id} onclick={() => (stateId = s.id)}>
             <StatePip role={s.role} />
             <span>{s.name}</span>
             <RoleBadge role={s.role} />
@@ -35,7 +35,7 @@
         <span class="field-label">Reason</span>
         <div style="display:flex;gap:6px">
           {#each ["cancelled", "duplicate"] as r}
-            <button class="chip" class:on={reason === r} onclick={() => (reason = r)}>{r}</button>
+            <button class="chip" class:on={reason === r} aria-pressed={reason === r} onclick={() => (reason = r)}>{r}</button>
           {/each}
         </div>
       </div>

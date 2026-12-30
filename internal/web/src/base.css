@@ -375,6 +375,7 @@ select.input {
   border: 1px solid var(--border-strong); background: none; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
 }
+.check:focus-visible { outline: 1px solid var(--accent); }
 .check:checked, .check:indeterminate { background: var(--accent); border-color: var(--accent); }
 .check:checked::after { content: ""; width: 7px; height: 4px; border: 2px solid var(--on-accent);
   border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px);

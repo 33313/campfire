@@ -10,6 +10,7 @@
   let active = $state(0);
   let open = $state(false);
   let plus = $state();
+  const list = $props.id();
 
   async function shut() {
     draft = "";
@@ -68,7 +69,9 @@
     </span>
   {/each}
   {#if open || draft}
-    <input class="label-input" aria-label="Labels" bind:value={draft} onkeydown={key}
+    <input class="label-input" aria-label="Labels" role="combobox" aria-controls={list}
+           aria-expanded={matches.length > 0} aria-autocomplete="list"
+           aria-activedescendant={matches[active] ? `${list}-${active}` : null} bind:value={draft} onkeydown={key}
            use:focus onblur={() => setTimeout(() => { active = 0; open = false; }, 0)} />
   {:else}
     <button type="button" class="btn quiet label-add" aria-label="Add a label" title="Add a label"
@@ -77,9 +80,9 @@
     </button>
   {/if}
   {#if matches.length}
-    <div class="label-suggestions" role="listbox">
+    <div class="label-suggestions" id={list} role="listbox" aria-label="Suggestions">
       {#each matches as name, i}
-        <button class="label-suggestion" class:on={i === active} role="option"
+        <button class="label-suggestion" class:on={i === active} id="{list}-{i}" role="option"
                 aria-selected={i === active} onmousedown={() => add(name)}>
           <b>{name.slice(0, draft.trim().length)}</b><span>{name.slice(draft.trim().length)}</span>
         </button>

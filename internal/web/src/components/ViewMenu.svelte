@@ -32,7 +32,7 @@
   }
 </script>
 
-<div class="card-menu" role="menu" bind:this={el} style="left:{x}px;top:{top}px">
+<div class="card-menu" role="menu" aria-label={target.name} bind:this={el} style="left:{x}px;top:{top}px">
   <span class="menu-head">{target.name}</span>
   <button class="team-option" role="menuitem" onclick={() => run(editView)}>Edit…</button>
   <span class="menu-rule"></span>

@@ -20,20 +20,24 @@ export function closeModal(entry, value) {
   entry.resolve(value);
 }
 
-export const spoken = $state({ text: "" });
+export const spoken = $state({ text: "", alert: "" });
 
-export function announce(text) {
-  spoken.text = text === spoken.text ? `${text}\u00a0` : text;
+export function announce(text, as = "text") {
+  spoken[as] = text === spoken[as] ? `${text}\u00a0` : text;
+  return spoken[as];
 }
 
 let seq = 0;
 
 export function toast(message, kind = "") {
   const id = ++seq;
+  const as = kind || "text";
+  const said = announce(message, as);
   toasts.push({ id, message, kind });
   setTimeout(() => {
     const i = toasts.findIndex((t) => t.id === id);
     if (i >= 0) toasts.splice(i, 1);
+    if (spoken[as] === said) spoken[as] = "";
   }, kind === "alert" ? 6000 : 4000);
   return id;
 }

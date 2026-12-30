@@ -23,6 +23,7 @@
   import ScreenHeader from "../components/ScreenHeader.svelte";
   import ErrorPanel from "../components/ErrorPanel.svelte";
   import LoadOlder from "../components/LoadOlder.svelte";
+  import PickChip from "../components/PickChip.svelte";
   import CardMenu from "../components/CardMenu.svelte";
   import PickDialog from "../dialogs/PickDialog.svelte";
 
@@ -120,9 +121,8 @@
       ? `${buckets.length}${more ? "+" : ""} owned by ${team ? team.name : "this team"}`
       : `${buckets.length}${more ? "+" : ""} in the instance`);
 
-  let ownerLabel = $derived(ownerId === -1 ? "Unowned"
-    : ownerId ? app.users.find((u) => u.id === ownerId)?.username || `user ${ownerId}`
-    : "Owner");
+  let ownerName = $derived(ownerId === -1 ? "Unowned"
+    : ownerId && (app.users.find((u) => u.id === ownerId)?.username || `user ${ownerId}`));
 
   async function pickState() {
     if (stateName) { stateName = ""; return; }
@@ -166,22 +166,16 @@
   <div class="filter-bar">
     <span class="eyebrow">Scope</span>
     {#each SCOPES as s}
-      <button class="chip" class:on={scope === s.id} onclick={() => setScope(s.id)}>{s.label}</button>
+      <button class="chip" class:on={scope === s.id} aria-pressed={scope === s.id} onclick={() => setScope(s.id)}>{s.label}</button>
     {/each}
     <div class="right">
       <span style="font-size:12px;color:var(--muted)"
             title="Rejected, or done for more than three days">Show finished</span>
-      <button class="toggle" class:on={all} aria-label="Show finished"
+      <button class="toggle" class:on={all} aria-label="Show finished" aria-pressed={!!all}
               onclick={() => setAll(!all)}><i></i></button>
       <span class="rule-v"></span>
-      <button class="chip" class:on={!!stateName} onclick={pickState}>
-        <span>{stateName || "State"}</span>
-        <Icon body={stateName ? NAV.close : NAV.chevron} size={10} />
-      </button>
-      <button class="chip" class:on={!!ownerId} onclick={pickOwner}>
-        <span>{ownerLabel}</span>
-        <Icon body={ownerId ? NAV.close : NAV.chevron} size={10} />
-      </button>
+      <PickChip title="State" value={stateName} onclick={pickState} />
+      <PickChip title="Owner" value={ownerName} onclick={pickOwner} />
     </div>
   </div>
 
