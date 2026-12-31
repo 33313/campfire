@@ -12,7 +12,6 @@ import (
 
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -27,7 +26,9 @@ func TestSnapshotsRefuseCrossOriginWrites(t *testing.T) {
 	req, _ := http.NewRequest("POST", c.base+"/api/snapshots", nil)
 	req.Header.Set("Origin", "https://elsewhere.example")
 	res, err := c.http.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	res.Body.Close()
 	if res.StatusCode != http.StatusForbidden || taken != 0 {
 		t.Fatalf("a cross-origin snapshot returned %d and took %d", res.StatusCode, taken)
@@ -43,7 +44,9 @@ func TestRestoreOnlyNamesASnapshotInTheDirectory(t *testing.T) {
 	api.Snapshots.Dir = t.TempDir()
 	elsewhere := filepath.Join(t.TempDir(), "s.db")
 	db, err := store.Open(elsewhere)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	db.Close()
 
 	if code, _ := c.do("POST", "/api/restore", map[string]string{"path": elsewhere}); code != http.StatusBadRequest {
@@ -62,9 +65,13 @@ func TestSnapshotListCarriesSchemaVersions(t *testing.T) {
 	api.Snapshots.Dir = t.TempDir()
 	for name, recorded := range map[string]int{"campfire-20260102-000000.db": -1, "campfire-20260101-000000.db": 0} {
 		db, err := store.Open(filepath.Join(api.Snapshots.Dir, name))
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if recorded >= 0 {
-			require.Exec(t, db.W, fmt.Sprintf("PRAGMA user_version = %d", recorded))
+			if _, err := db.W.Exec(fmt.Sprintf("PRAGMA user_version = %d", recorded)); err != nil {
+				t.Fatal(err)
+			}
 		}
 		db.Close()
 	}
@@ -109,7 +116,9 @@ func TestDeleteSnapshotOnlyRemovesAListedSnapshot(t *testing.T) {
 	snap := filepath.Join(api.Snapshots.Dir, "campfire-20260101-000000.db")
 	kept := filepath.Join(api.Snapshots.Dir, "before-migration-1.db")
 	for _, path := range []string{snap, kept} {
-		require.NoError(t, os.WriteFile(path, nil, 0o600))
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	for _, name := range []string{"before-migration-1.db", "..%2Fcampfire.db", "nothing.db"} {
@@ -142,7 +151,9 @@ func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 			req.Header.Set("X-Forwarded-Proto", proto)
 		}
 		res, err := http.DefaultClient.Do(req)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		res.Body.Close()
 		cookies := res.Cookies()
 		if len(cookies) != 1 || cookies[0].Secure != want {
@@ -164,9 +175,13 @@ func TestSnapshotCheckDetectsSameSizeDamage(t *testing.T) {
 	api.Snapshots.Dir = t.TempDir()
 	data := "\x89PNG\r\n\x1a\n"
 	image, err := api.svc.UploadImage(t.Context(), core.Actor{UserID: 1}, strings.NewReader(data), 1024)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	snap, err := backup.Take(t.Context(), api.svc.DB, api.Snapshots.Dir)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := map[string]string{"path": snap.Path}
 	if out := c.must("POST", "/api/restore", request); out["missing"] != nil {
 		t.Fatal(out)
@@ -176,7 +191,9 @@ func TestSnapshotCheckDetectsSameSizeDamage(t *testing.T) {
 	if err != nil || len(files) != 1 {
 		t.Fatalf("snapshot files: %v %v", files, err)
 	}
-	require.NoError(t, os.WriteFile(filepath.Join(dir, files[0].Name()), make([]byte, len(data)), 0600))
+	if err := os.WriteFile(filepath.Join(dir, files[0].Name()), make([]byte, len(data)), 0600); err != nil {
+		t.Fatal(err)
+	}
 	out := c.must("POST", "/api/restore", request)
 	missing, _ := out["missing"].([]any)
 	if len(missing) != 1 || id(missing[0]) != image || !strings.Contains(out["command"].(string), "-allow-missing-media") {
@@ -188,7 +205,9 @@ func TestApplySnapshotRequiresConfirmationAndListedName(t *testing.T) {
 	c, api := signedInAdmin(t)
 	api.Snapshots.Dir = t.TempDir()
 	snap, err := backup.Take(t.Context(), api.svc.DB, api.Snapshots.Dir)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var called int
 	api.Snapshots.Restore = func(_ context.Context, a core.Actor, path string, missing []int64, job string) error {
 		called++

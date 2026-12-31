@@ -65,12 +65,13 @@ func ForgeRepos(ctx context.Context, q Q, forgeID int64) (map[string]ForgeRepo, 
 }
 
 func SaveForgeRepo(ctx context.Context, q Q, forgeID int64, r ForgeRepo) error {
-	return exec(ctx, q, `
+	_, err := q.ExecContext(ctx, `
 		INSERT INTO forge_repos (forge_id, repo, read_to, etag, all_read_at, denied_at)
 		SELECT id, ?, ?, ?, ?, ? FROM forges WHERE id = ?
 		ON CONFLICT (forge_id, repo) DO UPDATE SET read_to = excluded.read_to, etag = excluded.etag,
 		  all_read_at = excluded.all_read_at, denied_at = excluded.denied_at`,
 		r.Repo, r.ReadTo, r.ETag, r.AllReadAt, r.DeniedAt, forgeID)
+	return err
 }
 
 func SetForgeSecret(ctx context.Context, q Q, id int64, secret string) error {
@@ -101,8 +102,9 @@ func DeleteForge(ctx context.Context, q Q, id int64) (string, error) {
 }
 
 func MarkSynced(ctx context.Context, q Q, id, at int64, syncErr string) error {
-	return exec(ctx, q, `UPDATE forges SET synced_at = ?, sync_error = ? WHERE id = ?`,
+	_, err := q.ExecContext(ctx, `UPDATE forges SET synced_at = ?, sync_error = ? WHERE id = ?`,
 		at, null(syncErr), id)
+	return err
 }
 
 type PullRequest struct {
@@ -166,16 +168,21 @@ func PullRequestItems(ctx context.Context, q Q, prID int64) (map[int64]int64, er
 }
 
 func LinkPullRequest(ctx context.Context, q Q, itemID, prID int64) error {
-	return exec(ctx, q, `INSERT OR IGNORE INTO item_pull_requests (item_id, pull_request_id) VALUES (?, ?)`, itemID, prID)
+	_, err := q.ExecContext(ctx,
+		`INSERT OR IGNORE INTO item_pull_requests (item_id, pull_request_id) VALUES (?, ?)`, itemID, prID)
+	return err
 }
 
 func UnlinkPullRequest(ctx context.Context, q Q, itemID, prID int64) error {
-	return exec(ctx, q, `DELETE FROM item_pull_requests WHERE item_id = ? AND pull_request_id = ?`, itemID, prID)
+	_, err := q.ExecContext(ctx,
+		`DELETE FROM item_pull_requests WHERE item_id = ? AND pull_request_id = ?`, itemID, prID)
+	return err
 }
 
 func DeletePullRequestIfUnlinked(ctx context.Context, q Q, prID int64) error {
-	return exec(ctx, q, `DELETE FROM pull_requests WHERE id = ?
+	_, err := q.ExecContext(ctx, `DELETE FROM pull_requests WHERE id = ?
 		AND NOT EXISTS (SELECT 1 FROM item_pull_requests WHERE pull_request_id = ?)`, prID, prID)
+	return err
 }
 
 func ItemPullRequests(ctx context.Context, q Q, itemID int64) ([]PullRequest, error) {

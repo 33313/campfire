@@ -8,7 +8,6 @@ import (
 
 	"github.com/33313/campfire/internal/auth"
 
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -23,14 +22,18 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { db.Close() })
 
 	f := &fixture{t: t, ctx: context.Background(), Service: New(db)}
 	f.Notify = func(e store.Event) { f.events = append(f.events, e) }
 
 	u, err := f.Bootstrap(f.ctx, "root", "correct horse battery")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f.admin = Actor{UserID: u.ID, Username: u.Username, IsAdmin: true}
 	return f
 }
@@ -51,14 +54,18 @@ func (f *fixture) team(name, code string, admin Actor) *store.Team {
 		f.t.Fatalf("create team %s: %v", name, err)
 	}
 	if admin.UserID != f.admin.UserID {
-		require.NoError(f.t, f.SetMember(f.ctx, f.admin, team.ID, admin.UserID, "admin"))
+		if err := f.SetMember(f.ctx, f.admin, team.ID, admin.UserID, "admin"); err != nil {
+			f.t.Fatal(err)
+		}
 	}
 	return team
 }
 
 func (f *fixture) join(team *store.Team, a Actor, role string) {
 	f.t.Helper()
-	require.NoError(f.t, f.SetMember(f.ctx, f.admin, team.ID, a.UserID, role))
+	if err := f.SetMember(f.ctx, f.admin, team.ID, a.UserID, role); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 func (f *fixture) state(team *store.Team, role string) store.WorkState {
@@ -84,6 +91,8 @@ func requireCode(t *testing.T, err error, want Code) {
 func totpNow(t *testing.T, secret string, f *fixture) string {
 	t.Helper()
 	code, err := auth.TOTPCode(secret, time.UnixMicro(f.Clock()))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return code
 }

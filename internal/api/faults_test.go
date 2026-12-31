@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/33313/campfire/internal/core"
-	"github.com/33313/campfire/internal/require"
 )
 
 type logged struct {
@@ -64,7 +63,9 @@ func messageOf(body map[string]any) string {
 func TestServerErrorsAreLoggedOnce(t *testing.T) {
 	c, s := signedInAdmin(t)
 	out := captureLog(t)
-	require.Exec(t, s.svc.DB.W, `DROP TABLE item_labels; DROP TABLE labels`)
+	if _, err := s.svc.DB.W.Exec(`DROP TABLE item_labels; DROP TABLE labels`); err != nil {
+		t.Fatal(err)
+	}
 	code, body := c.do("GET", "/api/labels?token=hidden", nil)
 	ref := regexp.MustCompile(`E-\d+`).FindString(messageOf(body))
 	if code != http.StatusInternalServerError || ref == "" {
@@ -74,7 +75,9 @@ func TestServerErrorsAreLoggedOnce(t *testing.T) {
 		t.Fatalf("the query string was logged: %s", line)
 	}
 
-	require.Exec(t, s.svc.DB.W, `ALTER TABLE events RENAME TO gone`)
+	if _, err := s.svc.DB.W.Exec(`ALTER TABLE events RENAME TO gone`); err != nil {
+		t.Fatal(err)
+	}
 	res, err := c.http.Get(c.base + "/api/stream?cursor=1")
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +86,9 @@ func TestServerErrorsAreLoggedOnce(t *testing.T) {
 	res.Body.Close()
 	out.wantOne(t, "GET /api/stream, user 1", "no such table")
 
-	require.Exec(t, s.svc.DB.W, `ALTER TABLE sessions RENAME TO gone_too`)
+	if _, err := s.svc.DB.W.Exec(`ALTER TABLE sessions RENAME TO gone_too`); err != nil {
+		t.Fatal(err)
+	}
 	if code, _ := c.do("GET", "/api/stream", nil); code != http.StatusInternalServerError {
 		t.Fatalf("a stream whose session could not be read answered %d", code)
 	}

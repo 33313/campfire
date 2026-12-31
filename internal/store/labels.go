@@ -52,8 +52,9 @@ func RemoveItemLabel(ctx context.Context, q Q, itemID, labelID int64) (removed b
 }
 
 func CopyItemLabels(ctx context.Context, q Q, from, to int64) error {
-	return exec(ctx, q, `INSERT INTO item_labels (item_id, label_id)
+	_, err := q.ExecContext(ctx, `INSERT INTO item_labels (item_id, label_id)
 		SELECT ?, label_id FROM item_labels WHERE item_id = ?`, to, from)
+	return err
 }
 
 func scanLabel(row scanner) (Label, error) {

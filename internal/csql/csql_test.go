@@ -9,19 +9,21 @@ import (
 	"testing"
 	"time"
 	_ "time/tzdata"
-
-	"github.com/33313/campfire/internal/require"
 )
 
 func TestCorpus(t *testing.T) {
 	raw, err := os.ReadFile("testdata/corpus.json")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var cases []struct {
 		Q, Out, Err, Fill, FillOut string
 		Times                      int
 		Span                       []int
 	}
-	require.NoError(t, json.Unmarshal(raw, &cases))
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range cases {
 		if c.Times > 0 {
 			c.Q = strings.Replace(c.Q, "{}", strings.Repeat(c.Fill, c.Times), 1)
@@ -98,7 +100,9 @@ func TestCanonicalNamesByIDAndReadsBack(t *testing.T) {
 
 func TestDaysAreTheReadersDays(t *testing.T) {
 	n, _ := Parse("created >= -7d and due <= +2w and completed = today and started < 2026-09-01")
-	require.NoError(t, Resolve(n, world{}))
+	if err := Resolve(n, world{}); err != nil {
+		t.Fatal(err)
+	}
 	var got []string
 	walk(n, func(c *Cond) error {
 		v := c.Values[0]
@@ -133,7 +137,9 @@ func TestResolvingPointsAtWhatIsNotThere(t *testing.T) {
 
 func TestRefsAreWhatIsNamedByID(t *testing.T) {
 	n, _ := Parse("assignee in (marta, me, none) and label = roses and state = Done and priority = 1 and label = roses")
-	require.NoError(t, Resolve(n, world{}))
+	if err := Resolve(n, world{}); err != nil {
+		t.Fatal(err)
+	}
 	got := Refs(n)
 	if len(got) != 2 || got[0] != (Ref{"assignee", 1}) || got[1] != (Ref{"label", 7}) {
 		t.Fatalf("refs = %v", got)

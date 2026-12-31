@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/33313/campfire/internal/csql"
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -15,7 +14,9 @@ func TestQueriesComposeWithAndOrNot(t *testing.T) {
 	w := newWorld(t)
 	mk := func(title string, in NewItem) {
 		in.Kind, in.TeamID, in.Title = store.KindTicket, w.sol.ID, title
-		w.mustItem(w.CreateItem(w.ctx, w.marta, in))
+		if _, err := w.CreateItem(w.ctx, w.marta, in); err != nil {
+			t.Fatal(err)
+		}
 	}
 	roses := w.bucket(w.sol, w.marta, "Róże")
 	mk("pruning", NewItem{AssigneeID: w.marta.UserID, Priority: 1, Labels: []string{"garden"}, BucketID: roses.ID})
@@ -65,8 +66,11 @@ func TestTextFiltersAndSuggestionsMatchTheSameItems(t *testing.T) {
 	w := newWorld(t)
 	inTitle := func(title string) int64 { return w.ticket(w.sol, w.marta, title).ID }
 	turtle, street, percent := inTitle("Żółw w ogrodzie"), inTitle("ΟΔΟΣ"), inTitle("100% done_ish")
-	described := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-		Title: "Garden", Description: "Nakarmić ŻÓŁWIA"}))
+	described, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+		Title: "Garden", Description: "Nakarmić ŻÓŁWIA"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for phrase, want := range map[string][]int64{
 		"żółw": {turtle, described.ID}, "ŻÓŁW": {turtle, described.ID}, "zolw": nil,
 		"οδος": {street}, "Οδοσ": {street},
@@ -119,7 +123,9 @@ func TestTheLongestFiltersRun(t *testing.T) {
 
 	long := strings.Repeat("priority = 3 and ", csql.MaxConditions-1) + "priority = 3"
 	view, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Long", Query: long})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	with := func(views int) error {
 		_, err := w.ListItems(w.ctx, w.marta, Filter{Query: "priority = 3", ViewIDs: slices.Repeat([]int64{view.ID}, views)}, "", 50)
 		return err
@@ -137,8 +143,10 @@ func TestDaysAreReadInTheReadersZone(t *testing.T) {
 		w.Clock = func() int64 { return tm.UnixMicro() }
 	}
 	mk := func(title, due string) {
-		w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-			Title: title, PlannedEnd: due}))
+		if _, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+			Title: title, PlannedEnd: due}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	at("2026-09-20T10:00:00Z")
 	mk("old", "")
@@ -202,5 +210,7 @@ func TestReservedWordsAreNoOnesName(t *testing.T) {
 	}
 	_, err := w.CreateTeam(w.ctx, w.admin, "Mirror", "ME")
 	requireCode(t, err, CodeInvalid)
-	w.mustItem(w.AddLabel(w.ctx, w.marta, it.ID, "none-yet"))
+	if _, err := w.AddLabel(w.ctx, w.marta, it.ID, "none-yet"); err != nil {
+		t.Fatal(err)
+	}
 }

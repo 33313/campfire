@@ -17,7 +17,6 @@ import (
 
 	openapi "github.com/33313/campfire/api"
 	"github.com/33313/campfire/internal/core"
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/stream"
 )
@@ -50,7 +49,9 @@ func newTestServer(t *testing.T) (*client, *Server) {
 func testServer(t *testing.T, wrap func(http.Handler) http.Handler) (*client, *Server) {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { db.Close() })
 
 	bus := stream.NewBus()
@@ -61,7 +62,9 @@ func testServer(t *testing.T, wrap func(http.Handler) http.Handler) (*client, *S
 	t.Cleanup(srv.Close)
 
 	jar, err := cookiejar.New(nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &client{t: t, base: srv.URL, http: &http.Client{Jar: jar}}, api
 }
 
@@ -71,7 +74,9 @@ func (c *client) do(method, path string, body any) (int, map[string]any) {
 		return c.send(method, path, nil)
 	}
 	raw, err := json.Marshal(body)
-	require.NoError(c.t, err)
+	if err != nil {
+		c.t.Fatal(err)
+	}
 	return c.send(method, path, raw)
 }
 
@@ -83,10 +88,14 @@ func (c *client) send(method, path string, body []byte) (int, map[string]any) {
 func (c *client) sendContent(method, path, contentType string, body []byte) (int, map[string]any) {
 	c.t.Helper()
 	req, err := http.NewRequest(method, c.base+path, bytes.NewReader(body))
-	require.NoError(c.t, err)
+	if err != nil {
+		c.t.Fatal(err)
+	}
 	req.Header.Set("Content-Type", contentType)
 	res, err := c.http.Do(req)
-	require.NoError(c.t, err)
+	if err != nil {
+		c.t.Fatal(err)
+	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
 	out := map[string]any{}
@@ -263,7 +272,9 @@ func TestCrossOriginWritesAreRefused(t *testing.T) {
 		strings.NewReader(`{"username":"root","password":"correct horse battery"}`))
 	req.Header.Set("Origin", "https://elsewhere.example")
 	res, err := c.http.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusForbidden {
 		t.Fatalf("a cross-origin write returned %d", res.StatusCode)
@@ -349,7 +360,9 @@ func TestAnAccessTokenDoesWhatAgentsCanAndNothingElse(t *testing.T) {
 		req, _ := http.NewRequest(method, c.base+path, strings.NewReader(body))
 		req.Header.Set("Authorization", authorization)
 		res, err := client.Do(req)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		defer res.Body.Close()
 		answer, _ := io.ReadAll(res.Body)
 		return res.StatusCode, string(answer)
@@ -436,7 +449,9 @@ func TestStreamPushesThinNotifications(t *testing.T) {
 
 func TestStreamTellsAFarBehindClientToReload(t *testing.T) {
 	c, s := signedInAdmin(t)
-	require.Exec(t, s.svc.DB.W, `INSERT INTO events(seq, at, kind, entity) VALUES (?, 1, 'changed', 'instance')`, core.MaxStreamReplay+2)
+	if _, err := s.svc.DB.W.Exec(`INSERT INTO events(seq, at, kind, entity) VALUES (?, 1, 'changed', 'instance')`, core.MaxStreamReplay+2); err != nil {
+		t.Fatal(err)
+	}
 	if n := next(t, c.listenFrom(1)); n.Kind != "reset" {
 		t.Fatalf("expected reset, got %+v", n)
 	}
@@ -448,7 +463,9 @@ func TestStreamTellsAFarBehindClientToReload(t *testing.T) {
 func mustURL(t *testing.T, raw string) *url.URL {
 	t.Helper()
 	u, err := url.Parse(raw)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return u
 }
 
@@ -470,7 +487,9 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 		t.Fatalf("upload: %d %v", code, out)
 	}
 	res, err := c.http.Get(c.base + out["url"].(string))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	if !bytes.Equal(got, png) || res.Header.Get("Content-Type") != "image/png" ||
@@ -482,7 +501,9 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 	req, _ := http.NewRequest("GET", c.base+out["url"].(string), nil)
 	req.Header.Set("Range", "bytes=3-9")
 	part, err := c.http.Do(req)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err = io.ReadAll(part.Body)
 	part.Body.Close()
 	if err != nil || part.StatusCode != http.StatusPartialContent || !bytes.Equal(got, png[3:10]) ||
@@ -554,7 +575,9 @@ func TestTabTitleAndIcon(t *testing.T) {
 	}
 	get := func(path string) (*http.Response, []byte) {
 		res, err := c.http.Get(c.base + path)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		defer res.Body.Close()
 		body, _ := io.ReadAll(res.Body)
 		return res, body
@@ -589,7 +612,9 @@ func TestInstanceAdminRoutesCheckAccessBeforeInput(t *testing.T) {
 	api.Snapshots.Dir = t.TempDir()
 	const name = "campfire-20260101-000000.db"
 	snap := filepath.Join(api.Snapshots.Dir, name)
-	require.NoError(t, os.WriteFile(snap, nil, 0o600))
+	if err := os.WriteFile(snap, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	member := map[string]string{"username": "member", "password": "another good password"}
 	c.must("POST", "/api/users", member)
 	c.must("POST", "/api/auth/signout", nil)

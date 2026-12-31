@@ -13,8 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/33313/campfire/internal/require"
 )
 
 const testAsset = "campfire-linux-amd64"
@@ -22,9 +20,13 @@ const testAsset = "campfire-linux-amd64"
 func newKey(t *testing.T) ([]byte, ed25519.PrivateKey) {
 	t.Helper()
 	public, private, err := ed25519.GenerateKey(nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	der, err := x509.MarshalPKIXPublicKey(public)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), private
 }
 
@@ -49,7 +51,9 @@ func stageRelease(t *testing.T, key []byte, files map[string]string) (exe, stage
 	}))
 	defer srv.Close()
 	exe = filepath.Join(t.TempDir(), "campfire")
-	require.NoError(t, os.WriteFile(exe, []byte("old binary"), 0o755))
+	if err := os.WriteFile(exe, []byte("old binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	staged, err = stage(context.Background(), key, srv.URL+"/", exe, "v1.2.3", testAsset)
 	return exe, staged, err
 }
@@ -64,9 +68,13 @@ func checkFile(t *testing.T, path, want string) {
 func TestStageAndReplace(t *testing.T) {
 	key, private := newKey(t)
 	exe, staged, err := stageRelease(t, key, releaseFiles("v1.2.3", "new binary", private))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	checkFile(t, exe, "old binary")
-	require.NoError(t, Replace(exe, staged))
+	if err := Replace(exe, staged); err != nil {
+		t.Fatal(err)
+	}
 	checkFile(t, exe, "new binary")
 	checkFile(t, exe+".previous", "old binary")
 }

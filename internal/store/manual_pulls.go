@@ -3,9 +3,10 @@ package store
 import "context"
 
 func AddManualPull(ctx context.Context, q Q, itemID int64, p PullRequest, now int64) error {
-	return exec(ctx, q, `INSERT INTO manual_pull_requests
+	_, err := q.ExecContext(ctx, `INSERT INTO manual_pull_requests
 		(item_id, url, repo, number, title, state, author, updated_at, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		itemID, p.URL, p.Repo, p.Number, p.Title, p.State, p.Author, p.UpdatedAt, now)
+	return err
 }
 
 func RemoveManualPull(ctx context.Context, q Q, item, id int64) error {

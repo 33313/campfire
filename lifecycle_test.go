@@ -13,7 +13,6 @@ import (
 	"github.com/33313/campfire/internal/api"
 	"github.com/33313/campfire/internal/config"
 	"github.com/33313/campfire/internal/core"
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/updates"
 )
 
@@ -26,10 +25,14 @@ func testServe(t *testing.T, restore bool) {
 	cfg := config.Default(t.TempDir())
 	cfg.Updates.Check = false
 	db, err := open(cfg)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer db.Close()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer listener.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -46,14 +49,18 @@ func testServe(t *testing.T, restore bool) {
 	}()
 	client := http.Client{Timeout: 3 * time.Second}
 	res, err := client.Get("http://" + listener.Addr().String() + "/api/instance")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		t.Fatal(res.Status)
 	}
 	for _, path := range []string{"/", "/SOL-42", "/api/instance"} {
 		res, err := client.Get("http://" + listener.Addr().String() + path)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		res.Body.Close()
 		policy := "; " + res.Header.Get("Content-Security-Policy") + ";"
 		if !strings.Contains(policy, "; script-src 'self';") || !strings.Contains(policy, "; frame-ancestors 'none';") {
@@ -66,15 +73,23 @@ func testServe(t *testing.T, restore bool) {
 		t.Fatal(err)
 	}
 	session, err := svc.SignIn(ctx, "root", "correct horse battery", "")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	unused, err := net.Dial("tcp", listener.Addr().String())
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer unused.Close()
 	tab, err := http.NewRequestWithContext(t.Context(), "GET", "http://"+listener.Addr().String()+"/api/stream", nil)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tab.AddCookie(&http.Cookie{Name: "campfire_session", Value: session.Token})
 	stream, err := http.DefaultClient.Do(tab)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer stream.Body.Close()
 	if stream.StatusCode != http.StatusOK {
 		t.Fatal(stream.Status)
@@ -82,11 +97,15 @@ func testServe(t *testing.T, restore bool) {
 
 	if restore {
 		snap, err := takeSnapshot(ctx, cfg, db)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := changes.restore(ctx, cfg, core.Actor{}, filepath.Join(cfg.Snapshots.Dir, "missing.db"), nil, "bad"); err == nil {
 			t.Fatal("prepared missing snapshot")
 		}
-		require.NoError(t, changes.restore(ctx, cfg, core.Actor{}, snap.Path, nil, "retry"))
+		if err := changes.restore(ctx, cfg, core.Actor{}, snap.Path, nil, "retry"); err != nil {
+			t.Fatal(err)
+		}
 		if err := changes.update(ctx, "", updates.New("dev"), nil); !errors.Is(err, errRestartPending) {
 			t.Fatalf("competing update: %v", err)
 		}
@@ -110,7 +129,9 @@ func testServe(t *testing.T, restore bool) {
 		t.Fatal("database still open")
 	}
 	rebound, err := net.Listen("tcp", listener.Addr().String())
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	rebound.Close()
 	if (stopped.action != nil) != restore || last.ID != "" {
 		t.Fatalf("unexpected pending action or early restore result: %+v", last)

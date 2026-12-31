@@ -33,7 +33,10 @@ func (s *Server) updateItem(w http.ResponseWriter, r *http.Request, a core.Actor
 
 func (s *Server) itemImpact(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	items, teams, err := s.svc.ItemImpact(r.Context(), a, id)
-	return map[string]int{"items": items, "teams": teams}, err
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"items": items, "teams": teams}, nil
 }
 
 func (s *Server) moveItem(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct {

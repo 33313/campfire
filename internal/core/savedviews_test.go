@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -18,7 +17,9 @@ func TestSavedViewStoresItsQueryByIdentity(t *testing.T) {
 	v, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{
 		TeamID: w.sol.ID, Name: "API work", PinBoard: true,
 		Query: "LABEL = API and (assignee = marta or reporter = me)"})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if want := "label = api and (assignee = marta or reporter = me)"; v.Query != want {
 		t.Fatalf("query = %q, want %q", v.Query, want)
 	}
@@ -38,10 +39,16 @@ func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 
 	v, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "API work",
 		Query: "label = api"})
-	require.NoError(t, err)
-	w.mustItem(w.RemoveLabel(w.ctx, w.marta, it.ID, "api"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.RemoveLabel(w.ctx, w.marta, it.ID, "api"); err != nil {
+		t.Fatal(err)
+	}
 	labels, err = store.ListLabels(w.ctx, w.DB.R)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !slices.ContainsFunc(labels, func(l store.Label) bool { return l.ID == labelID }) {
 		t.Fatal("the label was reaped despite being named by a saved view")
 	}
@@ -49,18 +56,24 @@ func TestSavedViewKeepsAReferentThatIsGone(t *testing.T) {
 	bucket := w.bucket(w.sol, w.marta, "Release 1.0")
 	v2, err := w.UpdateSavedView(w.ctx, w.marta, v.ID, ViewInput{
 		TeamID: w.sol.ID, Name: "API work", Query: `bucket = "release 1.0" or not label = api`})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(v2.Missing) != 0 || !strings.HasPrefix(v2.Query, "bucket = "+bucket.Identifier) {
 		t.Fatalf("before anything was deleted: %+v", v2)
 	}
-	require.NoError(t, w.DeleteItem(w.ctx, w.admin, bucket.ID))
+	if err := w.DeleteItem(w.ctx, w.admin, bucket.ID); err != nil {
+		t.Fatal(err)
+	}
 	views, _ := w.ListSavedViews(w.ctx, w.marta, w.sol.ID)
 	if len(views) != 1 || len(views[0].Missing) != 1 || !strings.Contains(views[0].Query, "#") {
 		t.Fatalf("the deleted bucket is not named as missing: %+v", views)
 	}
 
 	page, err := w.ListItems(w.ctx, w.marta, Filter{ViewIDs: []int64{v.ID}}, "", 50)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, it := range page.Items {
 		if it.Kind == store.KindBucket && it.ID == bucket.ID {
 			t.Fatal("a deleted bucket was matched")
@@ -105,9 +118,13 @@ func TestAViewMayFilterOnAnotherTeam(t *testing.T) {
 	theirs := w.ticket(w.ter, w.sam, "theirs")
 	v, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Watching TERRA",
 		Query: "team = TER"})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	page, err := w.ListItems(w.ctx, w.marta, Filter{ViewIDs: []int64{v.ID}}, "", 50)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(page.Items) != 1 || page.Items[0].Identifier != theirs.Identifier {
 		t.Fatalf("the view matched %+v", page.Items)
 	}
@@ -120,7 +137,9 @@ func TestSavedViewMutationsAreLogged(t *testing.T) {
 		Name: "Triage renamed", PinBoard: true, Query: "priority = 1"}); err != nil {
 		t.Fatal(err)
 	}
-	require.NoError(t, w.DeleteSavedView(w.ctx, w.marta, v.ID))
+	if err := w.DeleteSavedView(w.ctx, w.marta, v.ID); err != nil {
+		t.Fatal(err)
+	}
 	page, _ := w.Log(w.ctx, w.marta, store.EventFilter{TeamID: w.sol.ID}, 0, 100)
 	kinds := map[string]bool{}
 	for _, e := range page.Events {

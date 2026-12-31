@@ -14,7 +14,6 @@ import (
 
 	"github.com/33313/campfire/internal/auth"
 	"github.com/33313/campfire/internal/backup"
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 	"github.com/33313/campfire/internal/stream"
 )
@@ -38,7 +37,9 @@ func (c *client) listenFrom(cursor int64) <-chan stream.Notification {
 	}
 	req, _ := http.NewRequestWithContext(ctx, "GET", path, nil)
 	res, err := c.http.Do(req)
-	require.NoError(c.t, err)
+	if err != nil {
+		c.t.Fatal(err)
+	}
 	c.t.Cleanup(func() { res.Body.Close() })
 	if res.Header.Get("Content-Type") != "text/event-stream" || res.Header.Get("X-Accel-Buffering") != "no" {
 		c.t.Fatalf("unexpected stream headers: %v", res.Header)
@@ -154,7 +155,9 @@ func TestTheStreamEndsWithItsSession(t *testing.T) {
 	streams["revoked"] = c.listen()
 	signIn()
 	kept := c.listen()
-	require.Exec(t, api.svc.DB.W, `UPDATE sessions SET expires_at = 1 WHERE token_hash = ?`, expiring)
+	if _, err := api.svc.DB.W.Exec(`UPDATE sessions SET expires_at = 1 WHERE token_hash = ?`, expiring); err != nil {
+		t.Fatal(err)
+	}
 	c.must("POST", "/api/auth/password", map[string]string{
 		"current": root["password"], "next": "a whole new passphrase"})
 	time.Sleep(1100 * time.Millisecond)
@@ -188,7 +191,9 @@ func TestInstanceStatus(t *testing.T) {
 	if before["lastSnapshot"] != nil || id(before["accounts"]) != 1 || id(before["agentTokens"]) != 1 || id(before["teams"]) != 0 {
 		t.Fatalf("status %v", before)
 	}
-	require.NoError(t, os.WriteFile(filepath.Join(api.Snapshots.Dir, "campfire-20260101-000000.db"), []byte("not a database"), 0o600))
+	if err := os.WriteFile(filepath.Join(api.Snapshots.Dir, "campfire-20260101-000000.db"), []byte("not a database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if after := c.must("GET", "/api/instance/status", nil); after["lastSnapshot"] == nil || after["snapshotInterval"] != "6h" {
 		t.Fatalf("status %v", after)
 	}

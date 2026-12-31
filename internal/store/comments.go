@@ -32,11 +32,14 @@ func CommentByID(ctx context.Context, q Q, id int64) (Comment, error) {
 }
 
 func UpdateComment(ctx context.Context, q Q, id int64, body string, now int64) error {
-	return exec(ctx, q, `UPDATE comments SET body = ?, updated_at = ? WHERE id = ?`, body, now, id)
+	_, err := q.ExecContext(ctx,
+		`UPDATE comments SET body = ?, updated_at = ? WHERE id = ?`, body, now, id)
+	return err
 }
 
 func DeleteComment(ctx context.Context, q Q, id int64) error {
-	return exec(ctx, q, `DELETE FROM comments WHERE id = ?`, id)
+	_, err := q.ExecContext(ctx, `DELETE FROM comments WHERE id = ?`, id)
+	return err
 }
 
 func CountComments(ctx context.Context, q Q, itemID, fromID int64) (int, error) {

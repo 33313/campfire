@@ -230,7 +230,8 @@ func UpdateItem(ctx context.Context, q Q, it *Item) error {
 }
 
 func SetDescription(ctx context.Context, q Q, id int64, description string) error {
-	return exec(ctx, q, `UPDATE items SET description=? WHERE id=?`, description, id)
+	_, err := q.ExecContext(ctx, `UPDATE items SET description=? WHERE id=?`, description, id)
+	return err
 }
 
 func EmptyBucket(ctx context.Context, q Q, bucketID, now int64) ([]ItemRef, error) {
@@ -242,7 +243,8 @@ func EmptyBucket(ctx context.Context, q Q, bucketID, now int64) ([]ItemRef, erro
 }
 
 func DeleteItem(ctx context.Context, q Q, id int64) error {
-	return exec(ctx, q, `DELETE FROM items WHERE id = ?`, id)
+	_, err := q.ExecContext(ctx, `DELETE FROM items WHERE id = ?`, id)
+	return err
 }
 
 func BucketsTitled(ctx context.Context, q Q, title string) (ids []int64, identifiers []string, err error) {
@@ -288,11 +290,11 @@ func respaceRanks(ctx context.Context, q Q, stateID int64) error {
 	if err != nil {
 		return err
 	}
-	if err := exec(ctx, q, `UPDATE items SET rank = '-' || rank WHERE state_id = ?`, stateID); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE items SET rank = '-' || rank WHERE state_id = ?`, stateID); err != nil {
 		return err
 	}
 	for i, id := range ids {
-		if err := exec(ctx, q, `UPDATE items SET rank = ? WHERE id = ?`, rankAt(rankMiddle+i), id); err != nil {
+		if _, err := q.ExecContext(ctx, `UPDATE items SET rank = ? WHERE id = ?`, rankAt(rankMiddle+i), id); err != nil {
 			return err
 		}
 	}

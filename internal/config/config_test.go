@@ -6,8 +6,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/33313/campfire/internal/require"
 )
 
 func TestDefaultsAreSafeAndBackedUp(t *testing.T) {
@@ -28,7 +26,9 @@ func TestDefaultsAreSafeAndBackedUp(t *testing.T) {
 
 func TestAMissingFileIsNotAnError(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "nothing-here.json"), DataDir())
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if cfg.Addr != Default(DataDir()).Addr {
 		t.Fatal("a missing file did not fall back to the defaults")
 	}
@@ -41,9 +41,13 @@ func TestWriteThenLoadRoundTrips(t *testing.T) {
 	want.MCP.Enabled = true
 	want.Snapshots.Interval = "30m"
 	want.LiveUpdates.HiddenTabGrace = "5m"
-	require.NoError(t, want.Write(path))
+	if err := want.Write(path); err != nil {
+		t.Fatal(err)
+	}
 	got, err := Load(path, DataDir())
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Addr != want.Addr || !got.MCP.Enabled || got.Snapshots.Interval != "30m" {
 		t.Fatalf("round trip gave %+v", got)
 	}
@@ -60,7 +64,9 @@ func TestWriteThenLoadRoundTrips(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(path)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if info.Mode().Perm()&0o077 != 0 {
 			t.Fatalf("the configuration file is mode %v; it is readable by others", info.Mode().Perm())
 		}
@@ -72,9 +78,13 @@ func TestOnlyAnExistingChoiceKeepsADeprecatedSetting(t *testing.T) {
 	cfg := Default(DataDir())
 	for _, automatic := range []bool{false, true} {
 		cfg.Updates.Automatic = automatic
-		require.NoError(t, cfg.Write(path))
+		if err := cfg.Write(path); err != nil {
+			t.Fatal(err)
+		}
 		body, err := os.ReadFile(path)
-		require.NoError(t, err)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if strings.Contains(string(body), "automatic") != automatic {
 			t.Errorf("with updates.automatic %v, wrote %s", automatic, body)
 		}
@@ -87,9 +97,15 @@ func TestSavingReplacesTheFileBehindALink(t *testing.T) {
 	}
 	dir := t.TempDir()
 	path, link := filepath.Join(dir, "real.json"), filepath.Join(dir, "campfire.json")
-	require.NoError(t, os.WriteFile(path, []byte("{}"), 0o640))
-	require.NoError(t, os.Symlink(path, link))
-	require.NoError(t, Default(dir).Write(link))
+	if err := os.WriteFile(path, []byte("{}"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := Default(dir).Write(link); err != nil {
+		t.Fatal(err)
+	}
 	info, err := os.Lstat(path)
 	if err != nil || info.Size() < 10 || info.Mode().Perm() != 0o640 {
 		t.Fatalf("the linked file: %v %v", info, err)

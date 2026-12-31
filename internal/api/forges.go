@@ -79,7 +79,10 @@ type withSecret struct {
 
 func (s *Server) rotateForgeSecret(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	secret, err := s.svc.RotateForgeSecret(r.Context(), a, id)
-	return map[string]string{"webhookSecret": secret}, err
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"webhookSecret": secret}, nil
 }
 
 func (s *Server) setForgeToken(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct {

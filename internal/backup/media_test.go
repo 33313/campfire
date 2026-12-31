@@ -12,40 +12,55 @@ import (
 	"testing"
 	"time"
 
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func testMedia(t testing.TB, db *store.DB, id, chunks int) string {
 	t.Helper()
 	tx, err := db.W.Begin()
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer tx.Rollback()
-	require.Exec(t, tx, `INSERT OR IGNORE INTO users (id,username,username_folded,password_hash,created_at)
-		VALUES (1,'marta','marta','x',1)`)
-	require.Exec(t, tx, `INSERT INTO media (id,uploader_id,filename,content_type,size,status,created_at)
-		VALUES (?,1,'recording.webm','video/webm',?,'pending',1)`, id, chunks*store.MediaChunkSize)
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO users (id,username,username_folded,password_hash,created_at)
+		VALUES (1,'marta','marta','x',1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`INSERT INTO media (id,uploader_id,filename,content_type,size,status,created_at)
+		VALUES (?,1,'recording.webm','video/webm',?,'pending',1)`, id, chunks*store.MediaChunkSize); err != nil {
+		t.Fatal(err)
+	}
 	hash := sha256.New()
 	data := bytes.Repeat([]byte{byte(id)}, store.MediaChunkSize)
 	for part := range chunks {
 		data[0] = byte(part)
 		hash.Write(data)
-		require.NoError(t, store.PutChunk(t.Context(), tx, int64(id), part, data))
+		if err := store.PutChunk(t.Context(), tx, int64(id), part, data); err != nil {
+			t.Fatal(err)
+		}
 	}
 	digest := fmt.Sprintf("%x", hash.Sum(nil))
-	require.Exec(t, tx, `UPDATE media SET digest=?,status='ready' WHERE id=?`, digest, id)
-	require.NoError(t, tx.Commit())
+	if _, err := tx.Exec(`UPDATE media SET digest=?,status='ready' WHERE id=?`, digest, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
 	return digest
 }
 
 func TestDamagedUploadDoesNotPreventRecordBackup(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer db.Close()
 	seed(t, db, "preserve")
 	testMedia(t, db, 1, 4)
 	testMedia(t, db, 2, 1)
-	require.Exec(t, db.W, `UPDATE media_chunks SET data=zeroblob(length(data)) WHERE media_id=2`)
+	if _, err := db.W.Exec(`UPDATE media_chunks SET data=zeroblob(length(data)) WHERE media_id=2`); err != nil {
+		t.Fatal(err)
+	}
 	snap, err := Take(t.Context(), db, t.TempDir())
 	if !errors.Is(err, errMediaUnavailable) || snap.Verified || len(snap.Missing) != 1 || snap.Missing[0] != 2 {
 		t.Fatalf("snapshot: %+v %v", snap, err)
@@ -59,29 +74,45 @@ func TestDamagedUploadDoesNotPreventRecordBackup(t *testing.T) {
 
 func TestMediaSnapshots(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer db.Close()
 	seed(t, db, "preserve")
 	digest := testMedia(t, db, 1, 4)
 	dir := t.TempDir()
 	first, err := Take(t.Context(), db, dir)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	other := testMedia(t, db, 2, 1)
 	second, err := Take(t.Context(), db, dir)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	a, err := os.Stat(filepath.Join(first.Path+".media", digest))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	b, err := os.Stat(filepath.Join(second.Path+".media", digest))
 	if err != nil || !os.SameFile(a, b) {
 		t.Fatalf("unchanged media was copied: %v", err)
 	}
-	require.NoError(t, Prune(dir, 1))
+	if err := Prune(dir, 1); err != nil {
+		t.Fatal(err)
+	}
 	copyDir := t.TempDir()
-	require.NoError(t, CopyAll(dir, copyDir))
+	if err := CopyAll(dir, copyDir); err != nil {
+		t.Fatal(err)
+	}
 	target := filepath.Join(t.TempDir(), "restored.db")
-	require.NoError(t, Restore(filepath.Join(copyDir, filepath.Base(second.Path)), target))
+	if err := Restore(filepath.Join(copyDir, filepath.Base(second.Path)), target); err != nil {
+		t.Fatal(err)
+	}
 	checkRecovery(t, target, 2)
-	require.NoError(t, os.WriteFile(filepath.Join(second.Path+".media", other), make([]byte, store.MediaChunkSize), 0o600))
+	if err := os.WriteFile(filepath.Join(second.Path+".media", other), make([]byte, store.MediaChunkSize), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := Restore(second.Path, target); !errors.Is(err, errMediaUnavailable) {
 		t.Fatalf("accepted corrupted content: %v", err)
 	}
@@ -91,7 +122,9 @@ func TestMediaSnapshots(t *testing.T) {
 		t.Fatalf("partial restore: %v %v", missing, err)
 	}
 	checkRecovery(t, target, 1)
-	require.NoError(t, os.Remove(filepath.Join(second.Path+".media", digest)))
+	if err := os.Remove(filepath.Join(second.Path+".media", digest)); err != nil {
+		t.Fatal(err)
+	}
 	if err := Restore(second.Path, target); !errors.Is(err, errMediaUnavailable) {
 		t.Fatalf("accepted missing content: %v", err)
 	}
@@ -101,15 +134,21 @@ func TestMediaSnapshots(t *testing.T) {
 	}
 	checkRecovery(t, target, 0)
 	repaired, err := Take(t.Context(), db, dir)
-	require.NoError(t, err)
-	require.NoError(t, Restore(repaired.Path, target))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(repaired.Path, target); err != nil {
+		t.Fatal(err)
+	}
 	checkRecovery(t, target, 2)
 }
 
 func checkRecovery(t *testing.T, path string, expected int) {
 	t.Helper()
 	db, err := store.Open(path)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer db.Close()
 	if got := labels(t, db); len(got) != 1 || got[0] != "preserve" {
 		t.Fatal(got)
@@ -125,7 +164,9 @@ func BenchmarkMediaRecovery(b *testing.B) {
 	for range b.N {
 		dir := b.TempDir()
 		db, err := store.Open(filepath.Join(dir, "source.db"))
-		require.NoError(b, err)
+		if err != nil {
+			b.Fatal(err)
+		}
 		defer db.Close()
 		const size = 500 << 20
 		var digests []string
@@ -135,12 +176,16 @@ func BenchmarkMediaRecovery(b *testing.B) {
 		snaps := filepath.Join(dir, "snapshots")
 		start := time.Now()
 		snap, err := Take(b.Context(), db, snaps)
-		require.NoError(b, err)
+		if err != nil {
+			b.Fatal(err)
+		}
 		b.Logf("first snapshot %s, records %d bytes", time.Since(start), snap.Size)
 		start = time.Now()
 		for range 13 {
 			snap, err = Take(b.Context(), db, snaps)
-			require.NoError(b, err)
+			if err != nil {
+				b.Fatal(err)
+			}
 		}
 		b.Logf("13 more snapshots %s", time.Since(start))
 		list, err := List(snaps)
@@ -152,7 +197,9 @@ func BenchmarkMediaRecovery(b *testing.B) {
 			records += snap.Size
 			for _, digest := range digests {
 				a, err := os.Stat(filepath.Join(list[0].Path+".media", digest))
-				require.NoError(b, err)
+				if err != nil {
+					b.Fatal(err)
+				}
 				z, err := os.Stat(filepath.Join(snap.Path+".media", digest))
 				if err != nil || !os.SameFile(a, z) {
 					b.Fatalf("media not shared: %v", err)
@@ -171,17 +218,23 @@ func BenchmarkMediaRecovery(b *testing.B) {
 				done <- err
 			}()
 		}
-		require.NoError(b, db.Write(b.Context(), func(tx *sql.Tx) error {
+		if err := db.Write(b.Context(), func(tx *sql.Tx) error {
 			_, err := tx.Exec(`INSERT INTO labels(name,name_folded,created_at) VALUES('new','new',1)`)
 			return err
-		}))
+		}); err != nil {
+			b.Fatal(err)
+		}
 		b.Logf("write during reads %s", time.Since(start))
 		for range 2 {
-			require.NoError(b, <-done)
+			if err := <-done; err != nil {
+				b.Fatal(err)
+			}
 		}
 		b.Logf("concurrent reads %s", time.Since(start))
 		start = time.Now()
-		require.NoError(b, Restore(snap.Path, filepath.Join(dir, "restore.db")))
+		if err := Restore(snap.Path, filepath.Join(dir, "restore.db")); err != nil {
+			b.Fatal(err)
+		}
 		b.Logf("restore %s", time.Since(start))
 	}
 }

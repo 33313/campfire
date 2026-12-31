@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/33313/campfire/internal/core"
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -31,18 +30,26 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { db.Close() })
 	svc := core.New(db)
 	ctx := context.Background()
 
 	u, err := svc.Bootstrap(ctx, "greg", "correct horse battery")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	admin := core.Actor{UserID: u.ID, Username: u.Username, IsAdmin: true}
 	team, err := svc.CreateTeam(ctx, admin, "Solstice", "SOL")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	issued, err := svc.IssueAgentToken(ctx, admin, "laptop")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewServer(New(svc, "test"))
 	t.Cleanup(srv.Close)
 	return &harness{t: t, server: srv, svc: svc, token: issued.Token, admin: admin, team: team}
@@ -59,13 +66,17 @@ func (h *harness) rpc(method string, params any, token string) map[string]any {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	res, err := http.DefaultClient.Do(req)
-	require.NoError(h.t, err)
+	if err != nil {
+		h.t.Fatal(err)
+	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		return map[string]any{"status": float64(res.StatusCode)}
 	}
 	var out map[string]any
-	require.NoError(h.t, json.NewDecoder(res.Body).Decode(&out))
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		h.t.Fatal(err)
+	}
 	return out
 }
 
@@ -165,7 +176,9 @@ func TestFaultsAreLoggedAndRefusalsAreClear(t *testing.T) {
 		t.Fatalf("a refusal was logged: %s", &out)
 	}
 
-	require.Exec(t, h.svc.DB.W, `DROP TABLE item_labels; DROP TABLE labels`)
+	if _, err := h.svc.DB.W.Exec(`DROP TABLE item_labels; DROP TABLE labels`); err != nil {
+		t.Fatal(err)
+	}
 	got := h.callErr("list_labels", nil)
 	ref := regexp.MustCompile(`E-\d+`).FindString(got)
 	line := out.String()
@@ -179,8 +192,12 @@ func TestRevocationTakesEffectImmediately(t *testing.T) {
 	h := newHarness(t)
 	h.call("list_teams", map[string]any{})
 	tokens, err := h.svc.ListAgentTokens(context.Background(), h.admin, h.admin.UserID)
-	require.NoError(t, err)
-	require.NoError(t, h.svc.RevokeAgentToken(context.Background(), h.admin, tokens[0].ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.RevokeAgentToken(context.Background(), h.admin, tokens[0].ID); err != nil {
+		t.Fatal(err)
+	}
 	if got := h.rpc("tools/list", nil, h.token)["status"]; got != float64(http.StatusUnauthorized) {
 		t.Fatalf("a revoked token still worked: %v", got)
 	}
@@ -435,8 +452,12 @@ func TestResultsLeaveOutTeamAndUserPictures(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	const png = "data:image/png;base64,iVBORw0KGgo="
-	require.NoError(t, h.svc.SetTeamProfile(ctx, h.admin, h.team.ID, png, ""))
-	require.NoError(t, h.svc.UpdateProfile(ctx, h.admin, "", png, ""))
+	if err := h.svc.SetTeamProfile(ctx, h.admin, h.team.ID, png, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.UpdateProfile(ctx, h.admin, "", png, ""); err != nil {
+		t.Fatal(err)
+	}
 	bucket := h.call("create_item", map[string]any{
 		"kind": "bucket", "teamId": h.team.ID, "title": "v1", "icon": "flame"})
 	item := h.call("create_item", map[string]any{
@@ -495,15 +516,23 @@ func TestAnAgentIsBoundedByItsUsersPermissions(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	other, err := h.svc.CreateTeam(ctx, h.admin, "Terra", "TER")
-	require.NoError(t, err)
-	require.NoError(t, h.svc.RemoveMember(ctx, h.admin, other.ID, h.admin.UserID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.RemoveMember(ctx, h.admin, other.ID, h.admin.UserID); err != nil {
+		t.Fatal(err)
+	}
 	h.call("create_item", map[string]any{"kind": "ticket", "teamId": other.ID, "title": "as admin"})
 
 	marta, err := h.svc.CreateUser(ctx, h.admin, "marta", "correct horse battery", "", false)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	issued, err := h.svc.IssueAgentToken(ctx,
 		core.Actor{UserID: marta.ID, Username: marta.Username}, "marta's agent")
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	out := h.rpc("tools/call", map[string]any{
 		"name":      "create_item",
 		"arguments": map[string]any{"kind": "ticket", "teamId": other.ID, "title": "as an outsider"},

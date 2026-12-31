@@ -28,14 +28,15 @@ func ReserveImage(ctx context.Context, q Q, uploaderID int64, kind string, now i
 	if err != nil {
 		return 0, err
 	}
-	if err := exec(ctx, q, `UPDATE media SET filename = ? WHERE id = ?`, imageName(id, kind), id); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE media SET filename = ? WHERE id = ?`, imageName(id, kind), id); err != nil {
 		return 0, err
 	}
 	return id, nil
 }
 
 func DeletePendingImage(ctx context.Context, q Q, id int64) error {
-	return exec(ctx, q, `DELETE FROM media WHERE id=? AND legacy=1 AND status='pending'`, id)
+	_, err := q.ExecContext(ctx, `DELETE FROM media WHERE id=? AND legacy=1 AND status='pending'`, id)
+	return err
 }
 
 type MediaStream struct {
@@ -62,7 +63,8 @@ func imageName(id int64, kind string) string {
 }
 
 func PutChunk(ctx context.Context, q Q, id int64, part int, data []byte) error {
-	return exec(ctx, q, `INSERT INTO media_chunks (media_id, part, data) VALUES (?, ?, ?)`, id, part, data)
+	_, err := q.ExecContext(ctx, `INSERT INTO media_chunks (media_id, part, data) VALUES (?, ?, ?)`, id, part, data)
+	return err
 }
 
 type mediaSource struct {

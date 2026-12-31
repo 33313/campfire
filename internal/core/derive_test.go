@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -15,15 +14,22 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 		Kind: store.KindTicket, TeamID: w.sol.ID, Title: "source", Description: "why",
 		Priority: 1, AssigneeID: w.marta.UserID, BucketID: bucket.ID,
 		Labels: []string{"ui", "api"}, Accepted: true})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := w.AddComment(w.ctx, w.marta, src.ID, "a comment on the source"); err != nil {
 		t.Fatal(err)
 	}
 	other := w.ticket(w.sol, w.marta, "other")
-	w.mustItem(w.AddRelation(w.ctx, w.marta, src.ID, other.ID, store.RelBlocks))
+	if _, err := w.AddRelation(w.ctx, w.marta, src.ID, other.ID, store.RelBlocks); err != nil {
+		t.Fatal(err)
+	}
 
 	w.join(w.sol, w.sam, "member")
-	clone := w.mustItem(w.Clone(w.ctx, w.sam, src.ID))
+	clone, err := w.Clone(w.ctx, w.sam, src.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if clone.Title != src.Title || clone.Description != src.Description ||
 		clone.Priority != src.Priority || clone.AssigneeID != src.AssigneeID ||
@@ -58,7 +64,9 @@ func TestSplitLeavesTheSourceReachable(t *testing.T) {
 	w := newWorld(t)
 	src := w.ticket(w.sol, w.marta, "too big")
 	res, err := w.Split(w.ctx, w.marta, src.ID, []string{"part one", "part two"}, false)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(res.New) != 2 {
 		t.Fatalf("%d new tickets", len(res.New))
 	}
@@ -89,7 +97,9 @@ func TestSplitCanRejectItsSourceAsCancelled(t *testing.T) {
 	w := newWorld(t)
 	src := w.ticket(w.sol, w.marta, "too big")
 	res, err := w.Split(w.ctx, w.marta, src.ID, []string{"part one"}, true)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if res.Source.StateRole != store.RoleRejected {
 		t.Fatalf("the source is in the %q state", res.Source.StateRole)
 	}
@@ -116,7 +126,9 @@ func TestBulkEditRefusesPerItemAndContinues(t *testing.T) {
 	res, err := w.ApplyBulkEdit(w.ctx, w.marta, BulkEdit{
 		ItemIDs: []int64{mine.ID, theirs.ID, alsoMine.ID},
 		Field:   BulkPriority, Value: 1})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(res.Changed) != 2 || len(res.Refused) != 1 {
 		t.Fatalf("%d changed, %d refused", len(res.Changed), len(res.Refused))
 	}
@@ -167,7 +179,9 @@ func TestBulkMoveAppliesTheOrdinaryTransition(t *testing.T) {
 	res, err := w.ApplyBulkEdit(w.ctx, w.marta, BulkEdit{
 		ItemIDs: []int64{a.ID, b.ID}, Field: BulkState, Value: rejected.ID,
 		Reason: store.ReasonCancelled})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(res.Changed) != 2 {
 		t.Fatalf("%d changed", len(res.Changed))
 	}

@@ -132,14 +132,15 @@ func OpenMedia(ctx context.Context, q Q, id int64) (MediaStream, error) {
 }
 
 func DeleteMedia(ctx context.Context, q Q, id int64) error {
-	if err := exec(ctx, q, `UPDATE media SET status='deleted',digest=NULL WHERE id=?`, id); err != nil {
+	if _, err := q.ExecContext(ctx, `UPDATE media SET status='deleted',digest=NULL WHERE id=?`, id); err != nil {
 		return err
 	}
 	return deleteChunks(ctx, q, id)
 }
 
 func deleteChunks(ctx context.Context, q Q, id int64) error {
-	return exec(ctx, q, `DELETE FROM media_chunks WHERE media_id=?`, id)
+	_, err := q.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id=?`, id)
+	return err
 }
 
 type MediaItem struct {
@@ -172,8 +173,9 @@ func TouchUpload(ctx context.Context, q Q, id, attempt, now int64) error {
 }
 
 func AbandonUpload(ctx context.Context, q Q, id, attempt int64) error {
-	return exec(ctx, q, `DELETE FROM media_chunks WHERE media_id=? AND EXISTS
+	_, err := q.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id=? AND EXISTS
 		(SELECT 1 FROM media WHERE id=? AND attempt=? AND status='pending')`, id, id, attempt)
+	return err
 }
 
 func MediaDigest(ctx context.Context, q Q, id int64) (string, error) {
@@ -188,11 +190,12 @@ func FinishUpload(ctx context.Context, q Q, m Medium, attempt int64, digest stri
 }
 
 func ExpireUploads(ctx context.Context, q Q, before int64) error {
-	if err := exec(ctx, q, `DELETE FROM media_chunks WHERE media_id IN
+	if _, err := q.ExecContext(ctx, `DELETE FROM media_chunks WHERE media_id IN
 		(SELECT id FROM media WHERE status='pending' AND touched<?)`, before); err != nil {
 		return err
 	}
-	return exec(ctx, q, `UPDATE media SET status='missing' WHERE status='pending' AND touched<?`, before)
+	_, err := q.ExecContext(ctx, `UPDATE media SET status='missing' WHERE status='pending' AND touched<?`, before)
+	return err
 }
 
 var mediaPath = regexp.MustCompile(`/api/images/([0-9]+)\b|/([a-zA-Z0-9]+-[0-9]+)/media/([a-zA-Z0-9._-]+)`)
@@ -230,7 +233,7 @@ func SyncMedia(ctx context.Context, q Q, item, comment int64, body string) ([]in
 			if err != nil {
 				return nil, err
 			}
-			if err := exec(ctx, q, `INSERT OR IGNORE INTO legacy_media_items
+			if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO legacy_media_items
 				SELECT ?,m.id FROM media m WHERE m.id=? AND NOT EXISTS
 				(SELECT 1 FROM media owned WHERE owned.item_id=? AND owned.filename=m.filename)`, item, id, item); err != nil {
 				return nil, err
@@ -245,7 +248,7 @@ func SyncMedia(ctx context.Context, q Q, item, comment int64, body string) ([]in
 			}
 		}
 		delete(old, id)
-		if err := exec(ctx, q, `INSERT OR IGNORE INTO media_refs VALUES (?,?,?)`, item, comment, id); err != nil {
+		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO media_refs VALUES (?,?,?)`, item, comment, id); err != nil {
 			return nil, err
 		}
 	}

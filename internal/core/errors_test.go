@@ -3,8 +3,6 @@ package core
 import (
 	"strings"
 	"testing"
-
-	"github.com/33313/campfire/internal/require"
 )
 
 func TestEveryUniqueIndexHasAConflictMessage(t *testing.T) {
@@ -13,12 +11,16 @@ func TestEveryUniqueIndexHasAConflictMessage(t *testing.T) {
 		SELECT t.name, (SELECT group_concat(t.name || '.' || c.name, ', ') FROM pragma_index_info(i.name) c)
 		FROM sqlite_schema t, pragma_index_list(t.name) i
 		WHERE t.type = 'table' AND i."unique" AND i.origin IN ('c', 'u')`)
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer rows.Close()
 	indexes := 0
 	for rows.Next() {
 		var table, columns string
-		require.NoError(t, rows.Scan(&table, &columns))
+		if err := rows.Scan(&table, &columns); err != nil {
+			t.Fatal(err)
+		}
 		indexes++
 		message, ok := takenMessages[columns]
 		if !ok {
