@@ -5,6 +5,12 @@ Every release of Campfire, newest first. Versions follow [Semantic Versioning](h
 This file is generated from `.changes/`; edit the release's file there, then run
 `npm run changie -- merge`.
 
+## v1.12.2 - 2026-12-31
+
+### Fixed
+
+- Item suggestions and saved filters do less work. Filters and saved views agree on the date when a search crosses midnight.
+
 ## v1.12.1 - 2026-12-30
 
 ### Fixed
