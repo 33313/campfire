@@ -259,7 +259,7 @@ func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64, d
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
-	bucket, err := store.ItemByID(ctx, s.DB.R, bucketID)
+	bucket, err := store.ItemRefByID(ctx, s.DB.R, bucketID)
 	if errors.Is(err, store.ErrNotFound) || err == nil && bucket.Kind != store.KindBucket {
 		return nil, errf(CodeNotFound, "there is no bucket with that id")
 	}

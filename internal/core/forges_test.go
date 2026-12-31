@@ -4,32 +4,27 @@ import (
 	"context"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func (f *fixture) ticket(team *store.Team, title string) *Item {
 	f.t.Helper()
 	it, err := f.CreateItem(f.ctx, f.admin, NewItem{Kind: store.KindTicket, TeamID: team.ID, Title: title})
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, err)
 	return it
 }
 
 func (f *fixture) pullRequests(id int64) []store.PullRequest {
 	f.t.Helper()
 	it, err := f.GetItem(f.ctx, f.admin, id)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, err)
 	return it.PullRequests
 }
 
 func (f *fixture) apply(forge int64, pr store.PullRequest, ids ...string) {
 	f.t.Helper()
-	if err := f.ApplyPullRequest(f.ctx, forge, pr, ids); err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, f.ApplyPullRequest(f.ctx, forge, pr, ids))
 }
 
 func trust(context.Context, store.Forge) (string, error) { return "acme", nil }
@@ -37,9 +32,7 @@ func trust(context.Context, store.Forge) (string, error) { return "acme", nil }
 func (f *fixture) forge(kind, url string) int64 {
 	f.t.Helper()
 	fg, err := f.AddForge(f.ctx, f.admin, store.Forge{Kind: kind, Mode: "webhook", URL: url, Token: "t"}, trust)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, err)
 	return fg.ID
 }
 
@@ -163,9 +156,7 @@ func TestAddForge(t *testing.T) {
 	requireCode(t, err, CodeNotFound)
 	f.events = nil
 	secret, err := f.RotateForgeSecret(f.ctx, f.admin, b.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(f.events) != 1 || f.events[0].Field != "webhook_secret" || f.events[0].NewValue != b.URL {
 		t.Fatalf("rotating a secret recorded %+v", f.events)
 	}
@@ -178,9 +169,7 @@ func TestAddForge(t *testing.T) {
 		}
 		return "bot", nil
 	}
-	if err := f.SetForgeToken(f.ctx, f.admin, a.ID, "t2", bot); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.SetForgeToken(f.ctx, f.admin, a.ID, "t2", bot))
 	got, _ := f.LoadForge(f.ctx, a.ID)
 	if got.Token != "t2" || got.Account != "bot" || got.WebhookSecret != a.WebhookSecret {
 		t.Fatalf("after a new token %+v", got)

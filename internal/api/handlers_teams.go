@@ -130,10 +130,7 @@ func (s *Server) bucketIndex(w http.ResponseWriter, r *http.Request, a core.Acto
 	q := queryFrom(r)
 	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, q.number("team"), q.Get("scope"),
 		q.bucketFilter(), q.Get("cursor"), q.limit())
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"buckets": cards, "cursor": cursor}, nil
+	return map[string]any{"buckets": cards, "cursor": cursor}, err
 }
 
 func (s *Server) bucketStates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {

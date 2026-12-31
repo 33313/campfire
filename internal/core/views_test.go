@@ -6,27 +6,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func TestBoardAndBacklogSplitTheStateModel(t *testing.T) {
 	w := newWorld(t)
 	inBacklog := w.ticket(w.sol, w.marta, "waiting")
-	accepted, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket,
-		TeamID: w.sol.ID, Title: "agreed", Accepted: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	accepted := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket,
+		TeamID: w.sol.ID, Title: "agreed", Accepted: true}))
 	rejected := w.ticket(w.sol, w.marta, "not doing this")
-	if _, err := w.MoveItem(w.ctx, w.marta, rejected.ID,
-		w.state(w.sol, store.RoleRejected).ID, store.ReasonCancelled, ""); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.MoveItem(w.ctx, w.marta, rejected.ID,
+		w.state(w.sol, store.RoleRejected).ID, store.ReasonCancelled, ""))
 
 	board, err := w.Board(w.ctx, w.marta, w.sol.ID, Filter{}, false, 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	seen := map[string]bool{}
 	for _, col := range board.Columns {
 		if col.State.Role == store.RoleDefault || col.State.Role == store.RoleRejected {
@@ -47,9 +41,7 @@ func TestBoardAndBacklogSplitTheStateModel(t *testing.T) {
 	}
 
 	backlog, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(backlog.Items) != 1 || backlog.Items[0].Identifier != inBacklog.Identifier {
 		t.Fatalf("backlog holds %+v", backlog.Items)
 	}
@@ -58,15 +50,11 @@ func TestBoardAndBacklogSplitTheStateModel(t *testing.T) {
 func TestKindNarrowsABoard(t *testing.T) {
 	w := newWorld(t)
 	bucket := w.bucket(w.sol, w.marta, "Release 1.0")
-	if _, err := w.MoveItem(w.ctx, w.marta, bucket.ID,
-		w.state(w.sol, store.RoleAccepted).ID, "", ""); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.MoveItem(w.ctx, w.marta, bucket.ID,
+		w.state(w.sol, store.RoleAccepted).ID, "", ""))
 	count := func(q string) int {
 		board, err := w.Board(w.ctx, w.marta, w.sol.ID, Filter{Query: q}, false, 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		n := 0
 		for _, col := range board.Columns {
 			n += len(col.Items)
@@ -89,9 +77,7 @@ func TestRankingOrdersAColumn(t *testing.T) {
 
 	order := func() []string {
 		col, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var out []string
 		for _, it := range col.Items {
 			out = append(out, it.Title)
@@ -101,15 +87,11 @@ func TestRankingOrdersAColumn(t *testing.T) {
 	if got := order(); got[0] != "a" || got[2] != "c" {
 		t.Fatalf("initial order %v", got)
 	}
-	if _, err := w.RankItem(w.ctx, w.marta, c.ID, 0, 0, a.ID); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.RankItem(w.ctx, w.marta, c.ID, 0, 0, a.ID))
 	if got := order(); got[0] != "c" || got[1] != "a" || got[2] != "b" {
 		t.Fatalf("after dragging c to the top: %v", got)
 	}
-	if _, err := w.RankItem(w.ctx, w.marta, c.ID, 0, a.ID, b.ID); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.RankItem(w.ctx, w.marta, c.ID, 0, a.ID, b.ID))
 	if got := order(); got[0] != "a" || got[1] != "c" || got[2] != "b" {
 		t.Fatalf("after dragging c into the middle: %v", got)
 	}
@@ -121,14 +103,9 @@ func TestANewOrderIsAnnouncedButNotLogged(t *testing.T) {
 	a := w.ticket(w.sol, w.marta, "a")
 	b := w.ticket(w.sol, w.marta, "b")
 	before, err := w.LatestSeq(w.ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	w.events = nil
-	ranked, err := w.RankItem(w.ctx, w.marta, b.ID, 0, 0, a.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ranked := w.mustItem(w.RankItem(w.ctx, w.marta, b.ID, 0, 0, a.ID))
 	if len(w.events) != 1 {
 		t.Fatalf("announced %+v", w.events)
 	}
@@ -141,9 +118,7 @@ func TestANewOrderIsAnnouncedButNotLogged(t *testing.T) {
 	}
 
 	w.events = nil
-	if _, err := w.RankItem(w.ctx, w.marta, b.ID, w.state(w.sol, store.RoleAccepted).ID, 0, 0); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.RankItem(w.ctx, w.marta, b.ID, w.state(w.sol, store.RoleAccepted).ID, 0, 0))
 	if len(w.events) != 1 || w.events[0].Kind != store.EvItemStateChanged {
 		t.Fatalf("a move to another column announced %+v", w.events)
 	}
@@ -153,10 +128,7 @@ func TestRankingCanAlsoMoveBetweenColumns(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "a")
 	accepted := w.state(w.sol, store.RoleAccepted)
-	moved, err := w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	moved := w.mustItem(w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, 0))
 	if moved.StateID != accepted.ID {
 		t.Fatal("the drag across columns did not change state")
 	}
@@ -171,9 +143,7 @@ func TestBucketIndexScopes(t *testing.T) {
 	theirs := w.bucket(w.ter, w.sam, "Theirs")
 	w.bucket(w.ter, w.sam, "Unrelated")
 	for range 2 {
-		if _, err := w.CreateItem(w.ctx, w.marta, NewItem{TeamID: w.sol.ID, Kind: store.KindTicket, Title: "our work", BucketID: theirs.ID}); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{TeamID: w.sol.ID, Kind: store.KindTicket, Title: "our work", BucketID: theirs.ID}))
 	}
 	for _, tc := range []struct {
 		scope string
@@ -187,9 +157,7 @@ func TestBucketIndexScopes(t *testing.T) {
 		{ScopeOwned, 0, nil},
 	} {
 		cards, _, err := w.BucketIndex(w.ctx, w.marta, tc.team, tc.scope, Filter{HideDoneBuckets: true}, "", 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var got []string
 		for _, c := range cards {
 			got = append(got, c.Title)
@@ -202,15 +170,10 @@ func TestBucketIndexScopes(t *testing.T) {
 
 func TestBucketIndexSearchesEveryBucketInScope(t *testing.T) {
 	w := newWorld(t)
-	lamp, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
-		Title: "Éclairage", Description: "Every LAMP in the house"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	lamp := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
+		Title: "Éclairage", Description: "Every LAMP in the house"}))
 	assignee := w.marta.UserID
-	if _, err := w.UpdateItem(w.ctx, w.marta, lamp.ID, ItemPatch{AssigneeID: &assignee}); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.UpdateItem(w.ctx, w.marta, lamp.ID, ItemPatch{AssigneeID: &assignee}))
 	for i := range 3 {
 		w.bucket(w.sol, w.marta, fmt.Sprintf("Newer %d", i))
 	}
@@ -249,13 +212,9 @@ func TestBucketStatesCoverEveryBucketInScope(t *testing.T) {
 	w.bucket(w.sol, w.marta, "Waiting")
 	w.bucket(w.ter, w.sam, "Also waiting")
 	done := w.bucket(w.sol, w.marta, "Finished")
-	if _, err := w.MoveItem(w.ctx, w.marta, done.ID, w.state(w.sol, store.RoleFinal).ID, "", ""); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.MoveItem(w.ctx, w.marta, done.ID, w.state(w.sol, store.RoleFinal).ID, "", ""))
 	names, err := w.BucketStates(w.ctx, w.marta, w.sol.ID, ScopeInstance, Filter{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var roles []string
 	for _, n := range names {
 		roles = append(roles, n.Role)
@@ -270,15 +229,11 @@ func TestBucketContentsHoldEveryTicket(t *testing.T) {
 	w := newWorld(t)
 	bucket := w.bucket(w.sol, w.marta, "Large")
 	for i := range 520 {
-		if _, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-			Title: fmt.Sprintf("Ticket %d", i), BucketID: bucket.ID, Labels: []string{"kept"}}); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+			Title: fmt.Sprintf("Ticket %d", i), BucketID: bucket.ID, Labels: []string{"kept"}}))
 	}
 	groups, err := w.BucketContents(w.ctx, w.marta, bucket.ID, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	seen := map[int64]bool{}
 	for _, it := range groups[0].Items {
 		if !slices.Equal(it.Labels, []string{"kept"}) {
@@ -298,14 +253,10 @@ func TestBucketContentsAreGroupedByOwningTeam(t *testing.T) {
 	theirs := w.ticket(w.ter, w.sam, "theirs")
 	id := bucket.ID
 	for a, it := range map[Actor]*Item{w.marta: mine, w.sam: theirs} {
-		if _, err := w.UpdateItem(w.ctx, a, it.ID, ItemPatch{BucketID: &id}); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.UpdateItem(w.ctx, a, it.ID, ItemPatch{BucketID: &id}))
 	}
 	groups, err := w.BucketContents(w.ctx, w.marta, bucket.ID, true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(groups) != 2 {
 		t.Fatalf("%d groups", len(groups))
 	}
@@ -327,13 +278,9 @@ func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 	first, _ := w.GetItem(w.ctx, w.marta, a.ID)
 	second, _ := w.GetItem(w.ctx, w.marta, b.ID)
 	taken, err := store.RankBetween(first.Rank, second.Rank)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	winner := w.ticket(w.sol, w.marta, "winner")
-	if _, err := w.DB.W.Exec(`UPDATE items SET rank = ? WHERE id = ?`, taken, winner.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, w.DB.W, `UPDATE items SET rank = ? WHERE id = ?`, taken, winner.ID)
 
 	moved, err := w.RankItem(w.ctx, w.marta, mover.ID, 0, a.ID, b.ID)
 	if err != nil {
@@ -347,9 +294,7 @@ func TestRankRetriesWhenTheMidpointIsTaken(t *testing.T) {
 	}
 
 	col, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for i := 1; i < len(col.Items); i++ {
 		if col.Items[i].Rank <= col.Items[i-1].Rank {
 			t.Fatal("the column is no longer strictly ordered")
@@ -365,9 +310,7 @@ func TestRanksStayShortHoweverItemsAreMoved(t *testing.T) {
 	}
 	elsewhere := w.ticket(w.ter, w.sam, "elsewhere")
 	first, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	for _, move := range []struct {
 		name string
@@ -399,9 +342,7 @@ func TestRanksStayShortHoweverItemsAreMoved(t *testing.T) {
 			order = slices.Insert(rest, at, id)
 		}
 		col, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		for i, it := range col.Items {
 			if it.ID != order[i] {
 				t.Fatalf("%s: item %d of the backlog is %d, want %d", move.name, i, it.ID, order[i])
@@ -423,13 +364,9 @@ func TestRankingWithNoNeighbourLandsAtTheEnd(t *testing.T) {
 	w := newWorld(t)
 	a := w.ticket(w.sol, w.marta, "a")
 	w.ticket(w.sol, w.marta, "b")
-	if _, err := w.RankItem(w.ctx, w.marta, a.ID, 0, 0, 0); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.RankItem(w.ctx, w.marta, a.ID, 0, 0, 0))
 	col, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if last := col.Items[len(col.Items)-1].Title; last != "a" {
 		t.Fatalf("a dropped past the last card sits at %q, not the end", last)
 	}
@@ -439,15 +376,11 @@ func TestBoardHonoursAStateClauseFromAView(t *testing.T) {
 	w := newWorld(t)
 	accepted := w.state(w.sol, store.RoleAccepted)
 	it := w.ticket(w.sol, w.marta, "moved")
-	if _, err := w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, 0); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, 0))
 	w.ticket(w.sol, w.marta, "stays")
 
 	board, err := w.Board(w.ctx, w.marta, w.sol.ID, Filter{Query: fmt.Sprintf("state = #%d", accepted.ID)}, false, 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for _, col := range board.Columns {
 		if col.State.ID != accepted.ID && len(col.Items) > 0 {
 			t.Fatalf("column %q ignored the view's state clause", col.State.Name)
@@ -465,25 +398,16 @@ func TestBucketProgressCountsStartedWorkSeparately(t *testing.T) {
 	done := w.ticket(w.sol, w.marta, "finished")
 	dropped := w.ticket(w.sol, w.marta, "not doing this")
 	for _, it := range []*Item{inBacklog, accepted, underway, done, dropped} {
-		if _, err := w.UpdateItem(w.ctx, w.marta, it.ID,
-			ItemPatch{BucketID: &milestone.ID}); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.UpdateItem(w.ctx, w.marta, it.ID,
+			ItemPatch{BucketID: &milestone.ID}))
 	}
 
 	intermediate, err := w.CreateWorkState(w.ctx, w.admin, w.sol.ID, "Awaiting parts", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	move := func(it *Item, stateID int64, reason string) {
 		t.Helper()
-		fresh, err := w.GetItem(w.ctx, w.marta, it.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.MoveItem(w.ctx, w.marta, fresh.ID, stateID, reason, ""); err != nil {
-			t.Fatal(err)
-		}
+		fresh := w.mustItem(w.GetItem(w.ctx, w.marta, it.ID))
+		w.mustItem(w.MoveItem(w.ctx, w.marta, fresh.ID, stateID, reason, ""))
 	}
 	move(accepted, w.state(w.sol, store.RoleAccepted).ID, "")
 	move(underway, intermediate.ID, "")
@@ -492,17 +416,12 @@ func TestBucketProgressCountsStartedWorkSeparately(t *testing.T) {
 
 	empty := w.bucket(w.sol, w.marta, "Empty")
 	cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, ScopeOwned, Filter{}, "", 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(cards) != 2 || cards[0].ID != empty.ID || cards[0].Progress != (store.Progress{}) || cards[1].ID != milestone.ID {
 		t.Fatalf("unexpected bucket cards: %+v", cards)
 	}
 	p := cards[1].Progress
-	detail, err := w.GetItem(w.ctx, w.marta, milestone.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	detail := w.mustItem(w.GetItem(w.ctx, w.marta, milestone.ID))
 	if detail.Progress == nil || *detail.Progress != p {
 		t.Fatalf("bucket detail has progress %v, index has %v", detail.Progress, p)
 	}
@@ -523,14 +442,10 @@ func TestOldDoneItemsAreHiddenFromTheBoard(t *testing.T) {
 	w.Clock = func() int64 { return now }
 	done := w.state(w.sol, store.RoleFinal)
 	it := w.ticket(w.sol, w.marta, "Sweep the chimney")
-	if _, err := w.MoveItem(w.ctx, w.marta, it.ID, done.ID, "", ""); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.MoveItem(w.ctx, w.marta, it.ID, done.ID, "", ""))
 	final := func(allDone bool) Column {
 		board, err := w.Board(w.ctx, w.marta, w.sol.ID, Filter{}, allDone, 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		for _, col := range board.Columns {
 			if col.State.ID == done.ID {
 				return col
@@ -561,9 +476,7 @@ func TestABoardColumnPagesInRankOrder(t *testing.T) {
 	finish := func(title string) *Item {
 		t.Helper()
 		it := w.ticket(w.sol, w.marta, title)
-		if _, err := w.MoveItem(w.ctx, w.marta, it.ID, done.ID, "", ""); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.MoveItem(w.ctx, w.marta, it.ID, done.ID, "", ""))
 		return it
 	}
 	finish("old")
@@ -576,9 +489,7 @@ func TestABoardColumnPagesInRankOrder(t *testing.T) {
 	cursor := ""
 	for pages := 0; ; pages++ {
 		col, err := w.BoardColumn(w.ctx, w.marta, w.sol.ID, done.ID, Filter{Query: "kind = ticket"}, false, cursor, 2)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if col.Count != 5 {
 			t.Fatalf("count %d, want 5", col.Count)
 		}
@@ -608,9 +519,7 @@ func TestABoardReturnsWhatWasAlreadyLoaded(t *testing.T) {
 	add := func(before int64) *Item {
 		t.Helper()
 		it := w.ticket(w.sol, w.marta, fmt.Sprintf("card %d", len(items)))
-		if _, err := w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, before); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.RankItem(w.ctx, w.marta, it.ID, accepted.ID, 0, before))
 		return it
 	}
 	for range 10 {
@@ -620,9 +529,7 @@ func TestABoardReturnsWhatWasAlreadyLoaded(t *testing.T) {
 		t.Helper()
 		board, err := w.Board(w.ctx, w.marta, w.sol.ID,
 			Filter{Loaded: map[int64]Loaded{accepted.ID: loaded}}, false, 2)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return board.Columns[0]
 	}
 	last := func(col Column) int64 { return col.Items[len(col.Items)-1].ID }
@@ -651,9 +558,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 	w.Clock = func() int64 { return now }
 	move := func(it *Item, role, reason string) {
 		t.Helper()
-		if _, err := w.MoveItem(w.ctx, w.marta, it.ID, w.state(w.sol, role).ID, reason, ""); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.MoveItem(w.ctx, w.marta, it.ID, w.state(w.sol, role).ID, reason, ""))
 	}
 	w.bucket(w.sol, w.marta, "Open")
 	move(w.bucket(w.sol, w.marta, "Done"), store.RoleFinal, "")
@@ -662,9 +567,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 	states, _ := w.ListWorkStates(w.ctx, w.marta, w.sol.ID)
 	for _, st := range states {
 		if st.Role == "" {
-			if _, err := w.MoveItem(w.ctx, w.marta, doing.ID, st.ID, "", ""); err != nil {
-				t.Fatal(err)
-			}
+			w.mustItem(w.MoveItem(w.ctx, w.marta, doing.ID, st.ID, "", ""))
 			break
 		}
 	}
@@ -673,9 +576,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 	sorted := func(out []string) string { slices.Sort(out); return strings.Join(out, ", ") }
 	index := func(all bool) string {
 		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, ScopeOwned, Filter{HideDoneBuckets: !all}, "", 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var out []string
 		for _, c := range cards {
 			out = append(out, c.Title)
@@ -684,9 +585,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 	}
 	listed := func() string {
 		page, err := w.ListItems(w.ctx, w.marta, Filter{Query: "team = SOL", HideDoneBuckets: true}, "", 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var out []string
 		for _, it := range page.Items {
 			out = append(out, it.Title)
@@ -717,14 +616,18 @@ func TestSuggestionsRankBeforeLimiting(t *testing.T) {
 	first := w.ticket(w.sol, w.marta, "UI polish")
 	second := w.ticket(w.sol, w.marta, "Build UI fixtures")
 	third := w.ticket(w.sol, w.marta, "Build pipeline")
+	var newest *Item
 	for range 8 {
-		if _, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID, Title: "Release notes", Description: "UI"}); err != nil {
-			t.Fatal(err)
-		}
+		it := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID, Title: "Release notes", Description: "UI"}))
+		newest = it
 	}
+	w.ticket(w.ter, w.sam, "UI in another team")
 	hits, err := w.SuggestItems(w.ctx, w.marta, "ui", w.sol.ID)
 	if err != nil || len(hits) != 6 || hits[0].ID != first.ID || hits[1].ID != second.ID || hits[2].ID != third.ID {
 		t.Fatalf("suggestions %v, %v", hits, err)
+	}
+	if hits[3].ID != newest.ID {
+		t.Fatalf("newest description match was %s, want %s", hits[3].Identifier, newest.Identifier)
 	}
 	hits, err = w.SuggestItems(w.ctx, w.marta, first.Identifier, 0)
 	if err != nil || len(hits) == 0 || hits[0].ID != first.ID {
@@ -738,16 +641,12 @@ func TestBacklogPagesInRankOrder(t *testing.T) {
 		w.ticket(w.sol, w.marta, title)
 	}
 	first, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, "", 2)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(first.Items) != 2 || first.Cursor == "" || first.Count != 3 {
 		t.Fatalf("first page: %d items, cursor %q, count %d", len(first.Items), first.Cursor, first.Count)
 	}
 	rest, err := w.Backlog(w.ctx, w.marta, w.sol.ID, Filter{}, first.Cursor, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(rest.Items) != 1 || rest.Items[0].Title != "c" {
 		t.Fatalf("second page: %+v", rest.Items)
 	}

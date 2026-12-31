@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -17,13 +18,9 @@ func TestMediaReferencesWithDigitLeadingTeam(t *testing.T) {
 	team := f.team("Design", "3D", editor)
 	edit := &MediaEdit{Uploads: []Upload{{Key: "/pending/1", Name: "demo.png"}}}
 	item, err := f.CreateItem(f.ctx, editor, NewItem{TeamID: team.ID, Kind: "ticket", Title: "Demo", Description: "![demo](/pending/1)", Media: edit})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	gallery, err := f.Gallery(f.ctx, editor, item.ID, 0, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(gallery.Files) != 1 || len(gallery.Files[0].References) != 1 || gallery.Files[0].References[0].Identifier != "3D-1" {
 		t.Fatalf("references for %s: %+v", item.Description, gallery.Files)
 	}
@@ -37,9 +34,7 @@ func TestMediaReferencesAndPermissions(t *testing.T) {
 	team := f.team("Solar", "SOL", editor)
 	edit := &MediaEdit{Uploads: []Upload{{Key: "/pending/1", Name: "demo.png"}}}
 	item, err := f.CreateItem(f.ctx, editor, NewItem{TeamID: team.ID, Kind: "ticket", Title: "Test", Description: "![demo](/pending/1)", Media: edit})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	file := edit.Uploads[0]
 	if item.Description != "![demo](/SOL-1/media/demo.png)" || file.ID == 0 {
 		t.Fatal(item.Description, file)
@@ -61,29 +56,19 @@ func TestMediaReferencesAndPermissions(t *testing.T) {
 		t.Fatalf("failed transfer left %d parts: %v", count, err)
 	}
 	for range 2 {
-		if err := send(editor, file.ID, 1<<20); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, send(editor, file.ID, 1<<20))
 	}
 	media, err := f.ReadMedia(f.ctx, guest, item.Identifier, "demo.png")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if got, err := io.ReadAll(media.Reader); err != nil || !bytes.Equal(got, data) {
 		t.Fatalf("incorrect upload: %v", err)
 	}
 	bucket, err := f.CreateItem(f.ctx, editor, NewItem{Kind: "bucket", TeamID: team.ID, Title: "Release"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	commentEdit := &MediaEdit{Uploads: []Upload{{Key: "/pending/2", Name: "demo.png"}}}
 	comment, err := f.AddCommentMedia(f.ctx, guest, bucket.ID, item.Description+" ![guest](/pending/2)", commentEdit)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := send(guest, commentEdit.Uploads[0].ID, 1<<20); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, send(guest, commentEdit.Uploads[0].ID, 1<<20))
 	if !strings.Contains(comment.Body, "/SOL-2/media/demo.png") {
 		t.Fatal(comment.Body)
 	}
@@ -110,12 +95,8 @@ func TestMediaReferencesAndPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireCode(t, f.DeleteMedia(f.ctx, f.admin, ids, false), CodeConflict)
-	if err := f.DeleteMedia(f.ctx, editor, ids[:1], true); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.DeleteMedia(f.ctx, f.admin, ids[1:], false); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.DeleteMedia(f.ctx, editor, ids[:1], true))
+	require.NoError(t, f.DeleteMedia(f.ctx, f.admin, ids[1:], false))
 	_, err = f.ReadMedia(f.ctx, guest, item.Identifier, "demo.png")
 	requireCode(t, err, CodeNotFound)
 	next, err := f.ReserveMedia(f.ctx, editor, item.ID, "../demo.png")
@@ -128,13 +109,9 @@ func TestSupersededTransferCannotOverwriteRetry(t *testing.T) {
 	f := newFixture(t)
 	team := f.team("Solar", "SOL", f.admin)
 	item, err := f.CreateItem(f.ctx, f.admin, NewItem{TeamID: team.ID, Kind: "ticket", Title: "Retry"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	u, err := f.ReserveMedia(f.ctx, f.admin, item.ID, "file.png")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	reader, writer := io.Pipe()
 	defer writer.Close()
 	done := make(chan error, 1)
@@ -147,15 +124,11 @@ func TestSupersededTransferCannotOverwriteRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	newer := header + "newer"
-	if err := f.UploadMedia(f.ctx, f.admin, u.ID, strings.NewReader(newer), 1<<20, 0); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.UploadMedia(f.ctx, f.admin, u.ID, strings.NewReader(newer), 1<<20, 0))
 	writer.Close()
 	requireCode(t, <-done, CodeConflict)
 	result, err := f.ReadMedia(f.ctx, f.admin, item.Identifier, "file.png")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if got, err := io.ReadAll(result.Reader); err != nil || string(got) != newer {
 		t.Fatalf("retry was overwritten: %d bytes, %v", len(got), err)
 	}
@@ -165,14 +138,10 @@ func TestVideoUploadChecksBytesAndLimits(t *testing.T) {
 	f := newFixture(t)
 	team := f.team("Solar", "SOL", f.admin)
 	item, err := f.CreateItem(f.ctx, f.admin, NewItem{Kind: "ticket", TeamID: team.ID, Title: "Video"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	request := Upload{Key: "reservation", Name: "clip.mp4"}
 	u, err := f.ReserveUpload(f.ctx, f.admin, item.ID, request)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if retry, err := f.ReserveUpload(f.ctx, f.admin, item.ID, request); err != nil || retry != u {
 		t.Fatal(retry, err)
 	}
@@ -183,9 +152,7 @@ func TestVideoUploadChecksBytesAndLimits(t *testing.T) {
 	requireCode(t, send("<html>", 1000), CodeInvalid)
 	requireCode(t, send(mp4, 0), CodeInvalid)
 	requireCode(t, send(mp4, 1), CodeTooLarge)
-	if err := send(mp4, 1000); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, send(mp4, 1000))
 	m, err := f.ReadMedia(f.ctx, f.admin, item.Identifier, "clip.mp4")
 	if err != nil || m.ContentType != "video/mp4" {
 		t.Fatal(m, err)

@@ -2,12 +2,16 @@ package store
 
 import "context"
 
-type Session struct {
-	ID         int64
-	UserID     int64
-	CreatedAt  int64
-	LastUsedAt int64
-	ExpiresAt  int64
+type Credential struct {
+	ID, UserID, LastUsedAt int64
+	Username               string
+	IsAdmin                bool
+}
+
+func scanCredential(row scanner) (Credential, error) {
+	var c Credential
+	err := row.Scan(&c.ID, &c.UserID, &c.LastUsedAt, &c.Username, &c.IsAdmin)
+	return c, rowError(err)
 }
 
 func CreateSession(ctx context.Context, q Q, userID int64, tokenHash string, now, expires int64) (int64, error) {
@@ -16,13 +20,11 @@ func CreateSession(ctx context.Context, q Q, userID int64, tokenHash string, now
 		VALUES (?, ?, ?, ?, ?)`, tokenHash, userID, now, now, expires))
 }
 
-func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Session, error) {
-	var s Session
-	err := q.QueryRowContext(ctx, `
-		SELECT id, user_id, created_at, last_used_at, expires_at
-		FROM sessions WHERE token_hash = ? AND expires_at > ?`, tokenHash, now).
-		Scan(&s.ID, &s.UserID, &s.CreatedAt, &s.LastUsedAt, &s.ExpiresAt)
-	return s, rowError(err)
+func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Credential, error) {
+	return scanCredential(q.QueryRowContext(ctx, `
+		SELECT s.id, s.user_id, s.last_used_at, u.username, u.is_admin
+		FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = ? AND s.expires_at > ?`, tokenHash, now))
 }
 
 func TouchSession(ctx context.Context, q Q, id, now, expires int64) error {
@@ -74,8 +76,11 @@ func scanToken(row scanner) (AgentToken, error) {
 	return t, rowError(err)
 }
 
-func AgentTokenByHash(ctx context.Context, q Q, tokenHash string) (AgentToken, error) {
-	return scanToken(q.QueryRowContext(ctx, tokenQuery+` WHERE token_hash = ? AND revoked_at IS NULL`, tokenHash))
+func AgentTokenByHash(ctx context.Context, q Q, tokenHash string) (Credential, error) {
+	return scanCredential(q.QueryRowContext(ctx, `
+		SELECT t.id, t.user_id, coalesce(t.last_used_at, 0), u.username, u.is_admin
+		FROM agent_tokens t JOIN users u ON u.id = t.user_id
+		WHERE t.token_hash = ? AND t.revoked_at IS NULL`, tokenHash))
 }
 
 func AgentTokenByID(ctx context.Context, q Q, id int64) (AgentToken, error) {

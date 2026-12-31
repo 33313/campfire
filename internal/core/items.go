@@ -183,7 +183,7 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 		}
 		if err := t.log(ctx, store.Event{Kind: store.EvItemCreated, Entity: "item",
 			EntityID: created.ID, ItemID: created.ID, TeamID: created.TeamID,
-			NewValue: created.Title}); err != nil {
+			NewValue: it.Title}); err != nil {
 			return err
 		}
 		for _, name := range in.Labels {
@@ -192,7 +192,7 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 			}
 		}
 		for _, r := range in.Relations {
-			other, err := store.ItemByID(ctx, t.Tx, r.ToID)
+			other, err := store.ItemRefByID(ctx, t.Tx, r.ToID)
 			if errors.Is(err, store.ErrNotFound) {
 				return invalidField("relations", "a related item does not exist")
 			} else if err != nil {
@@ -267,7 +267,7 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 		if err != nil {
 			return err
 		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
+		if err := s.requireItemEdit(ctx, t.Tx, a, it.Ref()); err != nil {
 			if !isBucketRemoval(p) {
 				return err
 			}
@@ -292,7 +292,7 @@ func (s *Service) UpdateItem(ctx context.Context, a Actor, id int64, p ItemPatch
 			it.Title = title
 		}
 		if p.Description != nil {
-			it.Description, err = p.Media.prepare(ctx, t, it, *p.Description)
+			it.Description, err = p.Media.prepare(ctx, t, it.Ref(), *p.Description)
 			if err != nil {
 				return err
 			}
@@ -370,7 +370,7 @@ func isBucketRemoval(p ItemPatch) bool {
 }
 
 func (s *Service) checkBucketTarget(ctx context.Context, q store.Q, bucketID int64) error {
-	b, err := store.ItemByID(ctx, q, bucketID)
+	b, err := store.ItemRefByID(ctx, q, bucketID)
 	if err != nil {
 		return err
 	}
@@ -417,17 +417,17 @@ func (s *Service) DeleteItem(ctx context.Context, a Actor, itemID int64) error {
 			return err
 		}
 		name := it.Identifier + " " + it.Title
-		tickets, _, err := store.ListItems(ctx, t.Tx, store.ItemFilter{BucketID: &it.ID}, "", -1)
-		if err != nil {
-			return err
-		}
-		for _, ticket := range tickets {
-			ticket.BucketID, ticket.UpdatedAt = 0, t.now
-			if err := store.UpdateItem(ctx, t.Tx, &ticket); err != nil {
+		if it.Kind == store.KindBucket {
+			tickets, err := store.EmptyBucket(ctx, t.Tx, it.ID, t.now)
+			if err != nil {
 				return err
 			}
-			if err := t.logField(ctx, ticket, "bucket", name, "0"); err != nil {
-				return err
+			for _, ticket := range tickets {
+				if err := t.log(ctx, store.Event{Kind: store.EvItemUpdated, Entity: "item",
+					EntityID: ticket.ID, ItemID: ticket.ID, TeamID: ticket.TeamID, ItemIdentifier: ticket.Identifier,
+					Field: "bucket", OldValue: name, NewValue: "0"}); err != nil {
+					return err
+				}
 			}
 		}
 		if err := t.log(ctx, store.Event{Kind: store.EvItemDeleted, Entity: "item",
@@ -503,7 +503,7 @@ func (s *Service) editItem(ctx context.Context, a Actor, itemID int64, edit func
 		if err != nil {
 			return err
 		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, it); err != nil {
+		if err := s.requireItemEdit(ctx, t.Tx, a, it.Ref()); err != nil {
 			return err
 		}
 		if err := edit(t, it); err != nil {

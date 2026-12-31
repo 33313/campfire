@@ -68,14 +68,6 @@ func ArchiveTeam(ctx context.Context, q Q, id, now int64) error {
 	return exec(ctx, q, `UPDATE teams SET archived_at = ? WHERE id = ?`, null(now), id)
 }
 
-func NextItemNumber(ctx context.Context, q Q, teamID int64) (int64, error) {
-	var n int64
-	err := q.QueryRowContext(ctx,
-		`UPDATE teams SET next_number = next_number + 1 WHERE id = ? RETURNING next_number - 1`,
-		teamID).Scan(&n)
-	return n, rowError(err)
-}
-
 type Member struct {
 	TeamID   int64  `json:"teamId"`
 	UserID   int64  `json:"userId"`

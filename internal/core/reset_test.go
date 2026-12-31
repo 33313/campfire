@@ -7,15 +7,14 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func (f *fixture) resetLink(a Actor) string {
 	f.t.Helper()
 	link, err := f.CreatePasswordReset(f.ctx, f.admin, a.UserID)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, err)
 	return link.Token
 }
 
@@ -32,9 +31,7 @@ func TestAPasswordResetWith2FANeedsACode(t *testing.T) {
 	secret, codes := f.turnOn2FA(marta)
 	usedUp := totpNow(t, secret, f)
 	open, err := f.SignIn(f.ctx, "marta", passphrase, codes[0])
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	link, before := f.resetLink(marta), f.passwordOf(marta.UserID)
 
 	untouched := func(what string) {
@@ -64,9 +61,7 @@ func TestAPasswordResetWith2FANeedsACode(t *testing.T) {
 
 	f.later(30 * time.Second)
 	res, err = f.redeem(link, "", next, totpNow(t, secret, f))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if a, _ := f.ResolveSession(f.ctx, res.Token); a.UserID != marta.UserID {
 		t.Fatalf("the reset signed in %+v, want marta", a)
 	}

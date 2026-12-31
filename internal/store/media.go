@@ -70,7 +70,7 @@ func MediaID(ctx context.Context, q Q, identifier, name string) (int64, error) {
 	return id, rowError(err)
 }
 
-func ReserveMedia(ctx context.Context, q Q, it Item, uploaderID int64, filename, key string, now int64) (int64, error) {
+func ReserveMedia(ctx context.Context, q Q, it ItemRef, uploaderID int64, filename, key string, now int64) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx, `INSERT INTO media (item_id,uploader_id,filename,content_type,size,status,created_at,touched,owner,request_key)
 		SELECT ?,?,?,'',0,'pending',?,?,?,nullif(?,'') WHERE NOT EXISTS (SELECT 1 FROM legacy_media_items l JOIN media m ON m.id=l.media_id

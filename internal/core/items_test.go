@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -23,6 +24,12 @@ func newWorld(t *testing.T) *world {
 	f.join(w.sol, w.marta, "member")
 	f.join(w.ter, w.sam, "member")
 	return w
+}
+
+func (w *world) mustItem(it *Item, err error) *Item {
+	w.t.Helper()
+	require.NoError(w.t, err)
+	return it
 }
 
 func (w *world) ticket(team *store.Team, a Actor, title string) *Item {
@@ -60,9 +67,7 @@ func TestOneCounterServesTicketsAndBuckets(t *testing.T) {
 func TestIdentifiersAreNeverReused(t *testing.T) {
 	w := newWorld(t)
 	first := w.ticket(w.sol, w.marta, "gone soon")
-	if err := w.DeleteItem(w.ctx, w.admin, first.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.DeleteItem(w.ctx, w.admin, first.ID))
 	next := w.ticket(w.sol, w.marta, "after")
 	if next.Identifier == first.Identifier {
 		t.Fatalf("identifier %s was minted twice", next.Identifier)
@@ -106,11 +111,8 @@ func TestCreationEntersDefaultOrAcceptedState(t *testing.T) {
 	if plain.ActualStart != 0 {
 		t.Fatal("an unaccepted ticket already has an actual start")
 	}
-	accepted, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket,
-		TeamID: w.sol.ID, Title: "accepted", Accepted: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	accepted := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket,
+		TeamID: w.sol.ID, Title: "accepted", Accepted: true}))
 	if accepted.StateRole != store.RoleAccepted {
 		t.Fatalf("marked as accepted, but in the %q state", accepted.StateRole)
 	}
@@ -133,10 +135,7 @@ func TestLifecycleTimestamps(t *testing.T) {
 		}
 	}
 
-	moved, err := w.MoveItem(w.ctx, w.marta, it.ID, byRole[store.RoleAccepted].ID, "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	moved := w.mustItem(w.MoveItem(w.ctx, w.marta, it.ID, byRole[store.RoleAccepted].ID, "", ""))
 	start := moved.ActualStart
 	if start == 0 {
 		t.Fatal("the first move out of the default state did not set actual start")
@@ -150,10 +149,7 @@ func TestLifecycleTimestamps(t *testing.T) {
 		t.Fatal("an intermediate state set actual end")
 	}
 
-	done, err := w.MoveItem(w.ctx, w.marta, it.ID, byRole[store.RoleFinal].ID, "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	done := w.mustItem(w.MoveItem(w.ctx, w.marta, it.ID, byRole[store.RoleFinal].ID, "", ""))
 	if done.ActualEnd == 0 {
 		t.Fatal("entering a terminal state did not set actual end")
 	}
@@ -189,10 +185,7 @@ func TestRejectionNeedsAReason(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 	_, err = w.MoveItem(w.ctx, w.marta, it.ID, rejected.ID, "because", "")
 	requireCode(t, err, CodeInvalid)
-	got, err := w.MoveItem(w.ctx, w.marta, it.ID, rejected.ID, store.ReasonDuplicate, "same as SOL-1")
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := w.mustItem(w.MoveItem(w.ctx, w.marta, it.ID, rejected.ID, store.ReasonDuplicate, "same as SOL-1"))
 	if got.RejectReason != store.ReasonDuplicate || got.RejectNote != "same as SOL-1" {
 		t.Fatalf("rejection recorded as %q / %q", got.RejectReason, got.RejectNote)
 	}
@@ -202,9 +195,7 @@ func TestRelationsAreShownFromBothEnds(t *testing.T) {
 	w := newWorld(t)
 	blocker := w.ticket(w.sol, w.marta, "blocker")
 	blocked := w.ticket(w.sol, w.marta, "blocked")
-	if _, err := w.AddRelation(w.ctx, w.marta, blocker.ID, blocked.ID, store.RelBlocks); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.AddRelation(w.ctx, w.marta, blocker.ID, blocked.ID, store.RelBlocks))
 	from, _ := w.GetItem(w.ctx, w.marta, blocker.ID)
 	if len(from.Relations) != 1 || from.Relations[0].Kind != "blocks" {
 		t.Fatalf("forward end shows %+v", from.Relations)
@@ -227,10 +218,7 @@ func TestARelationIsAddedFromEitherEnd(t *testing.T) {
 	w := newWorld(t)
 	blocked := w.ticket(w.sol, w.marta, "blocked")
 	blocker := w.ticket(w.sol, w.marta, "blocker")
-	it, err := w.AddRelation(w.ctx, w.marta, blocked.ID, blocker.ID, "blocked_by")
-	if err != nil {
-		t.Fatal(err)
-	}
+	it := w.mustItem(w.AddRelation(w.ctx, w.marta, blocked.ID, blocker.ID, "blocked_by"))
 	if len(it.Relations) != 1 || it.Relations[0].Kind != "blocked_by" || it.Relations[0].Outgoing {
 		t.Fatalf("the item it was added from shows %+v", it.Relations)
 	}
@@ -238,13 +226,11 @@ func TestARelationIsAddedFromEitherEnd(t *testing.T) {
 	if len(other.Relations) != 1 || other.Relations[0].Kind != store.RelBlocks {
 		t.Fatalf("the far end shows %+v", other.Relations)
 	}
-	if _, err := w.AddRelation(w.ctx, w.marta, blocker.ID, blocked.ID, store.RelBlocks); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.AddRelation(w.ctx, w.marta, blocker.ID, blocked.ID, store.RelBlocks))
 	if other, _ = w.GetItem(w.ctx, w.marta, blocker.ID); len(other.Relations) != 1 {
 		t.Fatalf("the edge was stored twice: %+v", other.Relations)
 	}
-	_, err = w.AddRelation(w.ctx, w.marta, blocked.ID, blocker.ID, "blocked")
+	_, err := w.AddRelation(w.ctx, w.marta, blocked.ID, blocker.ID, "blocked")
 	requireCode(t, err, CodeInvalid)
 }
 
@@ -307,12 +293,9 @@ func TestAnItemIsCreatedWithItsRelations(t *testing.T) {
 	w := newWorld(t)
 	dup := w.ticket(w.sol, w.marta, "the first report")
 	follow := w.ticket(w.sol, w.marta, "earlier work")
-	it, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+	it := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
 		Title: "the second report", Relations: []NewRelation{
-			{Kind: store.RelDuplicates, ToID: dup.ID}, {Kind: "followed_up_by", ToID: follow.ID}}})
-	if err != nil {
-		t.Fatal(err)
-	}
+			{Kind: store.RelDuplicates, ToID: dup.ID}, {Kind: "followed_up_by", ToID: follow.ID}}}))
 	kinds := map[int64]string{}
 	for _, r := range it.Relations {
 		kinds[r.ItemID] = r.Kind
@@ -321,7 +304,7 @@ func TestAnItemIsCreatedWithItsRelations(t *testing.T) {
 		t.Fatalf("created with %+v", it.Relations)
 	}
 
-	_, err = w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+	_, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
 		Title: "orphan", Relations: []NewRelation{{Kind: store.RelRelatesTo, ToID: 9999}}})
 	requireCode(t, err, CodeInvalid)
 	_, err = w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
@@ -352,9 +335,7 @@ func TestBucketOwnerAdminMayOnlyRemove(t *testing.T) {
 	solTicket := w.ticket(w.sol, w.marta, "ours")
 	terBucket := w.bucket(w.ter, w.sam, "Release 1.0")
 	id := terBucket.ID
-	if _, err := w.UpdateItem(w.ctx, w.marta, solTicket.ID, ItemPatch{BucketID: &id}); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.UpdateItem(w.ctx, w.marta, solTicket.ID, ItemPatch{BucketID: &id}))
 
 	zero := int64(0)
 	got, err := w.UpdateItem(w.ctx, w.sam, solTicket.ID, ItemPatch{BucketID: &zero})
@@ -365,9 +346,7 @@ func TestBucketOwnerAdminMayOnlyRemove(t *testing.T) {
 		t.Fatal("the ticket is still in the bucket")
 	}
 	page, err := w.Log(w.ctx, w.sam, store.EventFilter{ItemID: solTicket.ID}, 0, 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var logged bool
 	for _, e := range page.Events {
 		if e.Field == "bucket" && e.ActorID == w.sam.UserID {
@@ -393,10 +372,7 @@ func TestReassignedBucketKeepsItsIdentifier(t *testing.T) {
 	_, err := w.ReassignBucket(w.ctx, w.marta, bucket.ID, w.ter.ID)
 	requireCode(t, err, CodeForbidden)
 
-	moved, err := w.ReassignBucket(w.ctx, w.admin, bucket.ID, w.ter.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	moved := w.mustItem(w.ReassignBucket(w.ctx, w.admin, bucket.ID, w.ter.ID))
 	if moved.Identifier != before {
 		t.Fatalf("identifier changed from %s to %s", before, moved.Identifier)
 	}
@@ -404,9 +380,7 @@ func TestReassignedBucketKeepsItsIdentifier(t *testing.T) {
 		t.Fatal("the bucket did not change owner")
 	}
 	cards, _, err := w.BucketIndex(w.ctx, w.sam, w.ter.ID, ScopeOwned, Filter{HideDoneBuckets: true}, "", 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(cards) != 1 || cards[0].Identifier != before {
 		t.Fatalf("TERRA's owned buckets are %+v", cards)
 	}
@@ -446,9 +420,7 @@ func TestConcurrentEditIsRefusedOnAStaleVersion(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "work")
 	first := "first edit"
-	if _, err := w.UpdateItem(w.ctx, w.marta, it.ID, ItemPatch{Title: &first, Version: it.Version}); err != nil {
-		t.Fatal(err)
-	}
+	w.mustItem(w.UpdateItem(w.ctx, w.marta, it.ID, ItemPatch{Title: &first, Version: it.Version}))
 	second := "second edit from a stale view"
 	_, err := w.UpdateItem(w.ctx, w.marta, it.ID, ItemPatch{Title: &second, Version: it.Version})
 	requireCode(t, err, CodeConflict)
@@ -481,42 +453,33 @@ func TestAPlannedEndIsADayThatExists(t *testing.T) {
 
 func TestCreateWithAssigneeAndLabels(t *testing.T) {
 	w := newWorld(t)
-	it, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-		Title: "Replace the boiler", AssigneeID: w.sam.UserID, Labels: []string{"heating", "capex"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	it := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+		Title: "Replace the boiler", AssigneeID: w.sam.UserID, Labels: []string{"heating", "capex"}}))
 	if it.AssigneeID != w.sam.UserID || it.AssigneeName != "sam" {
 		t.Fatalf("assignee %d/%q, want sam", it.AssigneeID, it.AssigneeName)
 	}
 	if len(it.Labels) != 2 {
 		t.Fatalf("labels %v, want two", it.Labels)
 	}
-	_, err = w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+	_, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
 		Title: "Nobody", AssigneeID: 9999})
 	requireCode(t, err, CodeNotFound)
 }
 
 func TestBucketColourIsFixedAndBucketsOnly(t *testing.T) {
 	w := newWorld(t)
-	b, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
-		Title: "Winter readiness", Icon: "flag", Color: "rust"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
+		Title: "Winter readiness", Icon: "flag", Color: "rust"}))
 	if b.Color != "rust" {
 		t.Fatalf("colour %q, want rust", b.Color)
 	}
-	tk, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-		Title: "Bleed the radiators", BucketID: b.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
+	tk := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+		Title: "Bleed the radiators", BucketID: b.ID}))
 	if tk.BucketColor != "rust" || tk.Color != "" {
 		t.Fatalf("ticket colour %q, bucket colour %q", tk.Color, tk.BucketColor)
 	}
 
-	_, err = w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+	_, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
 		Title: "Coloured ticket", Color: "rust"})
 	requireCode(t, err, CodeInvalid)
 	_, err = w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindBucket, TeamID: w.sol.ID,
@@ -524,10 +487,7 @@ func TestBucketColourIsFixedAndBucketsOnly(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 
 	clear := ""
-	after, err := w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Color: &clear})
-	if err != nil {
-		t.Fatal(err)
-	}
+	after := w.mustItem(w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Color: &clear}))
 	if after.Color != "" {
 		t.Fatalf("colour %q after clearing", after.Color)
 	}

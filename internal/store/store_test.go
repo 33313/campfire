@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/33313/campfire/internal/require"
 )
 
 func Testing(t *testing.T) *DB {
@@ -51,27 +53,19 @@ func TestOnlyTheOwnerCanReadTheDatabase(t *testing.T) {
 	check := func(when string) {
 		t.Helper()
 		db, err := Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer db.Close()
-		if _, err := db.W.Exec(`CREATE TABLE IF NOT EXISTS written (n INTEGER)`); err != nil {
-			t.Fatal(err)
-		}
+		require.Exec(t, db.W, `CREATE TABLE IF NOT EXISTS written (n INTEGER)`)
 		for _, suffix := range []string{"", "-wal", "-shm"} {
 			info, err := os.Stat(path + suffix)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if info.Mode().Perm() != 0o600 {
 				t.Errorf("%s, campfire.db%s is %v", when, suffix, info.Mode().Perm())
 			}
 		}
 	}
 	check("new")
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.Chmod(path, 0o644))
 	check("opened again after an earlier version made it readable")
 }
 
@@ -81,26 +75,18 @@ func TestCorruptionIsFoundInRecordsAndMedia(t *testing.T) {
 			ctx := t.Context()
 			path := filepath.Join(t.TempDir(), "campfire.db")
 			db, err := Open(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := db.W.Exec(`INSERT INTO users (id,username,username_folded,password_hash,created_at) VALUES (1,'marta','marta','x',1);
+			require.NoError(t, err)
+			require.Exec(t, db.W, `INSERT INTO users (id,username,username_folded,password_hash,created_at) VALUES (1,'marta','marta','x',1);
 				INSERT INTO media (id,uploader_id,filename,content_type,size,status,created_at) VALUES (1,1,'a.png','image/png',1000,'pending',1);
-				INSERT INTO media_chunks (media_id,part,data) VALUES (1,0,randomblob(1000))`); err != nil {
-				t.Fatal(err)
-			}
+				INSERT INTO media_chunks (media_id,part,data) VALUES (1,0,randomblob(1000))`)
 			if err := errors.Join(db.CheckRecords(ctx), db.CheckIntegrity(ctx), db.ScanMedia().Next(ctx)); err != nil {
 				t.Fatalf("an intact database: %v", err)
 			}
 			var page, size int64
-			if err := db.R.QueryRow(`SELECT rootpage, page_size FROM sqlite_schema, pragma_page_size WHERE name=?`, table).Scan(&page, &size); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, db.R.QueryRow(`SELECT rootpage, page_size FROM sqlite_schema, pragma_page_size WHERE name=?`, table).Scan(&page, &size))
 			db.Close()
 			f, err := os.OpenFile(path, os.O_WRONLY, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if _, err := f.WriteAt(make([]byte, size), (page-1)*size); err != nil {
 				t.Fatal(err)
 			}
@@ -135,15 +121,11 @@ func TestEveryPastVersionMigrates(t *testing.T) {
 		t.Run(fmt.Sprintf("v%d", v), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "campfire.db")
 			old, err := sql.Open("sqlite", dsn(path, false))
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if _, err := old.Exec(schemaAt(t, max(v, 1))); err != nil {
 				t.Fatalf("version %d schema: %v", v, err)
 			}
-			if _, err := old.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v)); err != nil {
-				t.Fatal(err)
-			}
+			require.Exec(t, old, fmt.Sprintf(`PRAGMA user_version = %d`, v))
 			old.Close()
 
 			snapshots := 0
@@ -153,9 +135,7 @@ func TestEveryPastVersionMigrates(t *testing.T) {
 			}
 			defer db.Close()
 			got, err := userVersion(db.W)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if snapshots != 1 || got != Version() {
 				t.Fatalf("%d snapshots, now version %d, want one snapshot and version %d", snapshots, got, Version())
 			}
@@ -176,22 +156,16 @@ func migrateFixture(t *testing.T, statements ...string) *DB {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	old, err := sql.Open("sqlite", dsn(path, false))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for _, q := range statements {
 		if _, err := old.Exec(q); err != nil {
 			old.Close()
 			t.Fatal(err)
 		}
 	}
-	if err := old.Close(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, old.Close())
 	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
 	return db
 }
@@ -226,9 +200,7 @@ func TestMigrationTakesTheLastLoginFromTheNewestSession(t *testing.T) {
 		`INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ('a', 1, 100, 900, 9999), ('b', 1, 200, 300, 9999)`)
 	for id, want := range map[int64]int64{1: 200, 2: 0} {
 		u, err := UserByID(t.Context(), db.R, id)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if u.LastLoginAt != want {
 			t.Fatalf("user %d: last login %d, want %d", id, u.LastLoginAt, want)
 		}
@@ -238,15 +210,11 @@ func TestMigrationTakesTheLastLoginFromTheNewestSession(t *testing.T) {
 func TestMigrationShortensRanksInTheSameOrder(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	old, err := sql.Open("sqlite", dsn(path, false))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	old.SetMaxOpenConns(1)
 	exec := func(query string, args ...any) {
 		t.Helper()
-		if _, err := old.Exec(query, args...); err != nil {
-			t.Fatal(err)
-		}
+		require.Exec(t, old, query, args...)
 	}
 	exec(schemaAt(t, 8))
 	exec(`PRAGMA user_version = 8`)
@@ -286,27 +254,21 @@ func TestMigrationShortensRanksInTheSameOrder(t *testing.T) {
 	order := func(db *sql.DB, state int64) []int64 {
 		t.Helper()
 		ids, err := idsOf(t.Context(), db, `SELECT id FROM items WHERE state_id = ? ORDER BY rank, id`, state)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return ids
 	}
 	before := map[int64][]int64{1: order(old, 1), 2: order(old, 2), 3: order(old, 3)}
 	old.Close()
 
 	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	for state, want := range before {
 		filter := ItemFilter{StateID: &state}
 		var got []int64
 		for cursor := ""; ; {
 			items, next, err := ListItems(t.Context(), db.R, filter, cursor, 200)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			for _, it := range items {
 				if len(it.Rank) > rankWidth || it.Version != 1 || it.UpdatedAt != 1 {
 					t.Fatalf("state %d: %+v", state, it)
@@ -359,30 +321,22 @@ func shape(t *testing.T, db *DB) string {
 		SELECT m.type || ' ' || m.name || coalesce(' ' || p.name || ' ' || p.type || ' ' || p."notnull" || ' ' || coalesce(p.dflt_value, '') || ' ' || p.pk, '')
 		FROM sqlite_master m LEFT JOIN pragma_table_info(m.name) p ON m.type = 'table'
 		ORDER BY 1`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer rows.Close()
 	var b strings.Builder
 	for rows.Next() {
 		var line string
-		if err := rows.Scan(&line); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, rows.Scan(&line))
 		b.WriteString(line + "\n")
 	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, rows.Err())
 	return b.String()
 }
 
 func TestMigrationNeedsItsSnapshotAndRunsAtomically(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	db, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	db.Close()
 	before := Version()
 	defer func(m []string) { migrations = m }(migrations)
@@ -433,9 +387,7 @@ func TestWriteRollsBackOnError(t *testing.T) {
 		t.Fatalf("Write returned %v, want %v", err, want)
 	}
 	var n int
-	if err := db.R.QueryRow(`SELECT count(*) FROM labels`).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, db.R.QueryRow(`SELECT count(*) FROM labels`).Scan(&n))
 	if n != 0 {
 		t.Fatalf("rolled-back insert left %d rows", n)
 	}
@@ -444,9 +396,7 @@ func TestWriteRollsBackOnError(t *testing.T) {
 func TestUniqueViolationIsRecognised(t *testing.T) {
 	db := Testing(t)
 	ins := `INSERT INTO labels (name, name_folded, created_at) VALUES ('API','api',1)`
-	if _, err := db.W.Exec(ins); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, db.W, ins)
 	_, err := db.W.Exec(ins)
 	if !IsUniqueViolation(err) {
 		t.Fatalf("second insert: IsUniqueViolation(%v) = false", err)
@@ -466,12 +416,10 @@ func TestItemKindConstraints(t *testing.T) {
 	if err == nil {
 		t.Fatal("a ticket was allowed an icon")
 	}
-	if _, err := db.W.Exec(`
+	require.Exec(t, db.W, `
 		INSERT INTO items (id, kind, origin_team_id, number, team_id, title, reporter_id,
 		                   state_id, rank, created_at, updated_at)
-		VALUES (10, 'bucket', 1, 2, 1, 'b', 1, 1, 'W', 1, 1)`); err != nil {
-		t.Fatal(err)
-	}
+		VALUES (10, 'bucket', 1, 2, 1, 'b', 1, 1, 'W', 1, 1)`)
 	_, err = db.W.Exec(`
 		INSERT INTO items (kind, origin_team_id, number, team_id, title, reporter_id,
 		                   state_id, rank, bucket_id, created_at, updated_at)

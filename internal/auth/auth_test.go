@@ -3,14 +3,14 @@ package auth
 import (
 	"testing"
 	"time"
+
+	"github.com/33313/campfire/internal/require"
 )
 
 func TestPasswordRoundTrip(t *testing.T) {
 	turn := new(Turn)
 	hash, err := turn.Hash("correct horse battery staple")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	ok, err := turn.Verify(hash, "correct horse battery staple")
 	if err != nil || !ok {
 		t.Fatalf("correct password rejected: ok=%v err=%v", ok, err)
@@ -40,9 +40,7 @@ func TestVerifyPasswordRejectsMalformedHash(t *testing.T) {
 func TestTOTPMatchesRFCVector(t *testing.T) {
 	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 	got, err := TOTPCode(secret, time.Unix(59, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if got != "287082" {
 		t.Fatalf("TOTPCode at t=59 = %s, want 287082", got)
 	}

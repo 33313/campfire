@@ -348,10 +348,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request, a core.Actor) (
 
 func (s *Server) checkLink(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Token string }) (any, error) {
 	kind, err := s.svc.LinkKind(r.Context(), in.Token)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"kind": kind}, nil
+	return map[string]any{"kind": kind}, err
 }
 
 func (s *Server) redeem(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Token, Username, Password, Code string }) (any, error) {
@@ -372,34 +369,22 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, a core.A
 
 func (s *Server) setupTOTP(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	secret, uri, err := s.svc.SetupTOTP(r.Context(), a)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]string{"secret": secret, "uri": uri}, nil
+	return map[string]string{"secret": secret, "uri": uri}, err
 }
 
 func (s *Server) enableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Secret, Code string }) (any, error) {
 	codes, err := s.svc.EnableTOTP(r.Context(), a, in.Secret, in.Code)
-	if err != nil {
-		return nil, err
-	}
-	return map[string][]string{"recoveryCodes": codes}, nil
+	return map[string][]string{"recoveryCodes": codes}, err
 }
 
 func (s *Server) countRecoveryCodes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
 	left, err := s.svc.RecoveryCodesLeft(r.Context(), a)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]int{"left": left}, nil
+	return map[string]int{"left": left}, err
 }
 
 func (s *Server) createRecoveryCodes(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Password string }) (any, error) {
 	codes, err := s.svc.CreateRecoveryCodes(r.Context(), a, in.Password)
-	if err != nil {
-		return nil, err
-	}
-	return map[string][]string{"recoveryCodes": codes}, nil
+	return map[string][]string{"recoveryCodes": codes}, err
 }
 
 func (s *Server) disableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Password string }) (any, error) {

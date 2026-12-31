@@ -2,6 +2,8 @@ package store
 
 import (
 	"testing"
+
+	"github.com/33313/campfire/internal/require"
 )
 
 func TestRankBetweenOrders(t *testing.T) {
@@ -39,19 +41,13 @@ func TestRankBetweenOrders(t *testing.T) {
 
 func TestRanksStayShortAtEitherEnd(t *testing.T) {
 	first, err := RankBetween("", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	last := first
 	for i := range 10000 {
 		above, err := RankBetween("", first)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		below, err := RankBetween(last, "")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if above >= first || below <= last || len(above) > rankWidth || len(below) > rankWidth {
 			t.Fatalf("item %d: %q above %q, %q below %q", i, above, first, below, last)
 		}

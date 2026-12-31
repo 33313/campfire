@@ -17,6 +17,7 @@ import (
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/core"
 	"github.com/33313/campfire/internal/forge"
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/stream"
 	"github.com/33313/campfire/internal/updates"
 	"strings"
@@ -43,9 +44,7 @@ func TestOperationFields(t *testing.T) {
 		t.Fatal(status)
 	}
 	res, err := c.http.Get(c.base + "/api/stream")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "text/event-stream" {
 		res.Body.Close()
 		t.Fatalf("stream: %s %s", res.Status, res.Header.Get("Content-Type"))
@@ -93,9 +92,7 @@ func TestOperationFields(t *testing.T) {
 
 	setup := post("auth/totp/setup", nil)
 	code, err := auth.TOTPCode(setup["secret"].(string), time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	post("auth/totp/enable", fields{"secret": setup["secret"], "code": code})
 	get("auth/totp/recovery-codes")
 	post("auth/totp/recovery-codes", fields{"password": password})
@@ -178,14 +175,10 @@ func TestOperationFields(t *testing.T) {
 	binary := func(method, url, kind string, data []byte) []byte {
 		t.Helper()
 		req, err := http.NewRequest(method, c.base+url, bytes.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		req.Header.Set("Content-Type", kind)
 		res, err := c.http.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer res.Body.Close()
 		raw, err := io.ReadAll(res.Body)
 		if err != nil || res.StatusCode >= 300 {
@@ -199,9 +192,7 @@ func TestOperationFields(t *testing.T) {
 	binary("GET", "/api/instance/icon", "", nil)
 	remove("instance/icon")
 	var image fields
-	if err := json.Unmarshal(binary("POST", "/api/images", "image/png", png), &image); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal(binary("POST", "/api/images", "image/png", png), &image))
 	binary("GET", image["url"].(string), "", nil)
 	upload := post(item+"/media", fields{"name": "img.png", "key": "/pending/1"})
 	binary("PUT", "/api/"+path("uploads", upload), "image/png", png)
@@ -248,9 +239,7 @@ func TestOperationFields(t *testing.T) {
 	post("auth/redeem", fields{"token": link, "password": "a second passphrase"})
 	setup = post("auth/totp/setup", nil)
 	code, err = auth.TOTPCode(setup["secret"].(string), time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	post("auth/totp/enable", fields{"secret": setup["secret"], "code": code})
 	post("auth/signin", fields{"username": "root", "password": password})
 	remove(u + "/totp")

@@ -3,6 +3,7 @@ package core
 import (
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -13,9 +14,7 @@ func TestLogIsOrderedBySequenceAndPagedByKeyset(t *testing.T) {
 		w.ticket(w.sol, w.marta, "item")
 	}
 	first, err := w.Log(w.ctx, w.marta, store.EventFilter{TeamID: w.sol.ID}, 0, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(first.Events) != 10 || first.Cursor == 0 {
 		t.Fatalf("first page: %d events, cursor %d", len(first.Events), first.Cursor)
 	}
@@ -25,9 +24,7 @@ func TestLogIsOrderedBySequenceAndPagedByKeyset(t *testing.T) {
 		}
 	}
 	second, err := w.Log(w.ctx, w.marta, store.EventFilter{TeamID: w.sol.ID}, first.Cursor, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if second.Events[0].Seq >= first.Events[len(first.Events)-1].Seq {
 		t.Fatal("the second page overlaps the first")
 	}
@@ -52,15 +49,10 @@ func TestGlobalLogIsAdministratorsOnly(t *testing.T) {
 func TestAgentActionsCarryTheirToken(t *testing.T) {
 	w := newWorld(t)
 	issued, err := w.IssueAgentToken(w.ctx, w.marta, "laptop")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	agent, _ := w.ResolveAgentToken(w.ctx, issued.Token)
-	byAgent, err := w.CreateItem(w.ctx, agent, NewItem{Kind: store.KindTicket,
-		TeamID: w.sol.ID, Title: "made by an agent"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	byAgent := w.mustItem(w.CreateItem(w.ctx, agent, NewItem{Kind: store.KindTicket,
+		TeamID: w.sol.ID, Title: "made by an agent"}))
 	byHand := w.ticket(w.sol, w.marta, "made in the client")
 
 	page, _ := w.Log(w.ctx, w.marta, store.EventFilter{ItemID: byAgent.ID}, 0, 50)
@@ -81,9 +73,7 @@ func TestAgentActionsCarryTheirToken(t *testing.T) {
 	}
 
 	agentOnly, err := w.Log(w.ctx, w.admin, store.EventFilter{AgentOnly: true}, 0, 50)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(agentOnly.Events) == 0 {
 		t.Fatal("filtering the log by agent found nothing")
 	}
@@ -98,9 +88,7 @@ func TestDeletingAnItemLeavesItsHistory(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "doomed")
 	before, _ := w.Log(w.ctx, w.marta, store.EventFilter{TeamID: w.sol.ID}, 0, 100)
-	if err := w.DeleteItem(w.ctx, w.admin, it.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.DeleteItem(w.ctx, w.admin, it.ID))
 	after, _ := w.Log(w.ctx, w.marta, store.EventFilter{TeamID: w.sol.ID}, 0, 100)
 	if len(after.Events) <= len(before.Events) {
 		t.Fatal("deleting an item removed log entries")

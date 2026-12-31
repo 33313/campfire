@@ -79,7 +79,7 @@ func RequireInstanceAdmin(a Actor) error {
 	return nil
 }
 
-func (s *Service) requireItemEdit(ctx context.Context, q store.Q, a Actor, it store.Item) error {
+func (s *Service) requireItemEdit(ctx context.Context, q store.Q, a Actor, it store.ItemRef) error {
 	return s.requireTeamMember(ctx, q, a, it.TeamID)
 }
 
@@ -87,7 +87,7 @@ func (s *Service) canRemoveFromBucket(ctx context.Context, q store.Q, a Actor, t
 	if ticket.BucketID == 0 {
 		return false, nil
 	}
-	bucket, err := store.ItemByID(ctx, q, ticket.BucketID)
+	bucket, err := store.ItemRefByID(ctx, q, ticket.BucketID)
 	if err != nil {
 		return false, err
 	}

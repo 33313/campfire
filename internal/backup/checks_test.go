@@ -8,14 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func TestSnapshotsAreCheckedOnceUntilTheyChange(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	digest := testMedia(t, db, 1, 1)
 	dir := t.TempDir()
@@ -59,12 +58,8 @@ func TestSnapshotsAreCheckedOnceUntilTheyChange(t *testing.T) {
 		t.Fatalf("after the check: %+v", snaps)
 	}
 
-	if err := os.Remove(filepath.Join(snaps[0].Path+".media", digest)); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(snaps[1].Path, []byte("damaged"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.Remove(filepath.Join(snaps[0].Path+".media", digest)))
+	require.NoError(t, os.WriteFile(snaps[1].Path, []byte("damaged"), 0o600))
 	if snaps := list(); !snaps[0].Checking || !snaps[1].Checking {
 		t.Fatalf("changed files were not checked again: %+v", snaps)
 	}

@@ -7,20 +7,17 @@ import (
 
 	"github.com/33313/campfire/internal/api"
 	"github.com/33313/campfire/internal/mcp"
+	"github.com/33313/campfire/internal/require"
 	"gopkg.in/yaml.v3"
 )
 
 func TestOpenAPIMatchesHTTPAndMCP(t *testing.T) {
 	raw, err := os.ReadFile("openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var doc struct {
 		Paths map[string]map[string]yaml.Node
 	}
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, yaml.Unmarshal(raw, &doc))
 
 	routes := map[string]bool{}
 	for _, pattern := range api.New(nil, nil).Patterns() {

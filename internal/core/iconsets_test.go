@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -56,9 +57,7 @@ func TestAnIconSetIsTheAdministratorsAndOutlivesNothing(t *testing.T) {
 	_, err := w.CreateIconSet(w.ctx, w.marta, in)
 	requireCode(t, err, CodeForbidden)
 	up, err := w.CreateIconSet(w.ctx, w.admin, in)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if len(up.Set.Icons) != 1 || up.Set.Icons[0].Key != "ops.pager" || len(up.Skipped) != 2 {
 		t.Fatalf("kept %+v, skipped %+v", up.Set.Icons, up.Skipped)
 	}
@@ -76,15 +75,11 @@ func TestAnIconSetIsTheAdministratorsAndOutlivesNothing(t *testing.T) {
 	_, err = w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Icon: &missing})
 	requireCode(t, err, CodeInvalid)
 
-	if err := w.SetIconSetHidden(w.ctx, w.admin, up.Set.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.SetIconSetHidden(w.ctx, w.admin, up.Set.ID, true))
 	if _, err := w.UpdateItem(w.ctx, w.marta, b.ID, ItemPatch{Icon: &key}); err != nil {
 		t.Fatalf("a hidden set's icon was refused: %v", err)
 	}
-	if err := w.DeleteIconSet(w.ctx, w.admin, up.Set.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.DeleteIconSet(w.ctx, w.admin, up.Set.ID))
 	got, err := store.ItemByID(w.ctx, w.DB.R, b.ID)
 	if err != nil || got.Icon != "ops.pager" {
 		t.Fatalf("after the set went the bucket carries %q (%v)", got.Icon, err)

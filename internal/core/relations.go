@@ -15,11 +15,11 @@ func (s *Service) AddRelation(ctx context.Context, a Actor, itemID, toID int64, 
 	}
 	var out *Item
 	err := s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
+		it, err := store.ItemRefByID(ctx, t.Tx, itemID)
 		if err != nil {
 			return err
 		}
-		other, err := store.ItemByID(ctx, t.Tx, toID)
+		other, err := store.ItemRefByID(ctx, t.Tx, toID)
 		if err != nil {
 			return err
 		}
@@ -35,7 +35,7 @@ func (s *Service) AddRelation(ctx context.Context, a Actor, itemID, toID int64, 
 	return out, err
 }
 
-func (s *Service) relate(ctx context.Context, t *wtx, it, other store.Item, kind string) error {
+func (s *Service) relate(ctx context.Context, t *wtx, it, other store.ItemRef, kind string) error {
 	stored, reversed, _ := store.StoredRelation(kind)
 	if reversed {
 		it, other = other, it
@@ -43,7 +43,7 @@ func (s *Service) relate(ctx context.Context, t *wtx, it, other store.Item, kind
 	return s.addRelation(ctx, t, it, other, stored)
 }
 
-func (s *Service) addRelation(ctx context.Context, t *wtx, from, to store.Item, kind string) error {
+func (s *Service) addRelation(ctx context.Context, t *wtx, from, to store.ItemRef, kind string) error {
 	added, err := store.AddRelation(ctx, t.Tx, from.ID, to.ID, kind, t.actor.UserID, t.now)
 	if err != nil || !added {
 		return err
@@ -59,11 +59,11 @@ func (s *Service) RemoveRelation(ctx context.Context, a Actor, relationID int64)
 		if err != nil {
 			return err
 		}
-		from, err := store.ItemByID(ctx, t.Tx, fromID)
+		from, err := store.ItemRefByID(ctx, t.Tx, fromID)
 		if err != nil {
 			return err
 		}
-		to, err := store.ItemByID(ctx, t.Tx, toID)
+		to, err := store.ItemRefByID(ctx, t.Tx, toID)
 		if err != nil {
 			return err
 		}

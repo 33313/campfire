@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -27,13 +28,9 @@ func TestReplaceIncompleteVideoAtReservedURL(t *testing.T) {
 	send := func(query, data string, status int) {
 		t.Helper()
 		req, err := http.NewRequest("PUT", c.base+path+query, strings.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		res, err := c.http.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer res.Body.Close()
 		if res.StatusCode != status {
 			body, _ := io.ReadAll(res.Body)
@@ -44,9 +41,7 @@ func TestReplaceIncompleteVideoAtReservedURL(t *testing.T) {
 	send("?replace=true", "\x89PNG\r\n\x1a\n", http.StatusBadRequest)
 	send("?replace=true", mp4, http.StatusNoContent)
 	res, err := c.http.Get(c.base + upload["url"].(string))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)
 	if err != nil || res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "video/mp4" || string(data) != mp4 {
@@ -56,9 +51,7 @@ func TestReplaceIncompleteVideoAtReservedURL(t *testing.T) {
 	if got["description"] != "![video](/SOL-1/media/clip.webm)" {
 		t.Fatal(got)
 	}
-	if _, err := server.svc.DB.W.Exec("UPDATE media SET status='missing' WHERE id=?", id(upload["id"])); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, server.svc.DB.W, "UPDATE media SET status='missing' WHERE id=?", id(upload["id"]))
 	send("?replace=true", mp4+"different bytes", http.StatusBadRequest)
 	send("?replace=true", mp4, http.StatusNoContent)
 }
@@ -79,13 +72,9 @@ func TestUploadOutOfSpaceAndRetry(t *testing.T) {
 	send := func(status int) string {
 		t.Helper()
 		req, err := http.NewRequest("PUT", c.base+path, bytes.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		res, err := c.http.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer res.Body.Close()
 		body, err := io.ReadAll(res.Body)
 		if err != nil || res.StatusCode != status {
@@ -93,9 +82,7 @@ func TestUploadOutOfSpaceAndRetry(t *testing.T) {
 		}
 		return string(body)
 	}
-	if _, err := server.svc.DB.W.Exec(`PRAGMA max_page_count=1`); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, server.svc.DB.W, `PRAGMA max_page_count=1`)
 	out := captureLog(t)
 	failure := send(http.StatusInternalServerError)
 	issues := c.must("GET", "/api/upload-errors", nil)["list"].([]any)
@@ -113,16 +100,12 @@ func TestUploadOutOfSpaceAndRetry(t *testing.T) {
 	if got := c.must("GET", fmt.Sprintf("/api/items/%d", id(item["id"])), nil); got["description"] != "Preserve ![test](/SOL-1/media/test.png)" {
 		t.Fatal(got)
 	}
-	if _, err := server.svc.DB.W.Exec(`PRAGMA max_page_count=100000`); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, server.svc.DB.W, `PRAGMA max_page_count=100000`)
 	send(http.StatusNoContent)
 	req, _ := http.NewRequest("GET", c.base+upload["url"].(string), nil)
 	req.Header.Set("Range", "bytes=262140-262150")
 	res, err := c.http.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer res.Body.Close()
 	got, err := io.ReadAll(res.Body)
 	if err != nil || res.StatusCode != http.StatusPartialContent || !bytes.Equal(got, data[262140:262151]) {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -16,15 +17,11 @@ func TestSnapshotAndRestoreRoundTrip(t *testing.T) {
 	ctx := context.Background()
 
 	db, err := store.Open(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	seed(t, db, "before the snapshot")
 
 	snap, err := Take(ctx, db, snapDir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if !snap.Verified {
 		t.Fatal("the snapshot was not verified when it was taken")
 	}
@@ -36,17 +33,11 @@ func TestSnapshotAndRestoreRoundTrip(t *testing.T) {
 	if got := labels(t, db); len(got) != 2 {
 		t.Fatalf("the live database holds %v", got)
 	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, db.Close())
 
-	if err := Restore(snap.Path, dbPath); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, Restore(snap.Path, dbPath))
 	restored, err := store.Open(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer restored.Close()
 	got := labels(t, restored)
 	if len(got) != 1 || got[0] != "before the snapshot" {
@@ -60,23 +51,15 @@ func TestRestoreRemovesTheOldWriteAheadLog(t *testing.T) {
 	ctx := context.Background()
 
 	db, err := store.Open(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	seed(t, db, "a")
 	snap, err := Take(ctx, db, filepath.Join(dir, "snapshots"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	seed(t, db, "b")
 	db.Close()
 
-	if err := os.WriteFile(dbPath+"-wal", []byte("stale"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := Restore(snap.Path, dbPath); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(dbPath+"-wal", []byte("stale"), 0o600))
+	require.NoError(t, Restore(snap.Path, dbPath))
 	if _, err := os.Stat(dbPath + "-wal"); !os.IsNotExist(err) {
 		t.Fatal("the stale write-ahead log survived the restore")
 	}
@@ -85,9 +68,7 @@ func TestRestoreRemovesTheOldWriteAheadLog(t *testing.T) {
 func TestPruneKeepsTheNewest(t *testing.T) {
 	dir := t.TempDir()
 	db, err := store.Open(filepath.Join(dir, "campfire.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	snapDir := filepath.Join(dir, "snapshots")
 
@@ -100,9 +81,7 @@ func TestPruneKeepsTheNewest(t *testing.T) {
 	if len(snaps) != 3 {
 		t.Fatalf("%d snapshots were taken", len(snaps))
 	}
-	if err := Prune(snapDir, 1); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, Prune(snapDir, 1))
 	after, _ := List(snapDir)
 	if len(after) != 1 {
 		t.Fatalf("after pruning to 1 there are %d snapshots", len(after))
@@ -114,9 +93,7 @@ func TestPruneKeepsTheNewest(t *testing.T) {
 
 func TestVerifyRejectsRubbish(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "not-a-database.db")
-	if err := os.WriteFile(path, []byte("this is not a database"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, []byte("this is not a database"), 0o600))
 	if err := Verify(path); err == nil {
 		t.Fatal("a file of rubbish verified as a snapshot")
 	}
@@ -127,26 +104,20 @@ func TestVerifyRejectsRubbish(t *testing.T) {
 
 func seed(t *testing.T, db *store.DB, label string) {
 	t.Helper()
-	if _, err := db.W.Exec(
+	require.Exec(t, db.W,
 		`INSERT INTO labels (name, name_folded, created_at) VALUES (?, ?, 1)`,
-		label, store.Fold(label)); err != nil {
-		t.Fatal(err)
-	}
+		label, store.Fold(label))
 }
 
 func labels(t *testing.T, db *store.DB) []string {
 	t.Helper()
 	rows, err := db.R.Query(`SELECT name FROM labels ORDER BY id`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer rows.Close()
 	var out []string
 	for rows.Next() {
 		var s string
-		if err := rows.Scan(&s); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, rows.Scan(&s))
 		out = append(out, s)
 	}
 	return out

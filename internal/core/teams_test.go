@@ -5,15 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func TestShortCodesAreUniqueAndSurviveArchival(t *testing.T) {
 	f := newFixture(t)
 	team := f.team("Solstice", "SOL", f.admin)
-	if err := f.ArchiveTeam(f.ctx, f.admin, team.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.ArchiveTeam(f.ctx, f.admin, team.ID, true))
 	_, err := f.CreateTeam(f.ctx, f.admin, "Solar", "sol")
 	requireCode(t, err, CodeConflict)
 }
@@ -38,9 +37,7 @@ func TestShortCodeValidation(t *testing.T) {
 func TestAnArchivedTeamTakesNoNewItems(t *testing.T) {
 	w := newWorld(t)
 	src := w.ticket(w.sol, w.marta, "Fit the boiler")
-	if err := w.ArchiveTeam(w.ctx, w.admin, w.sol.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.ArchiveTeam(w.ctx, w.admin, w.sol.ID, true))
 	create := func() error {
 		_, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID, Title: "Lost"})
 		return err
@@ -55,9 +52,7 @@ func TestAnArchivedTeamTakesNoNewItems(t *testing.T) {
 	if got, _ := w.GetItem(w.ctx, w.marta, src.ID); got.StateRole != store.RoleDefault {
 		t.Fatal("the refused split rejected its source")
 	}
-	if err := w.ArchiveTeam(w.ctx, w.admin, w.sol.ID, false); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.ArchiveTeam(w.ctx, w.admin, w.sol.ID, false))
 	if err := create(); err != nil {
 		t.Fatalf("a restored team refused a ticket: %v", err)
 	}
@@ -73,14 +68,10 @@ func TestTeamAndStateNamesAreBounded(t *testing.T) {
 	_, err = f.CreateWorkState(f.ctx, f.admin, team.ID, long, "")
 	requireCode(t, err, CodeInvalid)
 	st, err := f.CreateWorkState(f.ctx, f.admin, team.ID, fits, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	requireCode(t, f.UpdateWorkState(f.ctx, f.admin, st.ID, long, "", 0), CodeInvalid)
 
-	if _, err := f.DB.W.Exec(`UPDATE work_states SET name = ?, name_folded = ? WHERE id = ?`, long, long, st.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, f.DB.W, `UPDATE work_states SET name = ?, name_folded = ? WHERE id = ?`, long, long, st.ID)
 	if err := f.UpdateWorkState(f.ctx, f.admin, st.ID, long, "", 2); err != nil {
 		t.Fatalf("a state whose name was already too long can't be moved: %v", err)
 	}
@@ -107,19 +98,13 @@ func TestMovingARoleTakesItFromTheStateThatHadIt(t *testing.T) {
 	team := f.team("Solstice", "SOL", f.admin)
 	old := f.state(team, store.RoleFinal)
 	shipped, err := f.CreateWorkState(f.ctx, f.admin, team.ID, "Shipped", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.UpdateWorkState(f.ctx, f.admin, shipped.ID, "Shipped", store.RoleFinal, 0); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, f.UpdateWorkState(f.ctx, f.admin, shipped.ID, "Shipped", store.RoleFinal, 0))
 	if got := f.state(team, store.RoleFinal); got.ID != shipped.ID {
 		t.Fatalf("the final role is on state %d, want %d", got.ID, shipped.ID)
 	}
 	after, err := store.WorkStateByID(f.ctx, f.DB.R, old.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if after.Role != "" {
 		t.Fatalf("the old state kept the role %q", after.Role)
 	}
@@ -134,17 +119,13 @@ func TestWorkStatesKeepAClearOrder(t *testing.T) {
 	add := func(name string) *store.WorkState {
 		t.Helper()
 		st, err := f.CreateWorkState(f.ctx, f.admin, team.ID, name, "")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return st
 	}
 	inOrder := func(want ...string) {
 		t.Helper()
 		states, err := f.ListWorkStates(f.ctx, f.admin, team.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var got []string
 		for i, st := range states {
 			got = append(got, st.Name)
@@ -158,9 +139,7 @@ func TestWorkStatesKeepAClearOrder(t *testing.T) {
 	}
 	move := func(st *store.WorkState, position int64) {
 		t.Helper()
-		if err := f.UpdateWorkState(f.ctx, f.admin, st.ID, "", st.Role, position); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, f.UpdateWorkState(f.ctx, f.admin, st.ID, "", st.Role, position))
 	}
 
 	testing := add("Testing")
@@ -177,14 +156,10 @@ func TestWorkStatesKeepAClearOrder(t *testing.T) {
 	if len(f.events) != 1 || f.events[0].OldValue != "Testing 7" || f.events[0].NewValue != "Testing 2" {
 		t.Fatalf("one move logged %+v", f.events)
 	}
-	if err := f.DeleteWorkState(f.ctx, f.admin, testing.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.DeleteWorkState(f.ctx, f.admin, testing.ID))
 	inOrder("Backlog", "To Do", "In Progress", "In Review", "Done", "Rejected")
 
-	if _, err := f.DB.W.Exec(`UPDATE work_states SET position = 6 WHERE team_id = ? AND name IN ('Done', 'Rejected')`, team.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, f.DB.W, `UPDATE work_states SET position = 6 WHERE team_id = ? AND name IN ('Done', 'Rejected')`, team.ID)
 	add("Shipping")
 	inOrder("Backlog", "To Do", "In Progress", "In Review", "Shipping", "Done", "Rejected")
 }
@@ -212,13 +187,9 @@ func TestInstanceAdministratorActsAsTeamAdministratorAnywhere(t *testing.T) {
 	f := newFixture(t)
 	marta := f.user("marta")
 	team, err := f.CreateTeam(f.ctx, f.admin, "Terra", "TER")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	f.join(team, marta, "admin")
-	if err := f.RemoveMember(f.ctx, f.admin, team.ID, f.admin.UserID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.RemoveMember(f.ctx, f.admin, team.ID, f.admin.UserID))
 	if err := f.RenameTeam(f.ctx, f.admin, team.ID, "Terra Nova"); err != nil {
 		t.Fatalf("instance administrator refused on a team they left: %v", err)
 	}
@@ -245,13 +216,9 @@ func TestTeamProfileIsTheTeamAdministrators(t *testing.T) {
 	} else {
 		requireCode(t, err, CodeForbidden)
 	}
-	if err := w.SetTeamProfile(w.ctx, w.admin, w.sol.ID, "", "  We fix boilers.  "); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.SetTeamProfile(w.ctx, w.admin, w.sol.ID, "", "  We fix boilers.  "))
 	team, err := w.Team(w.ctx, w.sam, w.sol.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if team.Description != "We fix boilers." {
 		t.Fatalf("description %q", team.Description)
 	}

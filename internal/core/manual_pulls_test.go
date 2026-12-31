@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -19,9 +20,7 @@ func TestManualPullCanBeRefreshedAndRemoved(t *testing.T) {
 		return store.PullRequest{URL: u.String(), Repo: "a/b", Number: 4, State: state}
 	}
 	requireCode(t, w.AddManualPull(w.ctx, w.admin, it.ID, "javascript:alert(1)", lookup), CodeInvalid)
-	if err := w.AddManualPull(w.ctx, w.marta, it.ID, target, lookup); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.AddManualPull(w.ctx, w.marta, it.ID, target, lookup))
 	read := func(want string) int64 {
 		t.Helper()
 		got, err := w.GetItem(w.ctx, w.marta, it.ID)
@@ -36,13 +35,9 @@ func TestManualPullCanBeRefreshedAndRemoved(t *testing.T) {
 	read("unknown")
 	state = "merged"
 	now += int64(time.Hour / time.Microsecond)
-	if err := w.CheckManualPulls(w.ctx, lookup); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.CheckManualPulls(w.ctx, lookup))
 	id := read("merged")
-	if err := w.RemoveManualPull(w.ctx, w.marta, it.ID, id); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.RemoveManualPull(w.ctx, w.marta, it.ID, id))
 	got, err := w.GetItem(w.ctx, w.marta, it.ID)
 	if err != nil || len(got.PullRequests) != 0 {
 		t.Fatalf("removed link still shown: %v, %v", got, err)

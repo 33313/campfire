@@ -15,7 +15,7 @@ func (s *Service) AddManualPull(ctx context.Context, a Actor, itemID int64, raw 
 	if err := requireUser(a); err != nil {
 		return err
 	}
-	it, err := store.ItemByID(ctx, s.DB.R, itemID)
+	it, err := store.ItemRefByID(ctx, s.DB.R, itemID)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -31,7 +31,7 @@ func (s *Service) AddManualPull(ctx context.Context, a Actor, itemID int64, raw 
 	u.Path, u.RawPath = strings.TrimRight(u.Path, "/"), strings.TrimRight(u.RawPath, "/")
 	p := lookup(ctx, u)
 	return s.write(ctx, a, func(t *wtx) error {
-		fresh, err := store.ItemByID(ctx, t.Tx, itemID)
+		fresh, err := store.ItemRefByID(ctx, t.Tx, itemID)
 		if err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ func (s *Service) AddManualPull(ctx context.Context, a Actor, itemID int64, raw 
 
 func (s *Service) RemoveManualPull(ctx context.Context, a Actor, itemID, pullID int64) error {
 	return s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
+		it, err := store.ItemRefByID(ctx, t.Tx, itemID)
 		if err != nil {
 			return err
 		}

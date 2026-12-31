@@ -20,7 +20,7 @@ func validateLabel(name string) (string, error) {
 	return name, notReserved("label", name)
 }
 
-func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.Item, name string) error {
+func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.ItemRef, name string) error {
 	name, err := validateLabel(name)
 	if err != nil {
 		return err
@@ -39,7 +39,7 @@ func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.Item, name s
 
 func (s *Service) AddLabel(ctx context.Context, a Actor, itemID int64, name string) (*Item, error) {
 	return s.editItem(ctx, a, itemID, func(t *wtx, it store.Item) error {
-		return s.attachLabel(ctx, t, it, name)
+		return s.attachLabel(ctx, t, it.Ref(), name)
 	})
 }
 

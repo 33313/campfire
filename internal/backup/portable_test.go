@@ -10,15 +10,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
 func TestPortableSnapshots(t *testing.T) {
 	ctx := t.Context()
 	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	seed(t, db, "preserve")
 	source := t.TempDir()
@@ -29,16 +28,10 @@ func TestPortableSnapshots(t *testing.T) {
 			testMedia(t, db, 2, 1)
 		}
 		snap, err := Take(ctx, db, source)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var buf bytes.Buffer
-		if err := Export(ctx, snap, &buf); err != nil {
-			t.Fatal(err)
-		}
-		if err := Remove(snap.Path); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, Export(ctx, snap, &buf))
+		require.NoError(t, Remove(snap.Path))
 		imported, err := Import(ctx, dest, bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 		if err != nil || !imported.Verified || imported.Taken.Unix() != snap.Taken.Unix() {
 			t.Fatalf("%+v %v", imported, err)
@@ -52,13 +45,9 @@ func TestPortableSnapshots(t *testing.T) {
 		}
 		checkRecovery(t, target, 2)
 		z, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		off, err := z.File[2].DataOffset()
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		buf.Bytes()[off] ^= 1
 		partial, err := Import(ctx, dest, &buf, -1)
 		if err != nil || partial.Verified || !slices.Equal(partial.Missing, []int64{2}) {
@@ -77,49 +66,31 @@ func TestPortableSnapshots(t *testing.T) {
 func TestImportSingleFileAndRejectInvalidSnapshots(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.db")
 	db, err := store.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if _, err := Import(t.Context(), t.TempDir(), bytes.NewReader(data), int64(len(data))); err != nil {
 		t.Fatal(err)
 	}
 	db, err = store.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.W.Exec(fmt.Sprintf("PRAGMA user_version=%d", store.Version()+1)); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.Exec(t, db.W, fmt.Sprintf("PRAGMA user_version=%d", store.Version()+1))
+	require.NoError(t, db.Close())
 	newer, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	invalid := [][]byte{newer, data[:100], []byte("not a snapshot")}
 	for _, extra := range []string{"../outside", records, "records.db.media/../../outside"} {
 		var buf bytes.Buffer
 		w := zip.NewWriter(&buf)
 		for _, name := range []string{records, extra} {
 			f, err := w.CreateHeader(&zip.FileHeader{Name: name})
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			if _, err := f.Write(data); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := w.Close(); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, w.Close())
 		invalid = append(invalid, buf.Bytes())
 	}
 	dir := t.TempDir()
@@ -135,18 +106,12 @@ func TestImportSingleFileAndRejectInvalidSnapshots(t *testing.T) {
 
 func TestImportThatDoesNotFitIsRefused(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "source.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	snap, err := Take(t.Context(), db, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var zipped bytes.Buffer
-	if err := Export(t.Context(), snap, &zipped); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, Export(t.Context(), snap, &zipped))
 	size := int64(zipped.Len())
 
 	dir := t.TempDir()

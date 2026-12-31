@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -11,41 +12,27 @@ const testPassword = "correct horse battery"
 
 func deactivate(t *testing.T, f *fixture, a Actor) {
 	t.Helper()
-	if err := f.SetUserDeactivated(f.ctx, f.admin, a.UserID, true); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.SetUserDeactivated(f.ctx, f.admin, a.UserID, true))
 }
 
 func TestADeactivatedUserIsLockedOutAtOnce(t *testing.T) {
 	f := newFixture(t)
 	marta, sam := f.user("marta"), f.user("sam")
-	if err := f.SetUserAdmin(f.ctx, f.admin, marta.UserID, true); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.SetUserAdmin(f.ctx, f.admin, marta.UserID, true))
 	login, err := f.SignIn(f.ctx, "marta", testPassword, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	session, err := f.ResolveSession(f.ctx, login.Token)
 	if err != nil || session.UserID != marta.UserID {
 		t.Fatalf("session %+v, %v", session, err)
 	}
 	token, err := f.IssueAgentToken(f.ctx, session, "laptop")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	invitation, err := f.CreateInvitation(f.ctx, session)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	forSam, err := f.CreatePasswordReset(f.ctx, session, sam.UserID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	forMarta, err := f.CreatePasswordReset(f.ctx, f.admin, marta.UserID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	live := f.NotificationFilter(login.Token)
 
 	deactivate(t, f, marta)
@@ -74,9 +61,7 @@ func TestADeactivatedUserIsLockedOutAtOnce(t *testing.T) {
 	_, err = f.SignIn(f.ctx, "marta", "the wrong password", "")
 	requireCode(t, err, CodeUnauthenticated)
 
-	if err := f.SetUserDeactivated(f.ctx, f.admin, marta.UserID, false); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.SetUserDeactivated(f.ctx, f.admin, marta.UserID, false))
 	if _, err := f.SignIn(f.ctx, "marta", testPassword, ""); err != nil {
 		t.Fatalf("signing in after reactivation: %v", err)
 	}
@@ -98,9 +83,7 @@ func TestADeactivatedUserKeepsTheirWorkAndGetsNoMore(t *testing.T) {
 		_, err := w.UpdateItem(w.ctx, w.marta, id, ItemPatch{AssigneeID: &user})
 		return err
 	}
-	if err := assign(it.ID, member.UserID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, assign(it.ID, member.UserID))
 	deactivate(t, w.fixture, member)
 
 	got, err := w.GetItem(w.ctx, w.marta, it.ID)
@@ -120,9 +103,7 @@ func TestADeactivatedUserKeepsTheirWorkAndGetsNoMore(t *testing.T) {
 		t.Fatalf("the clone %+v, %v", clone, err)
 	}
 	members, err := w.ListMembers(w.ctx, w.marta, w.sol.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for _, m := range members {
 		if m.Deactivated != (m.Username == "nadia") {
 			t.Errorf("member %+v", m)
@@ -145,9 +126,7 @@ func TestThereIsAlwaysAnActiveAdministrator(t *testing.T) {
 	}
 	requireCode(t, f.SetUserAdmin(f.ctx, demoted, f.admin.UserID, false), CodeConflict)
 
-	if err := f.SetUserAdmin(f.ctx, f.admin, other.UserID, true); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, f.SetUserAdmin(f.ctx, f.admin, other.UserID, true))
 	deactivate(t, f, other)
 	requireCode(t, f.SetUserDeactivated(f.ctx, demoted, f.admin.UserID, true), CodeUnauthenticated)
 }

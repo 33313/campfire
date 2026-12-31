@@ -50,7 +50,7 @@ func (s *Service) saveComment(ctx context.Context, a Actor, kind string, id int6
 			}
 			itemID = c.ItemID
 		}
-		it, err := store.ItemByID(ctx, t.Tx, itemID)
+		it, err := store.ItemRefByID(ctx, t.Tx, itemID)
 		if err != nil {
 			return err
 		}
@@ -102,7 +102,7 @@ func (s *Service) DeleteCommentMedia(ctx context.Context, a Actor, commentID int
 		if c.AuthorID != a.UserID && !a.IsAdmin {
 			return errForbidden
 		}
-		it, err := store.ItemByID(ctx, t.Tx, c.ItemID)
+		it, err := store.ItemRefByID(ctx, t.Tx, c.ItemID)
 		if err != nil {
 			return err
 		}

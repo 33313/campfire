@@ -7,6 +7,7 @@ import (
 	"testing/synctest"
 
 	"github.com/33313/campfire/internal/auth"
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -15,9 +16,7 @@ func (f *fixture) whileWaitingToHash(do func() error, meanwhile func()) error {
 	held := make([]*auth.Turn, auth.Turns)
 	for i := range held {
 		turn, err := auth.TakeTurn(f.ctx)
-		if err != nil {
-			f.t.Fatal(err)
-		}
+		require.NoError(f.t, err)
 		held[i] = turn
 	}
 	result := make(chan error, 1)
@@ -37,17 +36,13 @@ func (f *fixture) whileWaitingToHash(do func() error, meanwhile func()) error {
 
 func (f *fixture) inStore(fn func(tx *sql.Tx) error) {
 	f.t.Helper()
-	if err := f.DB.Write(f.ctx, fn); err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, f.DB.Write(f.ctx, fn))
 }
 
 func (f *fixture) passwordOf(userID int64) string {
 	f.t.Helper()
 	u, err := store.UserByID(f.ctx, f.DB.R, userID)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	require.NoError(f.t, err)
 	return u.PasswordHash
 }
 
@@ -56,17 +51,11 @@ func TestHashingNeverHoldsUpASave(t *testing.T) {
 		f := newFixture(t)
 		marta := f.user("marta")
 		reset, err := f.CreatePasswordReset(f.ctx, f.admin, marta.UserID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		invite, err := f.CreateInvitation(f.ctx, f.admin)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		save := func() {
-			if err := f.UpdateProfile(f.ctx, f.admin, "", "", "saved meanwhile"); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, f.UpdateProfile(f.ctx, f.admin, "", "", "saved meanwhile"))
 		}
 		const password, next = "correct horse battery", "another good passphrase"
 		for _, c := range []struct {
@@ -93,9 +82,7 @@ func TestALinkUsedDuringHashingIsRefused(t *testing.T) {
 		marta := f.user("marta")
 		before := f.passwordOf(marta.UserID)
 		link, err := f.CreatePasswordReset(f.ctx, f.admin, marta.UserID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		err = f.whileWaitingToHash(func() error {
 			_, err := f.redeem(link.Token, "", "a whole new passphrase", "")
 			return err
@@ -119,9 +106,7 @@ func TestAUsernameTakenDuringHashingKeepsTheInvitation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t)
 		link, err := f.CreateInvitation(f.ctx, f.admin)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		redeem := func(username string) error {
 			_, err := f.redeem(link.Token, username, "a perfectly fine passphrase", "")
 			return err
@@ -191,9 +176,7 @@ func TestSomeoneNoLongerAnAdministratorAfterHashingCreatesNoAccount(t *testing.T
 func TestOnlyOneSetupWins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer db.Close()
 		f := &fixture{t: t, ctx: t.Context(), Service: New(db)}
 		requireCode(t, f.whileWaitingToHash(func() error {

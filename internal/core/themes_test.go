@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -30,9 +31,7 @@ func TestInstanceThemeChangesAreRecorded(t *testing.T) {
 		{"personal", store.ThemeSettings{Selected: "tokyo-night"}, nil},
 	} {
 		w.events = nil
-		if err := w.SetThemeSettings(w.ctx, w.admin, step.scope, step.in); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, w.SetThemeSettings(w.ctx, w.admin, step.scope, step.in))
 		var got [][3]string
 		for _, e := range w.events {
 			got = append(got, [3]string{e.Field, e.OldValue, e.NewValue})
@@ -106,9 +105,7 @@ func TestThePageHasTheThemeItsReaderSees(t *testing.T) {
 	sky := store.Theme{Key: "1111111111111111", Name: "Sky", Colors: map[string]string{"accent": "#112233"}}
 	set := func(a Actor, scope, selected string, themes ...store.Theme) {
 		t.Helper()
-		if err := w.SetThemeSettings(w.ctx, a, scope, store.ThemeSettings{Selected: selected, Themes: themes}); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, w.SetThemeSettings(w.ctx, a, scope, store.ThemeSettings{Selected: selected, Themes: themes}))
 	}
 	set(w.admin, "instance", "instance:"+sky.Key, sky)
 	set(w.marta, "personal", "dracula")
@@ -119,10 +116,8 @@ func TestThePageHasTheThemeItsReaderSees(t *testing.T) {
 	set(w.sam, "personal", "personal:"+sky.Key, sky)
 	want("someone's own theme", dracula, dracula, "#112233 #131110")
 
-	if err := store.SetThemeSettings(w.ctx, w.DB.W, 0, store.ThemeSettings{Selected: "instance:x", Themes: []store.Theme{
-		{Key: "x", Colors: map[string]string{"accent": "url(https://example.com)", "z-index": "#112233"}}}}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, store.SetThemeSettings(w.ctx, w.DB.W, 0, store.ThemeSettings{Selected: "instance:x", Themes: []store.Theme{
+		{Key: "x", Colors: map[string]string{"accent": "url(https://example.com)", "z-index": "#112233"}}}}))
 	want("a database with a bad color", campfire, dracula, "#112233 #131110")
 }
 
@@ -132,14 +127,10 @@ func TestThemeSettingsAreScoped(t *testing.T) {
 	private := store.Theme{Key: "2222222222222222", Name: "Private"}
 	instance := store.ThemeSettings{Selected: "instance:" + shared.Key, Themes: []store.Theme{shared}}
 	requireCode(t, w.SetThemeSettings(w.ctx, w.marta, "instance", instance), CodeForbidden)
-	if err := w.SetThemeSettings(w.ctx, w.admin, "instance", instance); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.SetThemeSettings(w.ctx, w.marta, "personal", store.ThemeSettings{
+	require.NoError(t, w.SetThemeSettings(w.ctx, w.admin, "instance", instance))
+	require.NoError(t, w.SetThemeSettings(w.ctx, w.marta, "personal", store.ThemeSettings{
 		Selected: instance.Selected, Themes: []store.Theme{private},
-	}); err != nil {
-		t.Fatal(err)
-	}
+	}))
 	got, err := w.Themes(w.ctx, w.marta)
 	if err != nil || got.Personal.Selected != instance.Selected || len(got.Personal.Themes) != 1 {
 		t.Fatalf("reader's selection and personal library: %+v, %v", got, err)

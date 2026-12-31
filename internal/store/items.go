@@ -1,10 +1,12 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -35,18 +37,9 @@ var BucketColours = []string{
 	"dusk", "plum", "mauve", "rose", "rust", "sand", "stone", "slate",
 }
 
-func valid(set []string, v string) bool {
-	for _, s := range set {
-		if s == v {
-			return true
-		}
-	}
-	return false
-}
+func ValidIcon(icon string) bool { return slices.Contains(BucketIcons, icon) }
 
-func ValidIcon(icon string) bool { return valid(BucketIcons, icon) }
-
-func ValidColour(colour string) bool { return valid(BucketColours, colour) }
+func ValidColour(colour string) bool { return slices.Contains(BucketColours, colour) }
 
 func Identifier(shortCode string, number int64) string {
 	return shortCode + "-" + strconv.FormatInt(number, 10)
@@ -141,18 +134,20 @@ func scanItem(row scanner) (Item, error) {
 	return it, rowError(err)
 }
 
-func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
-	number, err := NextItemNumber(ctx, q, it.OriginTeamID)
+func CreateItem(ctx context.Context, q Q, it Item) (ItemRef, error) {
+	var code string
+	err := q.QueryRowContext(ctx, `UPDATE teams SET next_number = next_number + 1
+		WHERE id = ? RETURNING short_code, next_number - 1`, it.OriginTeamID).Scan(&code, &it.Number)
 	if err != nil {
-		return Item{}, err
+		return ItemRef{}, rowError(err)
 	}
-	it.Number = number
+	it.Identifier = Identifier(code, it.Number)
 	if it.Rank == "" {
 		if it.Rank, err = RankAtEnd(ctx, q, it.StateID); err != nil {
-			return Item{}, err
+			return ItemRef{}, err
 		}
 	}
-	res, err := q.ExecContext(ctx, `
+	it.ID, err = insertedID(q.ExecContext(ctx, `
 		INSERT INTO items (kind, origin_team_id, number, team_id, title, description,
 		                   reporter_id, assignee_id, priority, icon, color, bucket_id, state_id,
 		                   planned_end, actual_start, actual_end, reject_reason, reject_note,
@@ -161,15 +156,8 @@ func CreateItem(ctx context.Context, q Q, it Item) (Item, error) {
 		it.Kind, it.OriginTeamID, it.Number, it.TeamID, it.Title, it.Description,
 		it.ReporterID, null(it.AssigneeID), it.Priority, null(it.Icon), null(it.Color), null(it.BucketID),
 		it.StateID, null(it.PlannedEnd), null(it.ActualStart), null(it.ActualEnd),
-		null(it.RejectReason), null(it.RejectNote), it.Rank, it.CreatedAt, it.UpdatedAt)
-	if err != nil {
-		return Item{}, err
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return Item{}, err
-	}
-	return ItemByID(ctx, q, id)
+		null(it.RejectReason), null(it.RejectNote), it.Rank, it.CreatedAt, it.UpdatedAt))
+	return it.Ref(), err
 }
 
 func IdentifiersOf(ctx context.Context, q Q, id int64) (item, bucket string, err error) {
@@ -191,8 +179,25 @@ func ItemByID(ctx context.Context, q Q, id int64) (Item, error) {
 }
 
 type ItemRef struct {
-	ID, TeamID int64
-	Kind       string
+	ID, TeamID       int64
+	Kind, Identifier string
+}
+
+func (it *Item) Ref() ItemRef {
+	return ItemRef{ID: it.ID, TeamID: it.TeamID, Kind: it.Kind, Identifier: it.Identifier}
+}
+
+const itemRefQuery = `SELECT i.id, i.team_id, i.kind, ot.short_code || '-' || i.number
+	FROM items i JOIN teams ot ON ot.id = i.origin_team_id`
+
+func scanItemRef(row scanner) (ItemRef, error) {
+	var ref ItemRef
+	err := row.Scan(&ref.ID, &ref.TeamID, &ref.Kind, &ref.Identifier)
+	return ref, rowError(err)
+}
+
+func ItemRefByID(ctx context.Context, q Q, id int64) (ItemRef, error) {
+	return scanItemRef(q.QueryRowContext(ctx, itemRefQuery+` WHERE i.id = ?`, id))
 }
 
 func ItemByIdentifier(ctx context.Context, q Q, identifier string) (ItemRef, error) {
@@ -200,11 +205,8 @@ func ItemByIdentifier(ctx context.Context, q Q, identifier string) (ItemRef, err
 	if !ok {
 		return ItemRef{}, ErrNotFound
 	}
-	var ref ItemRef
-	err := q.QueryRowContext(ctx, `SELECT i.id, i.team_id, i.kind FROM items i
-		JOIN teams ot ON ot.id = i.origin_team_id
-		WHERE ot.short_code_folded = ? AND i.number = ?`, Fold(code), number).Scan(&ref.ID, &ref.TeamID, &ref.Kind)
-	return ref, rowError(err)
+	return scanItemRef(q.QueryRowContext(ctx, itemRefQuery+`
+		WHERE ot.short_code_folded = ? AND i.number = ?`, Fold(code), number))
 }
 
 var ErrConflict = errors.New("the item changed while you were editing it")
@@ -231,28 +233,34 @@ func SetDescription(ctx context.Context, q Q, id int64, description string) erro
 	return exec(ctx, q, `UPDATE items SET description=? WHERE id=?`, description, id)
 }
 
+func EmptyBucket(ctx context.Context, q Q, bucketID, now int64) ([]ItemRef, error) {
+	tickets, err := queryList(ctx, q, scanItemRef, `UPDATE items SET bucket_id = NULL, updated_at = ?, version = version + 1
+		WHERE bucket_id = ?
+		RETURNING id, team_id, kind, (SELECT short_code FROM teams WHERE id = items.origin_team_id) || '-' || number`, now, bucketID)
+	slices.SortFunc(tickets, func(a, b ItemRef) int { return cmp.Compare(b.ID, a.ID) })
+	return tickets, err
+}
+
 func DeleteItem(ctx context.Context, q Q, id int64) error {
 	return exec(ctx, q, `DELETE FROM items WHERE id = ?`, id)
 }
 
 func BucketsTitled(ctx context.Context, q Q, title string) (ids []int64, identifiers []string, err error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT i.id, ot.short_code || '-' || i.number, i.title FROM items i
+		SELECT i.id, ot.short_code || '-' || i.number FROM items i
 		JOIN teams ot ON ot.id = i.origin_team_id
-		WHERE i.kind = 'bucket'`)
+		WHERE i.kind = 'bucket' AND campfire_fold(i.title) = ?`, Fold(title))
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var identifier, found string
-		if err := rows.Scan(&id, &identifier, &found); err != nil {
+		var identifier string
+		if err := rows.Scan(&id, &identifier); err != nil {
 			return nil, nil, err
 		}
-		if Fold(found) == Fold(title) {
-			ids, identifiers = append(ids, id), append(identifiers, identifier)
-		}
+		ids, identifiers = append(ids, id), append(identifiers, identifier)
 	}
 	return ids, identifiers, rows.Err()
 }
@@ -457,7 +465,7 @@ func (f ItemFilter) where() (string, []any) {
 	}
 	if f.Text != "" {
 		w = append(w, suggestionScore+" > 0")
-		args = append(args, f.Text)
+		args = append(args, foldText(f.Text))
 	}
 	if f.Where != "" {
 		w = append(w, f.Where)

@@ -2,10 +2,10 @@ package core
 
 import (
 	"io"
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -15,20 +15,14 @@ func TestDeletingABucketKeepsItsTickets(t *testing.T) {
 	kept := w.bucket(w.sol, w.marta, "Release 2.0")
 	in := func(team *store.Team, a Actor, title string, bucket *Item) *Item {
 		t.Helper()
-		it, err := w.CreateItem(w.ctx, a, NewItem{Kind: store.KindTicket, TeamID: team.ID,
-			Title: title, BucketID: bucket.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
+		it := w.mustItem(w.CreateItem(w.ctx, a, NewItem{Kind: store.KindTicket, TeamID: team.ID,
+			Title: title, BucketID: bucket.ID}))
 		return it
 	}
 	ours := in(w.sol, w.marta, "ours", doomed)
 	theirs := in(w.ter, w.sam, "theirs", doomed)
 	done := in(w.sol, w.marta, "done", doomed)
-	done, err := w.MoveItem(w.ctx, w.marta, done.ID, w.state(w.sol, store.RoleFinal).ID, "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	done = w.mustItem(w.MoveItem(w.ctx, w.marta, done.ID, w.state(w.sol, store.RoleFinal).ID, "", ""))
 	elsewhere := in(w.sol, w.marta, "elsewhere", kept)
 
 	if items, teams, err := w.ItemImpact(w.ctx, w.admin, doomed.ID); err != nil || items != 3 || teams != 2 {
@@ -36,17 +30,15 @@ func TestDeletingABucketKeepsItsTickets(t *testing.T) {
 	}
 	requireCode(t, w.DeleteItem(w.ctx, w.marta, doomed.ID), CodeForbidden)
 	w.events = nil
-	if err := w.DeleteItem(w.ctx, w.admin, doomed.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.DeleteItem(w.ctx, w.admin, doomed.ID))
 
-	_, err = w.GetItem(w.ctx, w.admin, doomed.ID)
+	_, err := w.GetItem(w.ctx, w.admin, doomed.ID)
 	requireCode(t, err, CodeNotFound)
-	for _, before := range []*Item{ours, theirs, done} {
-		after, err := w.GetItem(w.ctx, w.marta, before.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
+	if len(w.events) != 4 || w.events[3].Kind != store.EvItemDeleted {
+		t.Fatalf("bucket deletion events: %+v", w.events)
+	}
+	for i, before := range []*Item{done, theirs, ours} {
+		after := w.mustItem(w.GetItem(w.ctx, w.marta, before.ID))
 		if after.BucketID != 0 || after.BucketIdentifier != "" {
 			t.Fatalf("%s is still in bucket %d", after.Identifier, after.BucketID)
 		}
@@ -57,16 +49,16 @@ func TestDeletingABucketKeepsItsTickets(t *testing.T) {
 			t.Fatalf("%s went from version %d to %d", after.Identifier, before.Version, after.Version)
 		}
 		page, err := w.Log(w.ctx, w.marta, store.EventFilter{ItemID: before.ID}, 0, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		e := page.Events[0]
 		if e.Field != "bucket" || e.OldValue != doomed.Identifier+" Release 1.0" || e.NewValue != "0" ||
 			e.ActorID != w.admin.UserID || e.TeamID != before.TeamID {
 			t.Fatalf("%s recorded %+v", before.Identifier, e)
 		}
-		if !slices.ContainsFunc(w.events, func(e store.Event) bool { return e.ItemIdentifier == before.Identifier }) {
-			t.Fatalf("nobody was told that %s changed", before.Identifier)
+		n := w.events[i]
+		if n.Kind != store.EvItemUpdated || n.ItemIdentifier != before.Identifier || n.TeamID != before.TeamID ||
+			n.BucketIdentifier != "" || n.Seq != e.Seq {
+			t.Fatalf("notification for %s: %+v", before.Identifier, n)
 		}
 	}
 	if after, err := w.GetItem(w.ctx, w.marta, elsewhere.ID); err != nil || after.BucketID != kept.ID ||
@@ -84,18 +76,11 @@ func TestDeletingAnItemRemovesItsRelations(t *testing.T) {
 		from, to *Item
 		kind     string
 	}{{doomed, blocked, store.RelBlocks}, {source, doomed, store.RelFollowsUp}, {source, blocked, store.RelRelatesTo}} {
-		if _, err := w.AddRelation(w.ctx, w.admin, r.from.ID, r.to.ID, r.kind); err != nil {
-			t.Fatal(err)
-		}
+		w.mustItem(w.AddRelation(w.ctx, w.admin, r.from.ID, r.to.ID, r.kind))
 	}
-	if err := w.DeleteItem(w.ctx, w.admin, doomed.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.DeleteItem(w.ctx, w.admin, doomed.ID))
 	for it, other := range map[*Item]*Item{blocked: source, source: blocked} {
-		after, err := w.GetItem(w.ctx, w.marta, it.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		after := w.mustItem(w.GetItem(w.ctx, w.marta, it.ID))
 		if len(after.Relations) != 1 || after.Relations[0].ItemID != other.ID {
 			t.Fatalf("%s relations %+v", after.Identifier, after.Relations)
 		}
@@ -105,26 +90,15 @@ func TestDeletingAnItemRemovesItsRelations(t *testing.T) {
 func TestDeletingAnItemKeepsItsFilesForOtherItems(t *testing.T) {
 	w := newWorld(t)
 	edit := &MediaEdit{Uploads: []Upload{{Key: "/pending/1", Name: "demo.png"}}}
-	owner, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-		Title: "owner", Description: "![demo](/pending/1)", Media: edit})
-	if err != nil {
-		t.Fatal(err)
-	}
+	owner := w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+		Title: "owner", Description: "![demo](/pending/1)", Media: edit}))
 	data := "\x89PNG\r\n\x1a\ndemo"
-	if err := w.UploadMedia(w.ctx, w.marta, edit.Uploads[0].ID, strings.NewReader(data), 1<<20, 0); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
-		Title: "other", Description: owner.Description}); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.DeleteItem(w.ctx, w.admin, owner.ID); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, w.UploadMedia(w.ctx, w.marta, edit.Uploads[0].ID, strings.NewReader(data), 1<<20, 0))
+	w.mustItem(w.CreateItem(w.ctx, w.marta, NewItem{Kind: store.KindTicket, TeamID: w.sol.ID,
+		Title: "other", Description: owner.Description}))
+	require.NoError(t, w.DeleteItem(w.ctx, w.admin, owner.ID))
 	media, err := w.ReadMedia(w.ctx, w.marta, owner.Identifier, "demo.png")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if got, err := io.ReadAll(media.Reader); err != nil || string(got) != data {
 		t.Fatalf("read %q, %v", got, err)
 	}

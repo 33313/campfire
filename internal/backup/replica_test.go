@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -22,32 +23,20 @@ func TestReplicaRestoresToAMoment(t *testing.T) {
 	}
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "100%20 #1?")
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.Mkdir(dir, 0o700))
 	path, replica := filepath.Join(dir, "campfire.db"), filepath.Join(dir, "replica")
 	db, err := store.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
-	if _, err := db.W.Exec(`CREATE TABLE t (n INTEGER, pad BLOB)`); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, db.W, `CREATE TABLE t (n INTEGER, pad BLOB)`)
 	stop, err := Replicate(ctx, path, replica, time.Hour, 24*time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	batch := func(from int) {
 		for n := from; n < from+3000; n++ {
-			if _, err := db.W.Exec(`INSERT INTO t VALUES (?, randomblob(4000))`, n); err != nil {
-				t.Fatal(err)
-			}
+			require.Exec(t, db.W, `INSERT INTO t VALUES (?, randomblob(4000))`, n)
 		}
-		if _, err := db.W.Exec(`PRAGMA wal_checkpoint(PASSIVE)`); err != nil {
-			t.Fatal(err)
-		}
+		require.Exec(t, db.W, `PRAGMA wal_checkpoint(PASSIVE)`)
 	}
 	replicated := func() time.Time {
 		t.Helper()
@@ -68,26 +57,18 @@ func TestReplicaRestoresToAMoment(t *testing.T) {
 	time.Sleep(time.Second)
 	batch(3000)
 	replicated()
-	if err := stop(ctx); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, stop(ctx))
 
 	for _, tc := range []struct {
 		at   time.Time
 		want int
 	}{{between, 3000}, {time.Time{}, 6000}} {
 		target := filepath.Join(dir, fmt.Sprintf("restored-%d.db", tc.want))
-		if err := RestoreAt(ctx, replica, tc.at, target); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, RestoreAt(ctx, replica, tc.at, target))
 		got, err := sql.Open("sqlite", store.FileURI(target, "mode=ro"))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var rows, last int
-		if err := got.QueryRow(`SELECT count(*), max(n) FROM t`).Scan(&rows, &last); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, got.QueryRow(`SELECT count(*), max(n) FROM t`).Scan(&rows, &last))
 		got.Close()
 		if rows != tc.want || last != tc.want-1 {
 			t.Errorf("restored to %v: %d rows up to %d, want %d", tc.at, rows, last, tc.want)

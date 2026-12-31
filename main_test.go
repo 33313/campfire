@@ -14,6 +14,7 @@ import (
 	"github.com/33313/campfire/internal/backup"
 	"github.com/33313/campfire/internal/config"
 	"github.com/33313/campfire/internal/core"
+	"github.com/33313/campfire/internal/require"
 	"github.com/33313/campfire/internal/store"
 )
 
@@ -38,9 +39,7 @@ func TestSubcommandIsReadOnEitherSideOfTheFlags(t *testing.T) {
 
 func TestVersionNeedsNoConfiguration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campfire.json")
-	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
 	for _, args := range [][]string{
 		{"version", "-config", path},
 		{"-config", path, "version"},
@@ -90,16 +89,12 @@ func TestDataDirectoryWithURICharacters(t *testing.T) {
 	}
 	parent := t.TempDir()
 	dir := filepath.Join(parent, name)
-	if err := run([]string{"snapshot", "-data", dir}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"snapshot", "-data", dir}))
 	snaps, err := backup.List(filepath.Join(dir, "snapshots"))
 	if err != nil || len(snaps) != 1 {
 		t.Fatalf("snapshots: %v %v", snaps, err)
 	}
-	if err := run([]string{"restore", snaps[0].Path, "-data", dir}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"restore", snaps[0].Path, "-data", dir}))
 	if _, err := os.Stat(filepath.Join(dir, "campfire.db")); err != nil {
 		t.Fatal(err)
 	}
@@ -108,9 +103,7 @@ func TestDataDirectoryWithURICharacters(t *testing.T) {
 	}
 
 	misplaced := filepath.Join(parent, "50%20 a")
-	if err := os.Rename(filepath.Join(dir, "campfire.db"), misplaced); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.Rename(filepath.Join(dir, "campfire.db"), misplaced))
 	if err := run([]string{"check", "-data", dir}); err == nil || !strings.Contains(err.Error(), "move "+misplaced) {
 		t.Fatalf("a database left by an earlier version gave %v", err)
 	}
@@ -118,13 +111,9 @@ func TestDataDirectoryWithURICharacters(t *testing.T) {
 
 func TestDataDirectoryHoldsEverything(t *testing.T) {
 	dir := t.TempDir()
-	if err := run([]string{"init", "-data", dir}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"init", "-data", dir}))
 	cfg, err := config.Load(filepath.Join(dir, "campfire.json"), "elsewhere")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if cfg.Database != filepath.Join(dir, "campfire.db") || cfg.Snapshots.Dir != filepath.Join(dir, "snapshots") {
 		t.Fatalf("init in %s wrote database %s, snapshots %s", dir, cfg.Database, cfg.Snapshots.Dir)
 	}
@@ -135,46 +124,32 @@ func TestMovingTheDataDirectory(t *testing.T) {
 	configPath := filepath.Join(old, "campfire.json")
 	cfg := config.Default(old)
 	db, err := store.Open(cfg.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if _, err := core.New(db).Bootstrap(context.Background(), "root", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
 	png := "\x89PNG\r\n\x1a\n"
 	image, err := core.New(db).UploadImage(t.Context(), core.Actor{UserID: 1, IsAdmin: true}, strings.NewReader(png), 1024)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	snap, err := backup.Take(context.Background(), db, cfg.Snapshots.Dir)
 	db.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	for dir, why := range map[string]string{"relative": "full path", old: "already there"} {
 		if err := checkMoveTarget(cfg, configPath, dir); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("moving to %s: got %v, want %q", dir, err, why)
 		}
 	}
-	if err := checkMoveTarget(cfg, configPath, to); err != nil {
-		t.Fatal(err)
-	}
-	if err := moveData(cfg, configPath, to); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, checkMoveTarget(cfg, configPath, to))
+	require.NoError(t, moveData(cfg, configPath, to))
 
 	moved, err := config.Load(configPath, old)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if moved.Database != filepath.Join(to, "campfire.db") || moved.Snapshots.Dir != filepath.Join(to, "snapshots") {
 		t.Fatalf("the configuration points at %s and %s", moved.Database, moved.Snapshots.Dir)
 	}
 	db, err = store.Open(moved.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	needs, err := core.New(db).NeedsBootstrap(context.Background())
 	var data []byte
 	if err := db.R.QueryRow(`SELECT data FROM media_chunks WHERE media_id=?`, image).Scan(&data); err != nil || string(data) != png {
@@ -202,9 +177,7 @@ func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 	snaps := filepath.Join(dir, "snapshots")
 	cfg := filepath.Join(dir, "campfire.json")
 	body := fmt.Sprintf(`{"database":%q,"snapshots":{"enabled":true,"dir":%q,"keep":3}}`, dbPath, snaps)
-	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(cfg, []byte(body), 0o600))
 
 	ctx := context.Background()
 	var admin core.Actor
@@ -212,9 +185,7 @@ func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 	withService := func(fn func(*core.Service)) {
 		t.Helper()
 		db, err := store.Open(dbPath)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer db.Close()
 		fn(core.New(db))
 	}
@@ -228,38 +199,26 @@ func TestSnapshotRestoreAndCheckFromTheCommandLine(t *testing.T) {
 	}
 	withService(func(svc *core.Service) {
 		u, err := svc.Bootstrap(ctx, "root", "correct horse battery")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		admin = core.Actor{UserID: u.ID, Username: u.Username, IsAdmin: true}
 		team, err := svc.CreateTeam(ctx, admin, "Solstice", "SOL")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		teamID = team.ID
 	})
 
 	create("before the snapshot")
-	if err := run([]string{"-config", cfg, "snapshot"}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"-config", cfg, "snapshot"}))
 	taken, err := backup.List(snaps)
 	if err != nil || len(taken) != 1 {
 		t.Fatalf("snapshots: %v, %v", taken, err)
 	}
 	create("after the snapshot")
 
-	if err := run([]string{"-config", cfg, "restore", filepath.Base(taken[0].Path)}); err != nil {
-		t.Fatal(err)
-	}
-	if err := run([]string{"-config", cfg, "check"}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"-config", cfg, "restore", filepath.Base(taken[0].Path)}))
+	require.NoError(t, run([]string{"-config", cfg, "check"}))
 	withService(func(svc *core.Service) {
 		page, err := svc.ListItems(ctx, admin, core.Filter{}, "", 50)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if len(page.Items) != 1 || page.Items[0].Title != "before the snapshot" {
 			t.Fatalf("restored %+v, want only what the snapshot held", page.Items)
 		}
@@ -276,9 +235,7 @@ func TestResetAccountWhileTheDatabaseIsOpen(t *testing.T) {
 	}
 
 	db, err := store.Open(filepath.Join(dir, "campfire.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	svc, ctx := core.New(db), context.Background()
 	if _, err := svc.Bootstrap(ctx, "root", "correct horse battery"); err != nil {
@@ -293,28 +250,20 @@ func TestResetAccountWhileTheDatabaseIsOpen(t *testing.T) {
 	}
 	stdout := os.Stdout
 	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	os.Stdout = w
 	err = run([]string{"reset-account", "-data", dir, "root"})
 	os.Stdout = stdout
 	w.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	printed, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	password, ended := strings.CutSuffix(string(printed), "\n")
 	if res, err := svc.SignIn(ctx, "root", password, ""); err != nil || res.Token == "" || !ended {
 		t.Fatalf("signing in with what was printed, %q: %+v, %v", printed, res, err)
 	}
 
-	if _, err := db.W.Exec(fmt.Sprintf("PRAGMA user_version = %d", store.Version()-1)); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, db.W, fmt.Sprintf("PRAGMA user_version = %d", store.Version()-1))
 	if err := run([]string{"reset-account", "-data", dir, "root"}); err == nil || !strings.Contains(err.Error(), "older version") {
 		t.Fatalf("with a database that needs migrating: %v", err)
 	}
@@ -326,19 +275,13 @@ func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {
 	snaps := filepath.Join(dir, "snapshots")
 	cfg := filepath.Join(dir, "campfire.json")
 	body := fmt.Sprintf(`{"database":%q,"snapshots":{"enabled":true,"dir":%q,"keep":3}}`, dbPath, snaps)
-	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(cfg, []byte(body), 0o600))
 	setVersion := func(v int) {
 		t.Helper()
 		db, err := store.OpenMigrating(dbPath, func(*store.DB, int) error { return nil })
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer db.Close()
-		if _, err := db.W.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v)); err != nil {
-			t.Fatal(err)
-		}
+		require.Exec(t, db.W, fmt.Sprintf(`PRAGMA user_version = %d`, v))
 	}
 	taken := func() []string {
 		t.Helper()
@@ -347,29 +290,21 @@ func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {
 	}
 
 	v1, err := os.ReadFile("internal/store/testdata/v1.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	oldDB, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if _, err := oldDB.Exec(string(v1)); err != nil {
 		oldDB.Close()
 		t.Fatal(err)
 	}
 	oldDB.Close()
-	if err := run([]string{"-config", cfg, "check"}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"-config", cfg, "check"}))
 	if v, _ := store.FileVersion(dbPath); v != store.Version() || len(taken()) != 1 {
 		t.Fatalf("after opening: version %d, snapshots %v", v, taken())
 	}
 	snap := taken()[0]
 	older := filepath.Join(dir, "older.db")
-	if err := backup.Restore(snap, older); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, backup.Restore(snap, older))
 	if v, _ := store.FileVersion(older); v != 0 {
 		t.Fatalf("the snapshot restored at version %d, want the older 0", v)
 	}
@@ -379,9 +314,7 @@ func TestSnapshotBeforeMigrationIsTheWayBack(t *testing.T) {
 		t.Fatalf("a newer file was not refused with the way back: %v", err)
 	}
 
-	if err := run([]string{"-config", cfg, "restore", snap}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, run([]string{"-config", cfg, "restore", snap}))
 	if v, _ := store.FileVersion(dbPath); v != store.Version() || len(taken()) != 2 {
 		t.Fatalf("after restoring: version %d, snapshots %v", v, taken())
 	}
@@ -409,27 +342,17 @@ func TestPartialSnapshotsKeepLastCompleteBackup(t *testing.T) {
 	cfg := config.Default(t.TempDir())
 	cfg.Snapshots.Keep = 1
 	db, err := store.Open(cfg.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	svc := core.New(db)
 	user, err := svc.Bootstrap(t.Context(), "root", "correct horse battery")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	complete, err := takeSnapshot(t.Context(), cfg, db)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	data := "\x89PNG\r\n\x1a\n"
 	id, err := svc.UploadImage(t.Context(), core.Actor{UserID: user.ID}, strings.NewReader(data), 1024)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.W.Exec("UPDATE media_chunks SET data=zeroblob(length(data)) WHERE media_id=?", id); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.Exec(t, db.W, "UPDATE media_chunks SET data=zeroblob(length(data)) WHERE media_id=?", id)
 	for range 3 {
 		partial, err := takeSnapshot(t.Context(), cfg, db)
 		if err == nil || len(partial.Missing) != 1 || partial.Missing[0] != id {
@@ -440,13 +363,9 @@ func TestPartialSnapshotsKeepLastCompleteBackup(t *testing.T) {
 			t.Fatalf("retention during failure: %+v %v", snaps, err)
 		}
 	}
-	if _, err := db.W.Exec("UPDATE media_chunks SET data=? WHERE media_id=?", []byte(data), id); err != nil {
-		t.Fatal(err)
-	}
+	require.Exec(t, db.W, "UPDATE media_chunks SET data=? WHERE media_id=?", []byte(data), id)
 	next, err := takeSnapshot(t.Context(), cfg, db)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	snaps, err := backup.List(cfg.Snapshots.Dir)
 	if err != nil || len(snaps) != 1 || snaps[0].Path != next.Path {
 		t.Fatalf("retention after repair: %+v %v", snaps, err)
@@ -457,28 +376,18 @@ func TestBrowserRestorePreservesCurrentDatabaseAndExpiresAccess(t *testing.T) {
 	ctx := t.Context()
 	cfg := config.Default(t.TempDir())
 	db, err := store.Open(cfg.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	svc := core.New(db)
 	user, err := svc.Bootstrap(ctx, "root", "correct horse battery")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	login, err := svc.SignIn(ctx, user.Username, "correct horse battery", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	actor := core.Actor{UserID: user.ID, Username: user.Username, IsAdmin: true}
 	token, err := svc.IssueAgentToken(ctx, actor, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	snap, err := takeSnapshot(ctx, cfg, db)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if _, err := svc.CreateTeam(ctx, actor, "After", "AF"); err != nil {
 		t.Fatal(err)
 	}
@@ -486,24 +395,16 @@ func TestBrowserRestorePreservesCurrentDatabaseAndExpiresAccess(t *testing.T) {
 		t.Fatal("accepted a different set of missing files")
 	}
 	install, err := prepareRestore(ctx, cfg, actor, snap.Path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := install(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	require.NoError(t, install())
 	old, err := filepath.Glob(cfg.Database + ".replaced-*")
 	if err != nil || len(old) != 1 {
 		t.Fatalf("saved database: %v %v", old, err)
 	}
 	for path, want := range map[string]int{cfg.Database: 0, old[0]: 1} {
 		restored, err := store.Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		defer restored.Close()
 		var teams int
 		if err := restored.R.QueryRow("SELECT count(*) FROM teams").Scan(&teams); err != nil || teams != want {
