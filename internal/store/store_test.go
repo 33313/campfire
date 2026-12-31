@@ -172,25 +172,33 @@ func TestEveryPastVersionMigrates(t *testing.T) {
 	}
 }
 
-func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
+func migrateFixture(t *testing.T, statements ...string) *DB {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "campfire.db")
 	old, err := sql.Open("sqlite", dsn(path, false))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{schemaAt(t, 3), migrations[3], `PRAGMA user_version = 4`,
-		`INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, title) VALUES (1, 'hex', 'work', 'rose slate', 'Worldchan')`} {
+	for _, q := range statements {
 		if _, err := old.Exec(q); err != nil {
+			old.Close()
 			t.Fatal(err)
 		}
 	}
-	old.Close()
-
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
 	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
+	db := migrateFixture(t, schemaAt(t, 3), migrations[3], `PRAGMA user_version = 4`,
+		`INSERT INTO appearance (id, colour_mode, hidden_groups, hidden_colours, title) VALUES (1, 'hex', 'work', 'rose slate', 'Worldchan')`)
 	if shape(t, db) != shape(t, Testing(t)) {
 		t.Fatal("the migrated file's schema is not a new file's")
 	}
@@ -201,25 +209,9 @@ func TestTheEarlyTabBuildsFileMigrates(t *testing.T) {
 }
 
 func TestMigrationKeepsEmailAddressesAsContacts(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "campfire.db")
-	old, err := sql.Open("sqlite", dsn(path, false))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{schemaAt(t, 12), `PRAGMA user_version = 12`,
+	db := migrateFixture(t, schemaAt(t, 12), `PRAGMA user_version = 12`,
 		`INSERT INTO users (id, username, username_folded, password_hash, email, email_folded, created_at)
-		 VALUES (1, 'marta', 'marta', 'x', 'Marta@example.invalid', 'marta@example.invalid', 1), (2, 'sam', 'sam', 'x', NULL, NULL, 1)`} {
-		if _, err := old.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	old.Close()
-
-	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+		 VALUES (1, 'marta', 'marta', 'x', 'Marta@example.invalid', 'marta@example.invalid', 1), (2, 'sam', 'sam', 'x', NULL, NULL, 1)`)
 	for id, want := range map[int64]string{1: "Marta@example.invalid", 2: ""} {
 		u, err := UserByID(t.Context(), db.R, id)
 		if err != nil || u.Contact != want {
@@ -229,25 +221,9 @@ func TestMigrationKeepsEmailAddressesAsContacts(t *testing.T) {
 }
 
 func TestMigrationTakesTheLastLoginFromTheNewestSession(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "campfire.db")
-	old, err := sql.Open("sqlite", dsn(path, false))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{schemaAt(t, 5), `PRAGMA user_version = 5`,
+	db := migrateFixture(t, schemaAt(t, 5), `PRAGMA user_version = 5`,
 		`INSERT INTO users (id, username, username_folded, password_hash, created_at) VALUES (1, 'marta', 'marta', 'x', 1), (2, 'sam', 'sam', 'x', 1)`,
-		`INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ('a', 1, 100, 900, 9999), ('b', 1, 200, 300, 9999)`} {
-		if _, err := old.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	old.Close()
-
-	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+		`INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ('a', 1, 100, 900, 9999), ('b', 1, 200, 300, 9999)`)
 	for id, want := range map[int64]int64{1: 200, 2: 0} {
 		u, err := UserByID(t.Context(), db.R, id)
 		if err != nil {
@@ -324,7 +300,7 @@ func TestMigrationShortensRanksInTheSameOrder(t *testing.T) {
 	}
 	defer db.Close()
 	for state, want := range before {
-		filter := ItemFilter{StateIDs: []int64{state}}
+		filter := ItemFilter{StateID: &state}
 		var got []int64
 		for cursor := ""; ; {
 			items, next, err := ListItems(t.Context(), db.R, filter, cursor, 200)
@@ -351,30 +327,14 @@ func TestMigrationShortensRanksInTheSameOrder(t *testing.T) {
 }
 
 func TestMigrationShowsADoubledRelationOnce(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "campfire.db")
-	old, err := sql.Open("sqlite", dsn(path, false))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{schemaAt(t, 11), `PRAGMA user_version = 11`,
+	db := migrateFixture(t, schemaAt(t, 11), `PRAGMA user_version = 11`,
 		`INSERT INTO users (id, username, username_folded, password_hash, created_at) VALUES (1, 'marta', 'marta', 'x', 1)`,
 		`INSERT INTO teams (id, name, name_folded, short_code, short_code_folded, created_at) VALUES (1, 'Solstice', 'solstice', 'SOL', 'sol', 1)`,
 		`INSERT INTO work_states (id, team_id, name, name_folded, role, position, created_at) VALUES (1, 1, 'Backlog', 'backlog', 'default', 1, 1)`,
 		`INSERT INTO items (id, kind, origin_team_id, number, team_id, title, reporter_id, state_id, rank, created_at, updated_at)
 			VALUES (1, 'ticket', 1, 1, 1, 'a', 1, 1, 'A', 1, 1), (2, 'ticket', 1, 2, 1, 'b', 1, 1, 'B', 1, 1)`,
 		`INSERT INTO relations (id, from_item_id, to_item_id, kind, created_by, created_at)
-			VALUES (1, 2, 1, 'relates_to', 1, 1), (2, 1, 2, 'relates_to', 1, 2), (3, 1, 2, 'blocks', 1, 3), (4, 2, 1, 'blocks', 1, 4)`} {
-		if _, err := old.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	old.Close()
-
-	db, err := OpenMigrating(path, func(*DB, int) error { return nil })
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+			VALUES (1, 2, 1, 'relates_to', 1, 1), (2, 1, 2, 'relates_to', 1, 2), (3, 1, 2, 'blocks', 1, 3), (4, 2, 1, 'blocks', 1, 4)`)
 	left, err := idsOf(t.Context(), db.R, `SELECT id FROM relations ORDER BY id`)
 	if err != nil || !slices.Equal(left, []int64{1, 3, 4}) {
 		t.Fatalf("relations %v are left, want 1, 3 and 4: %v", left, err)

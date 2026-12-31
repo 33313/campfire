@@ -26,6 +26,7 @@ func (s *Server) getMedium(w http.ResponseWriter, r *http.Request, a core.Actor)
 }
 
 func (s *Server) gallery(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	q := queryFrom(r)
 	var id int64
 	if r.PathValue("id") != "" {
 		var err error
@@ -34,7 +35,7 @@ func (s *Server) gallery(w http.ResponseWriter, r *http.Request, a core.Actor) (
 			return nil, err
 		}
 	}
-	return s.svc.Gallery(r.Context(), a, id, queryInt(r, "after"), queryBool(r, "countOnly"))
+	return s.svc.Gallery(r.Context(), a, id, q.number("after"), q.flag("countOnly"))
 }
 
 func (s *Server) reserveMedium(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Name, Key string }) (any, error) {
@@ -44,7 +45,7 @@ func (s *Server) reserveMedium(w http.ResponseWriter, r *http.Request, a core.Ac
 
 func (s *Server) uploadMedium(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
 	upload := s.svc.UploadMedia
-	if queryBool(r, "replace") {
+	if queryFrom(r).flag("replace") {
 		upload = s.svc.ReplaceMedia
 	}
 	err := upload(r.Context(), a, id, r.Body, s.MaxImage, s.MaxVideo)
@@ -90,18 +91,12 @@ func (s *Server) uploadError(ctx context.Context, err error, a core.Actor, id in
 }
 
 func (s *Server) listUploadErrors(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	s.uploadErrors.Lock()
 	defer s.uploadErrors.Unlock()
 	return slices.Clone(s.uploadErrors.recent), nil
 }
 
 func (s *Server) dismissUploadError(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	id, err := pathID(r, "id")
 	if err != nil {
 		return nil, err

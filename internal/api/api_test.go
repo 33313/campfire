@@ -1,9 +1,7 @@
 package api
 
 import (
-	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,11 +9,11 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	openapi "github.com/33313/campfire/api"
 	"github.com/33313/campfire/internal/core"
@@ -29,12 +27,26 @@ type client struct {
 	http *http.Client
 }
 
-func newTestServer(t *testing.T) (*client, *core.Service, *Server) {
+func signedInAdmin(t *testing.T) (*client, *Server) {
+	t.Helper()
+	c, s := newTestServer(t)
+	c.bootstrap()
+	return c, s
+}
+
+func (c *client) bootstrap() {
+	c.t.Helper()
+	root := map[string]string{"username": "root", "password": "correct horse battery"}
+	c.must("POST", "/api/instance/bootstrap", root)
+	c.must("POST", "/api/auth/signin", root)
+}
+
+func newTestServer(t *testing.T) (*client, *Server) {
 	t.Helper()
 	return testServer(t, func(h http.Handler) http.Handler { return h })
 }
 
-func testServer(t *testing.T, wrap func(http.Handler) http.Handler) (*client, *core.Service, *Server) {
+func testServer(t *testing.T, wrap func(http.Handler) http.Handler) (*client, *Server) {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "campfire.db"))
 	if err != nil {
@@ -53,7 +65,7 @@ func testServer(t *testing.T, wrap func(http.Handler) http.Handler) (*client, *c
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &client{t: t, base: srv.URL, http: &http.Client{Jar: jar}}, svc, api
+	return &client{t: t, base: srv.URL, http: &http.Client{Jar: jar}}, api
 }
 
 func (c *client) do(method, path string, body any) (int, map[string]any) {
@@ -70,11 +82,16 @@ func (c *client) do(method, path string, body any) (int, map[string]any) {
 
 func (c *client) send(method, path string, body []byte) (int, map[string]any) {
 	c.t.Helper()
+	return c.sendContent(method, path, "application/json", body)
+}
+
+func (c *client) sendContent(method, path, contentType string, body []byte) (int, map[string]any) {
+	c.t.Helper()
 	req, err := http.NewRequest(method, c.base+path, bytes.NewReader(body))
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	res, err := c.http.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
@@ -110,7 +127,7 @@ func id(v any) int64 {
 }
 
 func TestEndToEndOverHTTP(t *testing.T) {
-	c, _, _ := newTestServer(t)
+	c, _ := newTestServer(t)
 
 	inst := c.must("GET", "/api/instance", nil)
 	if inst["needsBootstrap"] != true {
@@ -217,10 +234,7 @@ func TestEndToEndOverHTTP(t *testing.T) {
 }
 
 func TestListsLeaveOutDescriptions(t *testing.T) {
-	c, _, _ := newTestServer(t)
-	account := map[string]string{"username": "root", "password": "correct horse battery"}
-	c.must("POST", "/api/instance/bootstrap", account)
-	c.must("POST", "/api/auth/signin", account)
+	c, _ := signedInAdmin(t)
 	team := id(c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})["id"])
 	create := func(fields map[string]any) int64 {
 		fields["teamId"], fields["description"] = team, "Bleed the radiators first."
@@ -253,7 +267,7 @@ func TestListsLeaveOutDescriptions(t *testing.T) {
 }
 
 func TestCrossOriginWritesAreRefused(t *testing.T) {
-	c, _, _ := newTestServer(t)
+	c, _ := newTestServer(t)
 	req, _ := http.NewRequest("POST", c.base+"/api/instance/bootstrap",
 		strings.NewReader(`{"username":"root","password":"correct horse battery"}`))
 	req.Header.Set("Origin", "https://elsewhere.example")
@@ -268,7 +282,7 @@ func TestCrossOriginWritesAreRefused(t *testing.T) {
 }
 
 func TestSignInDoesNotEchoTheToken(t *testing.T) {
-	c, _, _ := newTestServer(t)
+	c, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
 		"username": "root", "password": "correct horse battery"})
 	out := c.must("POST", "/api/auth/signin", map[string]string{
@@ -279,7 +293,7 @@ func TestSignInDoesNotEchoTheToken(t *testing.T) {
 }
 
 func TestAKnownBrowserSignsInDuringAnAttack(t *testing.T) {
-	c, _, _ := newTestServer(t)
+	c, _ := newTestServer(t)
 	root := map[string]string{"username": "root", "password": "correct horse battery"}
 	c.must("POST", "/api/instance/bootstrap", root)
 	c.must("POST", "/api/auth/signin", root)
@@ -305,7 +319,7 @@ func TestAKnownBrowserSignsInDuringAnAttack(t *testing.T) {
 }
 
 func TestAResetLinkReplacesTheSessionInTheBrowser(t *testing.T) {
-	c, svc, _ := newTestServer(t)
+	c, server := newTestServer(t)
 	account := func(name string) map[string]string {
 		return map[string]string{"username": name, "password": "correct horse battery"}
 	}
@@ -327,7 +341,7 @@ func TestAResetLinkReplacesTheSessionInTheBrowser(t *testing.T) {
 	if user["username"] != "marta" {
 		t.Fatalf("the browser is signed in as %v, want marta", user["username"])
 	}
-	if a, err := svc.ResolveSession(t.Context(), earlier); err != nil || a.UserID != 0 {
+	if a, err := server.svc.ResolveSession(t.Context(), earlier); err != nil || a.UserID != 0 {
 		t.Fatalf("the session the browser had before is still open: %+v, %v", a, err)
 	}
 	if code, _ := c.do("POST", "/api/auth/link", map[string]string{"token": link}); code != http.StatusNotFound {
@@ -336,11 +350,7 @@ func TestAResetLinkReplacesTheSessionInTheBrowser(t *testing.T) {
 }
 
 func TestAnAccessTokenDoesWhatAgentsCanAndNothingElse(t *testing.T) {
-	c, svc, server := newTestServer(t)
-	c.must("POST", "/api/instance/bootstrap", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{
-		"username": "root", "password": "correct horse battery"})
+	c, server := signedInAdmin(t)
 	team := id(c.must("POST", "/api/teams", map[string]string{"name": "Solar", "shortCode": "SOL"})["id"])
 	issued := c.must("POST", "/api/agent-tokens", map[string]string{"name": "nightly"})
 	tokenID := id(issued["meta"].(map[string]any)["id"])
@@ -365,7 +375,7 @@ func TestAnAccessTokenDoesWhatAgentsCanAndNothingElse(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("creating a ticket with a token: %d %s", code, made)
 	}
-	page, err := svc.Log(t.Context(), core.Actor{UserID: 1, IsAdmin: true}, store.EventFilter{AgentOnly: true}, 0, 10)
+	page, err := server.svc.Log(t.Context(), core.Actor{UserID: 1, IsAdmin: true}, store.EventFilter{AgentOnly: true}, 0, 10)
 	if err != nil || len(page.Events) == 0 || page.Events[0].AgentTokenID != tokenID || page.Events[0].ActorID != 1 {
 		t.Fatalf("the log has %+v, %v", page, err)
 	}
@@ -399,156 +409,55 @@ func TestAnAccessTokenDoesWhatAgentsCanAndNothingElse(t *testing.T) {
 }
 
 func TestStreamPushesThinNotifications(t *testing.T) {
-	c, _, srv := newTestServer(t)
-	c.must("POST", "/api/instance/bootstrap", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
-
-	req, _ := http.NewRequest("GET", c.base+"/api/stream", nil)
-	for _, ck := range c.http.Jar.Cookies(mustURL(t, c.base)) {
-		req.AddCookie(ck)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	res, err := c.http.Do(req.WithContext(ctx))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer res.Body.Close()
-	if got := res.Header.Get("Content-Type"); got != "text/event-stream" {
-		t.Fatalf("stream content type %q", got)
-	}
-	if res.Header.Get("X-Accel-Buffering") != "no" {
-		t.Fatal("the stream does not ask proxies to stop buffering")
-	}
-
-	frames := make(chan stream.Notification, 8)
-	go func() {
-		scanner := bufio.NewScanner(res.Body)
-		for scanner.Scan() {
-			line := scanner.Text()
-			if !strings.HasPrefix(line, "data: ") {
-				continue
-			}
-			var n stream.Notification
-			if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &n) == nil {
-				frames <- n
-			}
-		}
-	}()
-
-	select {
-	case n := <-frames:
-		if n.Kind != "hello" {
-			t.Fatalf("first frame is %+v", n)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no opening frame")
-	}
-
+	c, srv := signedInAdmin(t)
+	team := id(c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})["id"])
+	frames := c.listen()
 	c.must("POST", "/api/items", map[string]any{
-		"kind": "ticket", "teamId": id(team["id"]), "title": "watch me"})
+		"kind": "ticket", "teamId": team, "title": "watch me"})
 
-	select {
-	case n := <-frames:
-		if n.Kind != store.EvItemCreated {
-			t.Fatalf("pushed %+v", n)
-		}
-		if n.Identifier != "SOL-1" || n.Seq == 0 || n.TeamID != id(team["id"]) {
-			t.Fatalf("thin notification is missing something: %+v", n)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("the creation was not pushed")
+	n := next(t, frames)
+	if n.Kind != store.EvItemCreated {
+		t.Fatalf("pushed %+v", n)
+	}
+	if n.Identifier != "SOL-1" || n.Seq == 0 || n.TeamID != team {
+		t.Fatalf("thin notification is missing something: %+v", n)
 	}
 
 	second := c.must("POST", "/api/items", map[string]any{
-		"kind": "ticket", "teamId": id(team["id"]), "title": "watch me too"})
-	<-frames
+		"kind": "ticket", "teamId": team, "title": "watch me too"})
+	next(t, frames)
 	c.must("POST", fmt.Sprintf("/api/items/%d/rank", id(second["id"])), map[string]any{})
-	select {
-	case n := <-frames:
-		want := stream.Notification{Kind: store.EvItemReordered, Identifier: "SOL-2", TeamID: id(team["id"]), Version: 2}
-		if n != want {
-			t.Fatalf("pushed %+v", n)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("the new order was not pushed")
+	n = next(t, frames)
+	want := stream.Notification{Kind: store.EvItemReordered, Identifier: "SOL-2", TeamID: team, Version: 2}
+	if n != want {
+		t.Fatalf("pushed %+v", n)
 	}
 
 	fj := fakeForgejo(t)
 	srv.Forges.HTTP = fj.Client()
 	f := c.must("POST", "/api/forges", map[string]string{"kind": "forgejo", "mode": "webhook", "url": fj.URL, "token": "tok"})
-	<-frames
+	next(t, frames)
 	if code := c.deliver(fmt.Sprintf("/api/forges/%d/webhook", id(f["id"])), f["webhookSecret"].(string),
 		`{"repository":{"full_name":"acme/web"},"pull_request":{"id":1,"number":1,"title":"SOL-1: x","state":"open","updated_at":"2026-10-06T00:00:00Z"}}`); code != http.StatusNoContent {
 		t.Fatalf("delivery got %d", code)
 	}
-	select {
-	case n := <-frames:
-		if n.Kind != store.EvPullRequestChanged || n.Identifier != "SOL-1" || n.Seq != 0 {
-			t.Fatalf("pushed %+v", n)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("the pull request was not pushed")
+	n = next(t, frames)
+	if n.Kind != store.EvPullRequestChanged || n.Identifier != "SOL-1" || n.Seq != 0 {
+		t.Fatalf("pushed %+v", n)
 	}
 }
 
 func TestStreamTellsAFarBehindClientToReload(t *testing.T) {
-	c, svc, _ := newTestServer(t)
-	c.must("POST", "/api/instance/bootstrap", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
-
-	for i := 0; i < 3; i++ {
-		c.must("POST", "/api/items", map[string]any{
-			"kind": "ticket", "teamId": id(team["id"]), "title": "filler"})
-	}
-	latest, err := svc.LatestSeq(context.Background())
-	if err != nil {
+	c, s := signedInAdmin(t)
+	if _, err := s.svc.DB.W.Exec(`INSERT INTO events(seq, at, kind, entity) VALUES (?, 1, 'changed', 'instance')`, core.MaxStreamReplay+2); err != nil {
 		t.Fatal(err)
 	}
-	_ = latest
-
-	req, _ := http.NewRequest("GET", c.base+"/api/stream?cursor=1", nil)
-	for _, ck := range c.http.Jar.Cookies(mustURL(t, c.base)) {
-		req.AddCookie(ck)
+	if n := next(t, c.listenFrom(1)); n.Kind != "reset" {
+		t.Fatalf("expected reset, got %+v", n)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	res, err := c.http.Do(req.WithContext(ctx))
-	if err != nil {
-		t.Fatal(err)
+	if n := next(t, c.listenFrom(2)); n.Kind != "changed" || n.Seq != core.MaxStreamReplay+2 {
+		t.Fatalf("expected replay at the limit, got %+v", n)
 	}
-	defer res.Body.Close()
-	first := readFrame(t, res.Body)
-	if first.Kind == "reset" {
-		t.Fatalf("a client one event behind was told to reload: %+v", first)
-	}
-	if first.Seq == 0 {
-		t.Fatalf("the replay carried no sequence number: %+v", first)
-	}
-}
-
-func readFrame(t *testing.T, r io.Reader) stream.Notification {
-	t.Helper()
-	scanner := bufio.NewScanner(r)
-	for scanner.Scan() {
-		line := scanner.Text()
-		if !strings.HasPrefix(line, "data: ") {
-			continue
-		}
-		var n stream.Notification
-		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	t.Fatal("the stream produced no frame")
-	return stream.Notification{}
 }
 
 func mustURL(t *testing.T, raw string) *url.URL {
@@ -561,29 +470,17 @@ func mustURL(t *testing.T, raw string) *url.URL {
 }
 
 func TestPicturesUploadAndReadBack(t *testing.T) {
-	c, _, api := newTestServer(t)
+	c, api := newTestServer(t)
 	api.MaxImage = 1 << 10
 	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
 	upload := func(body []byte, kind string) (int, map[string]any) {
-		req, _ := http.NewRequest("POST", c.base+"/api/images", bytes.NewReader(body))
-		req.Header.Set("Content-Type", kind)
-		res, err := c.http.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		out := map[string]any{}
-		json.NewDecoder(res.Body).Decode(&out)
-		return res.StatusCode, out
+		return c.sendContent("POST", "/api/images", kind, body)
 	}
 
 	if code, _ := upload(png, "image/png"); code != http.StatusUnauthorized {
 		t.Fatalf("an upload without a session returned %d", code)
 	}
-	c.must("POST", "/api/instance/bootstrap", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{
-		"username": "root", "password": "correct horse battery"})
+	c.bootstrap()
 
 	code, out := upload(png, "image/png")
 	if code != http.StatusOK || out["url"] != fmt.Sprintf("/api/images/%d", id(out["id"])) {
@@ -630,20 +527,11 @@ func TestPicturesUploadAndReadBack(t *testing.T) {
 }
 
 func TestTabTitleAndIcon(t *testing.T) {
-	c, _, _ := newTestServer(t)
+	c, _ := newTestServer(t)
 	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
 	svg := []byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
 	upload := func(body []byte) (int, map[string]any) {
-		req, _ := http.NewRequest("PUT", c.base+"/api/instance/icon", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "image/png")
-		res, err := c.http.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		out := map[string]any{}
-		json.NewDecoder(res.Body).Decode(&out)
-		return res.StatusCode, out
+		return c.sendContent("PUT", "/api/instance/icon", "image/png", body)
 	}
 	appearance := func() map[string]any {
 		return c.must("GET", "/api/instance", nil)["appearance"].(map[string]any)
@@ -652,10 +540,7 @@ func TestTabTitleAndIcon(t *testing.T) {
 	if code, _ := upload(png); code != http.StatusUnauthorized {
 		t.Fatalf("an upload without a session returned %d", code)
 	}
-	c.must("POST", "/api/instance/bootstrap", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{
-		"username": "root", "password": "correct horse battery"})
+	c.bootstrap()
 
 	if ap := appearance(); ap["title"] != "" || ap["icon"] != "" {
 		t.Fatalf("a new instance has title %q and icon %q, want Campfire's", ap["title"], ap["icon"])
@@ -719,5 +604,52 @@ func TestTabTitleAndIcon(t *testing.T) {
 	}
 	if code, _ := c.do("GET", "/api/instance/icon", nil); code != http.StatusNotFound {
 		t.Fatalf("a removed icon returned %d", code)
+	}
+}
+
+func TestInstanceAdminRoutesCheckAccessBeforeInput(t *testing.T) {
+	c, api := signedInAdmin(t)
+	api.Snapshots.Dir = t.TempDir()
+	const name = "campfire-20260101-000000.db"
+	snap := filepath.Join(api.Snapshots.Dir, name)
+	if err := os.WriteFile(snap, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	member := map[string]string{"username": "member", "password": "another good password"}
+	c.must("POST", "/api/users", member)
+	c.must("POST", "/api/auth/signout", nil)
+	for _, want := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		if want == http.StatusForbidden {
+			c.must("POST", "/api/auth/signin", member)
+		}
+		for _, route := range []string{
+			"DELETE /api/snapshots/" + name,
+			"DELETE /api/upload-errors/42",
+			"GET /api/instance/data",
+			"GET /api/instance/updates",
+			"GET /api/snapshots",
+			"GET /api/snapshots/import?size=1",
+			"GET /api/snapshots/" + name + "/export",
+			"GET /api/upload-errors",
+			"POST /api/instance/data",
+			"POST /api/instance/updates",
+			"POST /api/instance/updates/check",
+			"POST /api/restore",
+			"POST /api/snapshots",
+			"POST /api/snapshots/import",
+			"POST /api/snapshots/" + name + "/restore",
+			"PUT /api/instance/updates",
+		} {
+			method, path, _ := strings.Cut(route, " ")
+			if code, _ := c.send(method, path, []byte("{")); code != want {
+				t.Errorf("%s returned %d, want %d", route, code, want)
+			}
+		}
+	}
+	if code, _ := c.do("POST", "/api/snapshots/"+name+"/restore", map[string]string{"confirm": "RESTORE"}); code != http.StatusForbidden {
+		t.Errorf("member restore with confirmation returned %d", code)
+	}
+	if _, err := os.Stat(snap); err != nil {
+		t.Fatalf("snapshot was removed: %v", err)
 	}
 }

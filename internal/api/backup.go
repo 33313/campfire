@@ -29,35 +29,35 @@ type RestoreResult struct {
 	Success bool
 }
 
-func (s *Server) applySnapshot(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
+func (s *Server) findSnapshot(name, missingMessage string) (backup.Snapshot, error) {
+	snaps, err := backup.List(s.Snapshots.Dir)
+	if err != nil {
+		return backup.Snapshot{}, backupErr(err)
 	}
-	var in struct {
-		Confirm string
-		Missing []int64
+	for _, snap := range snaps {
+		if filepath.Base(snap.Path) == name {
+			return snap, nil
+		}
 	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+	return backup.Snapshot{}, &core.Error{Code: core.CodeNotFound, Message: missingMessage}
+}
+
+func (s *Server) applySnapshot(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
+	Confirm string
+	Missing []int64
+}) (any, error) {
 	if in.Confirm != "RESTORE" || s.Snapshots.Restore == nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Message: "confirm the snapshot restore first"}
 	}
-	snaps, err := backup.List(s.Snapshots.Dir)
+	snap, err := s.findSnapshot(r.PathValue("name"), "that snapshot is no longer available")
 	if err != nil {
-		return nil, backupErr(err)
+		return nil, err
 	}
-	for _, snap := range snaps {
-		if filepath.Base(snap.Path) != r.PathValue("name") {
-			continue
-		}
-		id := rand.Text()
-		if err := s.Snapshots.Restore(r.Context(), a, snap.Path, in.Missing, id); err != nil {
-			return nil, stopped("Restore", err)
-		}
-		return map[string]string{"id": id}, nil
+	id := rand.Text()
+	if err := s.Snapshots.Restore(r.Context(), a, snap.Path, in.Missing, id); err != nil {
+		return nil, stopped("Restore", err)
 	}
-	return nil, &core.Error{Code: core.CodeNotFound, Message: "that snapshot is no longer available"}
+	return map[string]string{"id": id}, nil
 }
 
 func (s *Server) CheckSnapshots(ctx context.Context) {
@@ -87,9 +87,6 @@ type restoreInstructions struct {
 }
 
 func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	snaps, err := backup.List(s.Snapshots.Dir)
 	if err != nil {
 		return nil, backupErr(err)
@@ -109,9 +106,6 @@ func (s *Server) listSnapshots(w http.ResponseWriter, r *http.Request, a core.Ac
 }
 
 func (s *Server) createSnapshot(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	snap, err := s.Snapshots.Take(r.Context())
 	if err == nil {
 		s.snapshotChecks.Remember(snap)
@@ -127,36 +121,21 @@ func (s *Server) createSnapshot(w http.ResponseWriter, r *http.Request, a core.A
 }
 
 func (s *Server) deleteSnapshot(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
+	snap, err := s.findSnapshot(r.PathValue("name"), "there is no snapshot by that name")
+	if err != nil {
 		return nil, err
 	}
-	snaps, err := backup.List(s.Snapshots.Dir)
-	if err != nil {
+	if err := backup.Remove(snap.Path); err != nil {
 		return nil, backupErr(err)
 	}
-	for _, snap := range snaps {
-		if filepath.Base(snap.Path) == r.PathValue("name") {
-			if err := backup.Remove(snap.Path); err != nil {
-				return nil, backupErr(err)
-			}
-			s.Announce("snapshots")
-			return nil, s.svc.RecordInstance(r.Context(), a, "snapshot", r.PathValue("name"), "")
-		}
-	}
-	return nil, &core.Error{Code: core.CodeNotFound, Message: "there is no snapshot by that name"}
+	s.Announce("snapshots")
+	return nil, s.svc.RecordInstance(r.Context(), a, "snapshot", r.PathValue("name"), "")
 }
 
-func (s *Server) restoreSnapshot(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
-	var in struct {
-		Path string
-		At   time.Time
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) restoreSnapshot(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
+	Path string
+	At   time.Time
+}) (any, error) {
 	if !in.At.IsZero() {
 		return s.restoreAt(r, in.At)
 	}
@@ -228,19 +207,14 @@ func (w *watchedWriter) Write(p []byte) (int, error) {
 }
 
 func (s *Server) checkImport(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
-	if err := backup.CheckRoom(s.Snapshots.Dir, queryInt(r, "size"), queryBool(r, "zip")); err != nil {
+	q := queryFrom(r)
+	if err := backup.CheckRoom(s.Snapshots.Dir, q.number("size"), q.flag("zip")); err != nil {
 		return nil, stopped("Import", err)
 	}
 	return nil, nil
 }
 
 func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	snap, err := backup.Import(r.Context(), s.Snapshots.Dir, r.Body, r.ContentLength)
 	if err != nil {
 		return nil, stopped("Import", err)
@@ -251,33 +225,24 @@ func (s *Server) importSnapshot(_ http.ResponseWriter, r *http.Request, a core.A
 }
 
 func (s *Server) exportSnapshot(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
+	snap, err := s.findSnapshot(r.PathValue("name"), "that snapshot is no longer available")
+	if err != nil {
 		return nil, err
 	}
-	snaps, err := backup.List(s.Snapshots.Dir)
-	if err != nil {
-		return nil, backupErr(err)
+	if err := backup.Verify(snap.Path); err != nil {
+		return nil, &core.Error{Code: core.CodeInvalid, Message: err.Error()}
 	}
-	for _, snap := range snaps {
-		if filepath.Base(snap.Path) != r.PathValue("name") {
-			continue
-		}
-		if err := backup.Verify(snap.Path); err != nil {
-			return nil, &core.Error{Code: core.CodeInvalid, Message: err.Error()}
-		}
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/zip")
-			filename := strings.TrimSuffix(filepath.Base(snap.Path), ".db") + ".zip"
-			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
-			w.Header().Set("Cache-Control", "private, no-store")
-			out := &watchedWriter{ResponseWriter: w}
-			if err := backup.Export(r.Context(), snap, out); err != nil {
-				if !out.failed {
-					core.Report(r.Context(), r.Pattern, a, err)
-				}
-				panic(http.ErrAbortHandler)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/zip")
+		filename := strings.TrimSuffix(filepath.Base(snap.Path), ".db") + ".zip"
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+		w.Header().Set("Cache-Control", "private, no-store")
+		out := &watchedWriter{ResponseWriter: w}
+		if err := backup.Export(r.Context(), snap, out); err != nil {
+			if !out.failed {
+				core.Report(r.Context(), r.Pattern, a, err)
 			}
-		}), nil
-	}
-	return nil, &core.Error{Code: core.CodeNotFound, Message: "that snapshot is no longer available"}
+			panic(http.ErrAbortHandler)
+		}
+	}), nil
 }

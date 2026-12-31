@@ -54,12 +54,10 @@ func (c *client) deliver(path, secret, body string) int {
 }
 
 func TestForgeToPullRequests(t *testing.T) {
-	c, _, srv := newTestServer(t)
+	c, srv := signedInAdmin(t)
 	fj := fakeForgejo(t)
 	srv.Forges.HTTP = fj.Client()
 
-	c.must("POST", "/api/instance/bootstrap", map[string]string{"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{"username": "root", "password": "correct horse battery"})
 	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
 	ticket := c.must("POST", "/api/items", map[string]any{"kind": "ticket", "teamId": id(team["id"]), "title": "one"})
 	item := func() []any {
@@ -129,11 +127,9 @@ func TestForgeToPullRequests(t *testing.T) {
 }
 
 func TestPollReadsPolledForges(t *testing.T) {
-	c, _, srv := newTestServer(t)
+	c, srv := signedInAdmin(t)
 	fake := fakeForgejo(t)
 	srv.Forges.HTTP = fake.Client()
-	c.must("POST", "/api/instance/bootstrap", map[string]string{"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{"username": "root", "password": "correct horse battery"})
 	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
 	c.must("POST", "/api/items", map[string]any{"kind": "ticket", "teamId": id(team["id"]), "title": "one"})
 	gh := c.must("POST", "/api/forges", map[string]any{"kind": "github", "mode": "poll", "url": fake.URL, "token": "tok", "pollMinutes": 15})

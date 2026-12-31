@@ -101,15 +101,21 @@ func (s *Service) MyTeams(ctx context.Context, a Actor) ([]store.Member, error) 
 	return list(m, mapErr(err))
 }
 
+func (s *Service) administerTeam(ctx context.Context, a Actor, teamID int64, edit func(*wtx) error) error {
+	return s.write(ctx, a, func(t *wtx) error {
+		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
+			return err
+		}
+		return edit(t)
+	})
+}
+
 func (s *Service) RenameTeam(ctx context.Context, a Actor, teamID int64, name string) error {
 	name, err := validateName("team", name)
 	if err != nil {
 		return err
 	}
-	return s.write(ctx, a, func(t *wtx) error {
-		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
-			return err
-		}
+	return s.administerTeam(ctx, a, teamID, func(t *wtx) error {
 		old, err := store.TeamByID(ctx, t.Tx, teamID)
 		if err != nil {
 			return err
@@ -130,10 +136,7 @@ func (s *Service) SetTeamProfile(ctx context.Context, a Actor, teamID int64, ava
 	if len([]rune(description)) > maxBio {
 		return invalidField("description", "a description is at most %d characters", maxBio)
 	}
-	return s.write(ctx, a, func(t *wtx) error {
-		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
-			return err
-		}
+	return s.administerTeam(ctx, a, teamID, func(t *wtx) error {
 		if err := store.SetTeamProfile(ctx, t.Tx, teamID, avatar, description); err != nil {
 			return err
 		}
@@ -179,10 +182,7 @@ func (s *Service) SetMember(ctx context.Context, a Actor, teamID, userID int64, 
 	if role != "admin" && role != "member" {
 		return invalidField("role", "a role is admin or member")
 	}
-	return s.write(ctx, a, func(t *wtx) error {
-		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
-			return err
-		}
+	return s.administerTeam(ctx, a, teamID, func(t *wtx) error {
 		u, err := activeUser(ctx, t.Tx, userID)
 		if err != nil {
 			return err
@@ -197,10 +197,7 @@ func (s *Service) SetMember(ctx context.Context, a Actor, teamID, userID int64, 
 }
 
 func (s *Service) RemoveMember(ctx context.Context, a Actor, teamID, userID int64) error {
-	return s.write(ctx, a, func(t *wtx) error {
-		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
-			return err
-		}
+	return s.administerTeam(ctx, a, teamID, func(t *wtx) error {
 		u, err := store.UserByID(ctx, t.Tx, userID)
 		if err != nil {
 			return err
@@ -230,10 +227,7 @@ func (s *Service) CreateWorkState(ctx context.Context, a Actor, teamID int64, na
 		return nil, invalidField("role", "a role is default, accepted, rejected or final")
 	}
 	var out *store.WorkState
-	err = s.write(ctx, a, func(t *wtx) error {
-		if err := s.requireTeamAdmin(ctx, t.Tx, a, teamID); err != nil {
-			return err
-		}
+	err = s.administerTeam(ctx, a, teamID, func(t *wtx) error {
 		existing, err := store.ListWorkStates(ctx, t.Tx, teamID)
 		if err != nil {
 			return err

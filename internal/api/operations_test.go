@@ -26,7 +26,7 @@ type fields = map[string]any
 
 func TestOperationFields(t *testing.T) {
 	w := newWatcher(t)
-	c, _, s := testServer(t, w.wrap)
+	c, s := testServer(t, w.wrap)
 	const password = "correct horse battery"
 	c.http.Timeout = 15 * time.Second
 	credentials := fields{"username": "root", "password": password}

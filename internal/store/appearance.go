@@ -34,13 +34,12 @@ func GetAppearance(ctx context.Context, q Q) (Appearance, error) {
 }
 
 func SetAppearance(ctx context.Context, q Q, a Appearance) error {
-	_, err := q.ExecContext(ctx, `
+	return exec(ctx, q, `
 		INSERT INTO appearance (id, color_mode, hidden_groups, hidden_colors, title) VALUES (1, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET color_mode = excluded.color_mode,
 			hidden_groups = excluded.hidden_groups, hidden_colors = excluded.hidden_colors,
 			title = excluded.title`,
 		a.ColorMode, strings.Join(a.HiddenGroups, " "), strings.Join(a.HiddenColors, " "), a.Title)
-	return err
 }
 
 func TabIcon(ctx context.Context, q Q) (Image, error) {
@@ -54,11 +53,10 @@ func TabIcon(ctx context.Context, q Q) (Image, error) {
 }
 
 func SetTabIcon(ctx context.Context, q Q, img Image, now int64) error {
-	_, err := q.ExecContext(ctx, `
+	return exec(ctx, q, `
 		INSERT INTO appearance (id, color_mode, hidden_groups, hidden_colors, icon_type, icon, icon_at)
 		VALUES (1, 'palette', '', '', ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET icon_type = excluded.icon_type, icon = excluded.icon,
 			icon_at = excluded.icon_at`,
 		img.ContentType, img.Data, now)
-	return err
 }

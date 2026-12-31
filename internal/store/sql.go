@@ -93,3 +93,8 @@ func (a *jsonArray[T]) Scan(src any) error {
 	}
 	return json.Unmarshal([]byte(text), a)
 }
+
+func exec(ctx context.Context, q Q, query string, args ...any) error {
+	_, err := q.ExecContext(ctx, query, args...)
+	return err
+}

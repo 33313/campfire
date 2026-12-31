@@ -26,36 +26,28 @@ func SessionByToken(ctx context.Context, q Q, tokenHash string, now int64) (Sess
 }
 
 func TouchSession(ctx context.Context, q Q, id, now, expires int64) error {
-	_, err := q.ExecContext(ctx,
-		`UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE id = ?`, now, expires, id)
-	return err
+	return exec(ctx, q, `UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE id = ?`, now, expires, id)
 }
 
 func DeleteSession(ctx context.Context, q Q, id int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
-	return err
+	return exec(ctx, q, `DELETE FROM sessions WHERE id = ?`, id)
 }
 
 func DeleteUserSessions(ctx context.Context, q Q, userID int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
-	return err
+	return exec(ctx, q, `DELETE FROM sessions WHERE user_id = ?`, userID)
 }
 
 func DeleteOtherUserSessions(ctx context.Context, q Q, userID, keepID int64) error {
-	_, err := q.ExecContext(ctx,
-		`DELETE FROM sessions WHERE user_id = ? AND id <> ?`, userID, keepID)
-	return err
+	return exec(ctx, q, `DELETE FROM sessions WHERE user_id = ? AND id <> ?`, userID, keepID)
 }
 
 func EndAllAccess(ctx context.Context, q Q, now int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM sessions; DELETE FROM one_time_links;
+	return exec(ctx, q, `DELETE FROM sessions; DELETE FROM one_time_links;
 		UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL`, now)
-	return err
 }
 
 func ReapExpiredSessions(ctx context.Context, q Q, now int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now)
-	return err
+	return exec(ctx, q, `DELETE FROM sessions WHERE expires_at <= ?`, now)
 }
 
 type AgentToken struct {
@@ -91,20 +83,15 @@ func AgentTokenByID(ctx context.Context, q Q, id int64) (AgentToken, error) {
 }
 
 func TouchAgentToken(ctx context.Context, q Q, id, now int64) error {
-	_, err := q.ExecContext(ctx, `UPDATE agent_tokens SET last_used_at = ? WHERE id = ?`, now, id)
-	return err
+	return exec(ctx, q, `UPDATE agent_tokens SET last_used_at = ? WHERE id = ?`, now, id)
 }
 
 func RevokeAgentToken(ctx context.Context, q Q, id, now int64) error {
-	_, err := q.ExecContext(ctx,
-		`UPDATE agent_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, now, id)
-	return err
+	return exec(ctx, q, `UPDATE agent_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, now, id)
 }
 
 func RevokeUserAgentTokens(ctx context.Context, q Q, userID, now int64) error {
-	_, err := q.ExecContext(ctx,
-		`UPDATE agent_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now, userID)
-	return err
+	return exec(ctx, q, `UPDATE agent_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now, userID)
 }
 
 func ListAgentTokens(ctx context.Context, q Q, userID int64) ([]AgentToken, error) {
@@ -144,24 +131,20 @@ func UseOneTimeLink(ctx context.Context, q Q, id, now int64) error {
 }
 
 func DeleteResetLinks(ctx context.Context, q Q, userID int64) error {
-	_, err := q.ExecContext(ctx,
-		`DELETE FROM one_time_links WHERE kind = 'reset' AND user_id = ?`, userID)
-	return err
+	return exec(ctx, q, `DELETE FROM one_time_links WHERE kind = 'reset' AND user_id = ?`, userID)
 }
 
 func DeleteLinksByOrFor(ctx context.Context, q Q, userID int64) error {
-	_, err := q.ExecContext(ctx,
-		`DELETE FROM one_time_links WHERE created_by = ?1 OR user_id = ?1`, userID)
-	return err
+	return exec(ctx, q, `DELETE FROM one_time_links WHERE created_by = ?1 OR user_id = ?1`, userID)
 }
 
 func SetRecoveryCodes(ctx context.Context, q Q, userID int64, hashes []string) error {
-	if _, err := q.ExecContext(ctx,
+	if err := exec(ctx, q,
 		`DELETE FROM recovery_codes WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
 	for _, hash := range hashes {
-		if _, err := q.ExecContext(ctx,
+		if err := exec(ctx, q,
 			`INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)`, userID, hash); err != nil {
 			return err
 		}
@@ -182,9 +165,7 @@ func CountRecoveryCodes(ctx context.Context, q Q, userID int64) (int, error) {
 }
 
 func ReapOneTimeLinks(ctx context.Context, q Q, now int64) error {
-	_, err := q.ExecContext(ctx,
-		`DELETE FROM one_time_links WHERE expires_at <= ? OR used_at IS NOT NULL`, now)
-	return err
+	return exec(ctx, q, `DELETE FROM one_time_links WHERE expires_at <= ? OR used_at IS NOT NULL`, now)
 }
 
 func CountAttempt(ctx context.Context, q Q, bucket string, now int64) (int, error) {
@@ -197,19 +178,16 @@ func CountAttempt(ctx context.Context, q Q, bucket string, now int64) (int, erro
 }
 
 func ReapAttempts(ctx context.Context, q Q, startedBy int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM rate_limits WHERE window_start <= ?`, startedBy)
-	return err
+	return exec(ctx, q, `DELETE FROM rate_limits WHERE window_start <= ?`, startedBy)
 }
 
 func ClearAttempts(ctx context.Context, q Q, bucket string) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM rate_limits WHERE bucket = ?`, bucket)
-	return err
+	return exec(ctx, q, `DELETE FROM rate_limits WHERE bucket = ?`, bucket)
 }
 
 func SignInBucket(where, foldedName string) string { return "signin " + where + " " + foldedName }
 
 func ClearSignInAttempts(ctx context.Context, q Q, username string) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM rate_limits
+	return exec(ctx, q, `DELETE FROM rate_limits
 		WHERE bucket LIKE 'signin %' AND substr(bucket, -length(?1)) = ?1`, " "+Fold(username))
-	return err
 }

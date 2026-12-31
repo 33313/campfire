@@ -50,17 +50,11 @@ func (s *Service) RemoveLabel(ctx context.Context, a Actor, itemID int64, name s
 			return err
 		}
 		removed, err := store.RemoveItemLabel(ctx, t.Tx, itemID, l.ID)
-		if err != nil {
+		if err != nil || !removed {
 			return err
 		}
-		if removed {
-			if err := t.log(ctx, store.Event{Kind: store.EvLabelRemoved, Entity: "item",
-				EntityID: itemID, ItemID: itemID, TeamID: it.TeamID,
-				Field: "label", OldValue: l.Name}); err != nil {
-				return err
-			}
-		}
-		return nil
+		return t.log(ctx, store.Event{Kind: store.EvLabelRemoved, Entity: "item",
+			EntityID: itemID, ItemID: itemID, TeamID: it.TeamID, Field: "label", OldValue: l.Name})
 	})
 }
 

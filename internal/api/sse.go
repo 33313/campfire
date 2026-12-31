@@ -77,7 +77,7 @@ func (s *Server) streamHandler(w http.ResponseWriter, r *http.Request) {
 
 	cursor, _ := strconv.ParseInt(r.Header.Get("Last-Event-ID"), 10, 64)
 	if cursor == 0 {
-		cursor = queryInt(r, "cursor")
+		cursor = queryFrom(r).number("cursor")
 	}
 	if cursor > 0 {
 		events, tooFar, err := s.svc.StreamReplay(ctx, a, cursor)

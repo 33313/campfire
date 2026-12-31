@@ -3,7 +3,6 @@ package core
 import (
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -168,42 +167,37 @@ func TestRankingCanAlsoMoveBetweenColumns(t *testing.T) {
 
 func TestBucketIndexScopes(t *testing.T) {
 	w := newWorld(t)
-	ours := w.bucket(w.sol, w.marta, "Ours")
+	w.bucket(w.sol, w.marta, "Ours")
 	theirs := w.bucket(w.ter, w.sam, "Theirs")
-	unrelated := w.bucket(w.ter, w.sam, "Unrelated")
-
-	ticket := w.ticket(w.sol, w.marta, "our work")
-	id := theirs.ID
-	if _, err := w.UpdateItem(w.ctx, w.marta, ticket.ID, ItemPatch{BucketID: &id}); err != nil {
-		t.Fatal(err)
+	w.bucket(w.ter, w.sam, "Unrelated")
+	for range 2 {
+		if _, err := w.CreateItem(w.ctx, w.marta, NewItem{TeamID: w.sol.ID, Kind: store.KindTicket, Title: "our work", BucketID: theirs.ID}); err != nil {
+			t.Fatal(err)
+		}
 	}
-
-	names := func(scope string) map[string]bool {
-		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, scope, Filter{HideDoneBuckets: true}, "", 50)
+	for _, tc := range []struct {
+		scope string
+		team  int64
+		want  []string
+	}{
+		{ScopeParticipation, w.sol.ID, []string{"Theirs", "Ours"}},
+		{ScopeOwned, w.sol.ID, []string{"Ours"}},
+		{ScopeInstance, w.sol.ID, []string{"Unrelated", "Theirs", "Ours"}},
+		{ScopeParticipation, 0, nil},
+		{ScopeOwned, 0, nil},
+	} {
+		cards, _, err := w.BucketIndex(w.ctx, w.marta, tc.team, tc.scope, Filter{HideDoneBuckets: true}, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := map[string]bool{}
+		var got []string
 		for _, c := range cards {
-			out[c.Title] = true
+			got = append(got, c.Title)
 		}
-		return out
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s for team %d: got %v, want %v", tc.scope, tc.team, got, tc.want)
+		}
 	}
-	got := names(ScopeParticipation)
-	if !got["Ours"] || !got["Theirs"] {
-		t.Fatalf("participation scope shows %v", got)
-	}
-	if got["Unrelated"] {
-		t.Fatal("participation scope showed a bucket the team has nothing in")
-	}
-	if got := names(ScopeOwned); !got["Ours"] || got["Theirs"] {
-		t.Fatalf("owned scope shows %v", got)
-	}
-	if got := names(ScopeInstance); !got["Unrelated"] {
-		t.Fatalf("instance scope shows %v", got)
-	}
-	_ = ours
-	_ = unrelated
 }
 
 func TestBucketIndexSearchesEveryBucketInScope(t *testing.T) {
@@ -676,7 +670,7 @@ func TestDoneBucketsAreHidden(t *testing.T) {
 	}
 	move(w.ticket(w.sol, w.marta, "Shipped"), store.RoleFinal, "")
 
-	sorted := func(out []string) string { sort.Strings(out); return strings.Join(out, ", ") }
+	sorted := func(out []string) string { slices.Sort(out); return strings.Join(out, ", ") }
 	index := func(all bool) string {
 		cards, _, err := w.BucketIndex(w.ctx, w.marta, w.sol.ID, ScopeOwned, Filter{HideDoneBuckets: !all}, "", 50)
 		if err != nil {

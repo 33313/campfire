@@ -202,12 +202,8 @@ func (s *Service) CreateItem(ctx context.Context, a Actor, in NewItem) (*Item, e
 				return err
 			}
 		}
-		full, err := s.loadItem(ctx, t.Tx, created.ID)
-		if err != nil {
-			return err
-		}
-		out = full
-		return nil
+		out, err = s.loadItem(ctx, t.Tx, created.ID)
+		return err
 	})
 	return out, err
 }
@@ -421,7 +417,7 @@ func (s *Service) DeleteItem(ctx context.Context, a Actor, itemID int64) error {
 			return err
 		}
 		name := it.Identifier + " " + it.Title
-		tickets, _, err := store.ListItems(ctx, t.Tx, store.ItemFilter{BucketIDs: []int64{it.ID}}, "", -1)
+		tickets, _, err := store.ListItems(ctx, t.Tx, store.ItemFilter{BucketID: &it.ID}, "", -1)
 		if err != nil {
 			return err
 		}

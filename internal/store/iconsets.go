@@ -35,7 +35,7 @@ func CreateIconSet(ctx context.Context, q Q, set IconSet, uploaderID int64) (int
 		return 0, err
 	}
 	for _, ic := range set.Icons {
-		if _, err := q.ExecContext(ctx, `INSERT INTO icons (set_id, name, view_box, body) VALUES (?, ?, ?, ?)`,
+		if err := exec(ctx, q, `INSERT INTO icons (set_id, name, view_box, body) VALUES (?, ?, ?, ?)`,
 			id, ic.Name, ic.ViewBox, ic.Body); err != nil {
 			return 0, err
 		}
@@ -89,13 +89,11 @@ func PrefixTaken(ctx context.Context, q Q, prefix string) (bool, error) {
 }
 
 func SetIconSetHidden(ctx context.Context, q Q, id int64, hidden bool) error {
-	_, err := q.ExecContext(ctx, `UPDATE icon_sets SET hidden = ? WHERE id = ?`, hidden, id)
-	return err
+	return exec(ctx, q, `UPDATE icon_sets SET hidden = ? WHERE id = ?`, hidden, id)
 }
 
 func DeleteIconSet(ctx context.Context, q Q, id int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM icon_sets WHERE id = ?`, id)
-	return err
+	return exec(ctx, q, `DELETE FROM icon_sets WHERE id = ?`, id)
 }
 
 func CustomIconExists(ctx context.Context, q Q, key string) (bool, error) {

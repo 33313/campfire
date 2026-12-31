@@ -62,8 +62,7 @@ func RelationByID(ctx context.Context, q Q, id int64) (from, to int64, kind stri
 }
 
 func RemoveRelation(ctx context.Context, q Q, id int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM relations WHERE id = ?`, id)
-	return err
+	return exec(ctx, q, `DELETE FROM relations WHERE id = ?`, id)
 }
 
 func ItemRelations(ctx context.Context, q Q, itemID int64) ([]Relation, error) {

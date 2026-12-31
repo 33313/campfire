@@ -127,20 +127,18 @@ type syncWorld struct {
 }
 
 func newSyncWorld(t *testing.T, kind string) *syncWorld {
-	c, svc, srv := newTestServer(t)
+	c, srv := signedInAdmin(t)
 	w := &syncWorld{c: c, srv: srv, now: time.Now().Truncate(time.Second), fakeForge: &fakeForge{t: t, kind: kind,
 		repos: []string{"acme/web", "acme/api"}, pulls: map[string][]fakePull{}, denied: map[string]bool{}, limited: map[string]bool{}}}
 	forge := httptest.NewServer(w.fakeForge)
 	t.Cleanup(forge.Close)
 	srv.Forges.HTTP = forge.Client()
-	c.must("POST", "/api/instance/bootstrap", map[string]string{"username": "root", "password": "correct horse battery"})
-	w.signIn()
 	w.team = id(c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})["id"])
-	if _, err := svc.AddForge(t.Context(), core.Actor{UserID: 1, IsAdmin: true},
+	if _, err := srv.svc.AddForge(t.Context(), core.Actor{UserID: 1, IsAdmin: true},
 		store.Forge{Kind: kind, Mode: "poll", URL: forge.URL, Token: "tok"}, srv.checkToken); err != nil {
 		t.Fatal(err)
 	}
-	svc.Clock = func() int64 { return w.now.UnixMicro() }
+	srv.svc.Clock = func() int64 { return w.now.UnixMicro() }
 	return w
 }
 

@@ -115,11 +115,13 @@ const itemColumns = `i.id, i.kind, i.origin_team_id, i.number, i.team_id, i.titl
 const itemLabels = `(SELECT json_group_array(l.name ORDER BY l.name_folded)
 	FROM item_labels il JOIN labels l ON l.id = il.label_id WHERE il.item_id = i.id)`
 
-const itemJoins = `
+const filterJoins = `
 	FROM items i
 	JOIN teams ot ON ot.id = i.origin_team_id
+	JOIN work_states s ON s.id = i.state_id`
+
+const itemJoins = filterJoins + `
 	JOIN teams t ON t.id = i.team_id
-	JOIN work_states s ON s.id = i.state_id
 	JOIN users rep ON rep.id = i.reporter_id
 	LEFT JOIN users asg ON asg.id = i.assignee_id
 	LEFT JOIN items b ON b.id = i.bucket_id
@@ -188,13 +190,21 @@ func ItemByID(ctx context.Context, q Q, id int64) (Item, error) {
 	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+`NULL`+itemJoins+` WHERE i.id = ?`, id))
 }
 
-func ItemByIdentifier(ctx context.Context, q Q, identifier string) (Item, error) {
+type ItemRef struct {
+	ID, TeamID int64
+	Kind       string
+}
+
+func ItemByIdentifier(ctx context.Context, q Q, identifier string) (ItemRef, error) {
 	code, number, ok := ParseIdentifier(identifier)
 	if !ok {
-		return Item{}, ErrNotFound
+		return ItemRef{}, ErrNotFound
 	}
-	return scanItem(q.QueryRowContext(ctx, `SELECT `+itemColumns+`NULL`+itemJoins+`
-		WHERE ot.short_code_folded = ? AND i.number = ?`, Fold(code), number))
+	var ref ItemRef
+	err := q.QueryRowContext(ctx, `SELECT i.id, i.team_id, i.kind FROM items i
+		JOIN teams ot ON ot.id = i.origin_team_id
+		WHERE ot.short_code_folded = ? AND i.number = ?`, Fold(code), number).Scan(&ref.ID, &ref.TeamID, &ref.Kind)
+	return ref, rowError(err)
 }
 
 var ErrConflict = errors.New("the item changed while you were editing it")
@@ -218,13 +228,11 @@ func UpdateItem(ctx context.Context, q Q, it *Item) error {
 }
 
 func SetDescription(ctx context.Context, q Q, id int64, description string) error {
-	_, err := q.ExecContext(ctx, `UPDATE items SET description=? WHERE id=?`, description, id)
-	return err
+	return exec(ctx, q, `UPDATE items SET description=? WHERE id=?`, description, id)
 }
 
 func DeleteItem(ctx context.Context, q Q, id int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM items WHERE id = ?`, id)
-	return err
+	return exec(ctx, q, `DELETE FROM items WHERE id = ?`, id)
 }
 
 func BucketsTitled(ctx context.Context, q Q, title string) (ids []int64, identifiers []string, err error) {
@@ -247,14 +255,6 @@ func BucketsTitled(ctx context.Context, q Q, title string) (ids []int64, identif
 		}
 	}
 	return ids, identifiers, rows.Err()
-}
-
-func ParticipatingBuckets(ctx context.Context, q Q, teamID int64) ([]int64, error) {
-	return idsOf(ctx, q, `
-		SELECT id FROM items WHERE kind = 'bucket' AND team_id = ?
-		UNION
-		SELECT DISTINCT t.bucket_id FROM items t
-		WHERE t.team_id = ? AND t.bucket_id IS NOT NULL`, teamID, teamID)
 }
 
 func BucketImpact(ctx context.Context, q Q, bucketID int64) (items, teams int, err error) {
@@ -280,11 +280,11 @@ func respaceRanks(ctx context.Context, q Q, stateID int64) error {
 	if err != nil {
 		return err
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE items SET rank = '-' || rank WHERE state_id = ?`, stateID); err != nil {
+	if err := exec(ctx, q, `UPDATE items SET rank = '-' || rank WHERE state_id = ?`, stateID); err != nil {
 		return err
 	}
 	for i, id := range ids {
-		if _, err := q.ExecContext(ctx, `UPDATE items SET rank = ? WHERE id = ?`, rankAt(rankMiddle+i), id); err != nil {
+		if err := exec(ctx, q, `UPDATE items SET rank = ? WHERE id = ?`, rankAt(rankMiddle+i), id); err != nil {
 			return err
 		}
 	}
@@ -389,19 +389,19 @@ func rankAfterExisting(ctx context.Context, q Q, stateID, afterID int64) (string
 }
 
 type ItemFilter struct {
-	IDs              []int64
-	Kind             string
-	TeamIDs          []int64
-	StateIDs         []int64
-	BucketIDs        []int64
-	Text             string
-	Where            string
-	WhereArgs        []any
-	EndedSince       int64
-	BucketsDoneSince int64
-	ThroughID        int64
-	NoDescriptions   bool
-	WithLabels       bool
+	ParticipatingTeamID *int64
+	Kind                string
+	TeamID              *int64
+	StateID             *int64
+	BucketID            *int64
+	Text                string
+	Where               string
+	WhereArgs           []any
+	EndedSince          int64
+	BucketsDoneSince    int64
+	ThroughID           int64
+	NoDescriptions      bool
+	WithLabels          bool
 }
 
 func (f ItemFilter) columns() string {
@@ -422,23 +422,26 @@ func placeholders(n int) string {
 func (f ItemFilter) where() (string, []any) {
 	var w []string
 	var args []any
-	add := func(col string, vals []int64) {
-		if len(vals) == 0 {
-			return
-		}
-		w = append(w, col+" IN ("+placeholders(len(vals))+")")
-		for _, v := range vals {
-			args = append(args, v)
+	add := func(col string, id *int64) {
+		if id != nil {
+			w = append(w, col+" = ?")
+			args = append(args, *id)
 		}
 	}
 	if f.Kind != "" {
 		w = append(w, "i.kind = ?")
 		args = append(args, f.Kind)
 	}
-	add("i.id", f.IDs)
-	add("i.team_id", f.TeamIDs)
-	add("i.state_id", f.StateIDs)
-	add("i.bucket_id", f.BucketIDs)
+	add("i.team_id", f.TeamID)
+	add("i.state_id", f.StateID)
+	add("i.bucket_id", f.BucketID)
+	if team := f.ParticipatingTeamID; team != nil {
+		w = append(w, `i.id IN (
+			SELECT id FROM items WHERE kind = 'bucket' AND team_id = ?
+			UNION ALL
+			SELECT bucket_id FROM items WHERE team_id = ? AND bucket_id IS NOT NULL)`)
+		args = append(args, *team, *team)
+	}
 	if f.EndedSince > 0 {
 		w = append(w, "(i.actual_end IS NULL OR i.actual_end >= ?)")
 		args = append(args, f.EndedSince)
@@ -480,7 +483,7 @@ func parseRankCursor(cursor string) (epoch int64, rank string, err error) {
 
 func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int) (items []Item, next string, err error) {
 	clause, args := f.where()
-	byRank := len(f.StateIDs) == 1
+	byRank := f.StateID != nil
 	continuing := byRank && cursor != ""
 	var epoch int64
 	if continuing {
@@ -513,7 +516,7 @@ func ListItems(ctx context.Context, q Q, f ItemFilter, cursor string, limit int)
 	if continuing {
 		var now int64
 		if err := q.QueryRowContext(ctx,
-			`SELECT rank_epoch FROM work_states WHERE id = ?`, f.StateIDs[0]).Scan(&now); err != nil {
+			`SELECT rank_epoch FROM work_states WHERE id = ?`, *f.StateID).Scan(&now); err != nil {
 			return nil, "", err
 		}
 		if now != epoch {
@@ -542,14 +545,18 @@ func StateNames(ctx context.Context, q Q, f ItemFilter) ([]StateName, error) {
 		var n StateName
 		err := row.Scan(&n.Name, &n.Role)
 		return n, err
-	}, `SELECT min(s.name), COALESCE(max(s.role), '')`+itemJoins+clause+`
+	}, `SELECT min(s.name), COALESCE(max(s.role), '')`+filterJoins+clause+`
 		GROUP BY s.name_folded ORDER BY s.name_folded`, args...)
 }
 
 func CountItems(ctx context.Context, q Q, f ItemFilter) (int, error) {
 	clause, args := f.where()
+	from := filterJoins
+	if f.Where == "" && f.Text == "" && f.BucketsDoneSince == 0 {
+		from = " FROM items i"
+	}
 	var n int
-	err := q.QueryRowContext(ctx, `SELECT count(*)`+itemJoins+clause, args...).Scan(&n)
+	err := q.QueryRowContext(ctx, `SELECT count(*)`+from+clause, args...).Scan(&n)
 	return n, err
 }
 

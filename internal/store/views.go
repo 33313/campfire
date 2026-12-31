@@ -30,24 +30,22 @@ func CreateSavedView(ctx context.Context, q Q, v SavedView) (int64, error) {
 }
 
 func UpdateSavedView(ctx context.Context, q Q, v SavedView) error {
-	_, err := q.ExecContext(ctx, `
+	return exec(ctx, q, `
 		UPDATE saved_views SET name = ?, name_folded = ?, pin_board = ?, pin_backlog = ?,
 		                       query = ?, updated_at = ? WHERE id = ?`,
 		v.Name, Fold(v.Name), v.PinBoard, v.PinBacklog, v.Query, v.UpdatedAt, v.ID)
-	return err
 }
 
 func DeleteSavedView(ctx context.Context, q Q, id int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM saved_views WHERE id = ?`, id)
-	return err
+	return exec(ctx, q, `DELETE FROM saved_views WHERE id = ?`, id)
 }
 
 func ReplaceRefs(ctx context.Context, q Q, viewID int64, refs []Ref) error {
-	if _, err := q.ExecContext(ctx, `DELETE FROM saved_view_refs WHERE view_id = ?`, viewID); err != nil {
+	if err := exec(ctx, q, `DELETE FROM saved_view_refs WHERE view_id = ?`, viewID); err != nil {
 		return err
 	}
 	for _, r := range refs {
-		if _, err := q.ExecContext(ctx,
+		if err := exec(ctx, q,
 			`INSERT INTO saved_view_refs (view_id, dimension, ref_id) VALUES (?, ?, ?)`,
 			viewID, r.Field, r.ID); err != nil {
 			return err

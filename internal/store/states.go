@@ -68,15 +68,14 @@ func ListWorkStates(ctx context.Context, q Q, teamID int64) ([]WorkState, error)
 }
 
 func UpdateWorkState(ctx context.Context, q Q, s WorkState) error {
-	_, err := q.ExecContext(ctx, `
+	return exec(ctx, q, `
 		UPDATE work_states SET name = ?, name_folded = ?, role = ?, position = ? WHERE id = ?`,
 		s.Name, Fold(s.Name), null(s.Role), s.Position, s.ID)
-	return err
 }
 
 func NumberWorkStates(ctx context.Context, q Q, inOrder []WorkState) error {
 	for i, s := range inOrder {
-		if _, err := q.ExecContext(ctx, `UPDATE work_states SET position = ? WHERE id = ? AND position <> ?`,
+		if err := exec(ctx, q, `UPDATE work_states SET position = ? WHERE id = ? AND position <> ?`,
 			i+1, s.ID, i+1); err != nil {
 			return err
 		}
@@ -92,8 +91,7 @@ func DeleteWorkState(ctx context.Context, q Q, id int64) error {
 	if n > 0 {
 		return fmt.Errorf("%d item(s) are still in this state; move them first", n)
 	}
-	_, err := q.ExecContext(ctx, `DELETE FROM work_states WHERE id = ?`, id)
-	return err
+	return exec(ctx, q, `DELETE FROM work_states WHERE id = ?`, id)
 }
 
 func CreateDefaultStates(ctx context.Context, q Q, teamID, now int64) error {

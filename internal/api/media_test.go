@@ -12,11 +12,8 @@ import (
 )
 
 func TestReplaceIncompleteVideoAtReservedURL(t *testing.T) {
-	c, svc, server := newTestServer(t)
+	c, server := signedInAdmin(t)
 	server.MaxVideo = 1 << 20
-	credentials := map[string]string{"username": "root", "password": "correct horse battery"}
-	c.must("POST", "/api/instance/bootstrap", credentials)
-	c.must("POST", "/api/auth/signin", credentials)
 	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
 	saved := c.must("POST", "/api/items", map[string]any{
 		"kind": "ticket", "teamId": team["id"], "title": "Replacement",
@@ -59,7 +56,7 @@ func TestReplaceIncompleteVideoAtReservedURL(t *testing.T) {
 	if got["description"] != "![video](/SOL-1/media/clip.webm)" {
 		t.Fatal(got)
 	}
-	if _, err := svc.DB.W.Exec("UPDATE media SET status='missing' WHERE id=?", id(upload["id"])); err != nil {
+	if _, err := server.svc.DB.W.Exec("UPDATE media SET status='missing' WHERE id=?", id(upload["id"])); err != nil {
 		t.Fatal(err)
 	}
 	send("?replace=true", mp4+"different bytes", http.StatusBadRequest)
@@ -67,11 +64,8 @@ func TestReplaceIncompleteVideoAtReservedURL(t *testing.T) {
 }
 
 func TestUploadOutOfSpaceAndRetry(t *testing.T) {
-	c, svc, server := newTestServer(t)
+	c, server := signedInAdmin(t)
 	server.MaxImage = 2 << 20
-	credentials := map[string]string{"username": "root", "password": "correct horse battery"}
-	c.must("POST", "/api/instance/bootstrap", credentials)
-	c.must("POST", "/api/auth/signin", credentials)
 	team := c.must("POST", "/api/teams", map[string]string{"name": "Solstice", "shortCode": "SOL"})
 	saved := c.must("POST", "/api/items", map[string]any{
 		"kind": "ticket", "teamId": team["id"], "title": "Recovery",
@@ -99,7 +93,7 @@ func TestUploadOutOfSpaceAndRetry(t *testing.T) {
 		}
 		return string(body)
 	}
-	if _, err := svc.DB.W.Exec(`PRAGMA max_page_count=1`); err != nil {
+	if _, err := server.svc.DB.W.Exec(`PRAGMA max_page_count=1`); err != nil {
 		t.Fatal(err)
 	}
 	out := captureLog(t)
@@ -119,7 +113,7 @@ func TestUploadOutOfSpaceAndRetry(t *testing.T) {
 	if got := c.must("GET", fmt.Sprintf("/api/items/%d", id(item["id"])), nil); got["description"] != "Preserve ![test](/SOL-1/media/test.png)" {
 		t.Fatal(got)
 	}
-	if _, err := svc.DB.W.Exec(`PRAGMA max_page_count=100000`); err != nil {
+	if _, err := server.svc.DB.W.Exec(`PRAGMA max_page_count=100000`); err != nil {
 		t.Fatal(err)
 	}
 	send(http.StatusNoContent)

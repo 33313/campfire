@@ -85,8 +85,7 @@ func ProfileByUsername(ctx context.Context, q Q, username string) (DirectoryUser
 }
 
 func RecordLogin(ctx context.Context, q Q, userID, now int64) error {
-	_, err := q.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now, userID)
-	return err
+	return exec(ctx, q, `UPDATE users SET last_login_at = ? WHERE id = ?`, now, userID)
 }
 
 func CountUsers(ctx context.Context, q Q) (int, error) {
@@ -96,7 +95,7 @@ func CountUsers(ctx context.Context, q Q) (int, error) {
 }
 
 func SetPassword(ctx context.Context, q Q, userID int64, hash string) error {
-	if _, err := q.ExecContext(ctx,
+	if err := exec(ctx, q,
 		`UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
 		return err
 	}
@@ -104,7 +103,7 @@ func SetPassword(ctx context.Context, q Q, userID int64, hash string) error {
 }
 
 func SetTOTPSecret(ctx context.Context, q Q, userID int64, secret string) error {
-	if _, err := q.ExecContext(ctx,
+	if err := exec(ctx, q,
 		`UPDATE users SET totp_secret = ?, totp_step = 0 WHERE id = ?`, null(secret), userID); err != nil {
 		return err
 	}
@@ -117,20 +116,16 @@ func UseTOTPStep(ctx context.Context, q Q, userID, step int64) error {
 }
 
 func SetProfile(ctx context.Context, q Q, userID int64, contact, avatar, bio string) error {
-	_, err := q.ExecContext(ctx,
-		`UPDATE users SET contact = ?, avatar = ?, bio = ? WHERE id = ?`,
+	return exec(ctx, q, `UPDATE users SET contact = ?, avatar = ?, bio = ? WHERE id = ?`,
 		null(contact), null(avatar), null(bio), userID)
-	return err
 }
 
 func SetAdmin(ctx context.Context, q Q, userID int64, isAdmin bool) error {
-	_, err := q.ExecContext(ctx, `UPDATE users SET is_admin = ? WHERE id = ?`, isAdmin, userID)
-	return err
+	return exec(ctx, q, `UPDATE users SET is_admin = ? WHERE id = ?`, isAdmin, userID)
 }
 
 func SetDeactivated(ctx context.Context, q Q, userID, at int64) error {
-	_, err := q.ExecContext(ctx, `UPDATE users SET deactivated_at = ? WHERE id = ?`, null(at), userID)
-	return err
+	return exec(ctx, q, `UPDATE users SET deactivated_at = ? WHERE id = ?`, null(at), userID)
 }
 
 func IsActive(ctx context.Context, q Q, userID int64) (bool, error) {

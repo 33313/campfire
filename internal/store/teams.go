@@ -55,20 +55,17 @@ func ListTeams(ctx context.Context, q Q, includeArchived bool) ([]Team, error) {
 }
 
 func RenameTeam(ctx context.Context, q Q, id int64, name string) error {
-	_, err := q.ExecContext(ctx, `UPDATE teams SET name = ?, name_folded = ? WHERE id = ?`,
+	return exec(ctx, q, `UPDATE teams SET name = ?, name_folded = ? WHERE id = ?`,
 		name, Fold(name), id)
-	return err
 }
 
 func SetTeamProfile(ctx context.Context, q Q, id int64, avatar, description string) error {
-	_, err := q.ExecContext(ctx, `UPDATE teams SET avatar = ?, description = ? WHERE id = ?`,
+	return exec(ctx, q, `UPDATE teams SET avatar = ?, description = ? WHERE id = ?`,
 		null(avatar), null(description), id)
-	return err
 }
 
 func ArchiveTeam(ctx context.Context, q Q, id, now int64) error {
-	_, err := q.ExecContext(ctx, `UPDATE teams SET archived_at = ? WHERE id = ?`, null(now), id)
-	return err
+	return exec(ctx, q, `UPDATE teams SET archived_at = ? WHERE id = ?`, null(now), id)
 }
 
 func NextItemNumber(ctx context.Context, q Q, teamID int64) (int64, error) {
@@ -90,17 +87,15 @@ type Member struct {
 }
 
 func SetMember(ctx context.Context, q Q, teamID, userID int64, role string, now int64) error {
-	_, err := q.ExecContext(ctx, `
+	return exec(ctx, q, `
 		INSERT INTO team_members (team_id, user_id, role, added_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT (team_id, user_id) DO UPDATE SET role = excluded.role`,
 		teamID, userID, role, now)
-	return err
 }
 
 func RemoveMember(ctx context.Context, q Q, teamID, userID int64) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM team_members WHERE team_id = ? AND user_id = ?`,
+	return exec(ctx, q, `DELETE FROM team_members WHERE team_id = ? AND user_id = ?`,
 		teamID, userID)
-	return err
 }
 
 func MemberRole(ctx context.Context, q Q, teamID, userID int64) (string, error) {
