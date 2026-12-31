@@ -9,26 +9,25 @@ import (
 	"modernc.org/sqlite"
 )
 
-func matchScore(identifier, title, description, query string) int64 {
-	identifier = foldText(identifier)
-	if identifier == query {
+func matchScore(foldedID, title, description, foldedQuery string) int64 {
+	if foldedID == foldedQuery {
 		return 5
 	}
 	title = foldText(title)
-	if strings.HasPrefix(title, query) {
+	if strings.HasPrefix(title, foldedQuery) {
 		return 4
 	}
-	if strings.Contains(title, query) {
+	if strings.Contains(title, foldedQuery) {
 		previousWord := true
 		for i, r := range title {
-			if !previousWord && strings.HasPrefix(title[i:], query) {
+			if !previousWord && strings.HasPrefix(title[i:], foldedQuery) {
 				return 3
 			}
 			previousWord = unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
 		}
 		return 2
 	}
-	if strings.Contains(identifier, query) || strings.Contains(foldText(description), query) {
+	if strings.Contains(foldedID, foldedQuery) || strings.Contains(foldText(description), foldedQuery) {
 		return 1
 	}
 	return 0
@@ -41,18 +40,20 @@ func init() {
 		})
 }
 
-const suggestionScore = `campfire_suggestion_score(ot.short_code || '-' || i.number, i.title, i.description, ?)`
-const matchedRank = `max(1, campfire_suggestion_score(ot.short_code || '-' || i.number, i.title, '', ?))`
+const suggestionScore = `campfire_suggestion_score(ot.short_code_folded || '-' || i.number, i.title, i.description, ?)`
 
 func SuggestItems(ctx context.Context, q Q, f ItemFilter, query string, limit int) ([]Item, error) {
-	f.Text = query
 	clause, args := f.where()
 	args = append([]any{foldText(query)}, args...)
-	return queryList(ctx, q, scanItem, `WITH matches AS (
-		SELECT i.id, `+matchedRank+` AS score`+filterJoins+clause+`
-		ORDER BY score DESC, i.id DESC LIMIT ?
+	// ast-grep-ignore: no-comment-go
+	// LIMIT -1 keeps SQLite from flattening scored and evaluating each matching item twice.
+	return queryList(ctx, q, scanItem, `WITH scored AS (
+		SELECT i.id, `+suggestionScore+` AS score`+filterJoins+clause+` LIMIT -1
+	), ranked AS (
+		SELECT id, score FROM scored WHERE score > 0
+		ORDER BY score DESC, id DESC LIMIT ?
 	)
 	SELECT `+f.columns()+itemJoins+`
-	JOIN matches ON matches.id = i.id
-	ORDER BY matches.score DESC, i.id DESC`, append(args, limit)...)
+	JOIN ranked ON ranked.id = i.id
+	ORDER BY ranked.score DESC, i.id DESC`, append(args, limit)...)
 }

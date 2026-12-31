@@ -1,3 +1,3 @@
 kind: Fixed
-body: Item suggestions do less work when searching large collections of tickets and buckets.
+body: Item suggestions and saved filters do less work. Filters and saved views agree on the date when a search crosses midnight.
 time: 2026-12-31T07:48:39.139730595+01:00

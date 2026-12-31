@@ -18,7 +18,7 @@ type ViewInput struct {
 }
 
 func (s *Service) viewQuery(ctx context.Context, a Actor, q string) (canonical, typed string, refs []store.Ref, err error) {
-	n, err := s.parseQuery(ctx, a, q, time.UTC)
+	n, err := s.queryResolver(ctx, a, time.UTC).parse(q)
 	if err != nil {
 		return "", "", nil, err
 	}

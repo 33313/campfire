@@ -13,18 +13,18 @@ import (
 )
 
 type resolver struct {
-	ctx    context.Context
-	q      store.Q
-	me     int64
-	now    time.Time
-	stored bool
+	ctx      context.Context
+	q        store.Q
+	me       int64
+	now      time.Time
+	viewName string
 }
 
 func (r resolver) Me() int64      { return r.me }
 func (r resolver) Now() time.Time { return r.now }
 
 func (r resolver) StateExists(name string) bool {
-	return r.stored || store.StateNameExists(r.ctx, r.q, name)
+	return r.viewName != "" || store.StateNameExists(r.ctx, r.q, name)
 }
 
 func (r resolver) Resolve(field, name string) (int64, error) {
@@ -60,7 +60,7 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 			}
 			return it.ID, nil
 		}
-		ids, found, err := store.BucketsTitled(r.ctx, r.q, name)
+		found, err := store.BucketsTitled(r.ctx, r.q, name)
 		if err != nil {
 			return 0, err
 		}
@@ -68,10 +68,14 @@ func (r resolver) Resolve(field, name string) (int64, error) {
 		case 0:
 			return 0, fmt.Errorf("no bucket is called %q", name)
 		case 1:
-			return ids[0], nil
+			return found[0].ID, nil
+		}
+		identifiers := make([]string, len(found))
+		for i, bucket := range found {
+			identifiers[i] = bucket.Identifier
 		}
 		return 0, fmt.Errorf("%d buckets are called %q (%s); use the identifier",
-			len(found), name, strings.Join(found, ", "))
+			len(found), name, strings.Join(identifiers, ", "))
 	}
 	return 0, fmt.Errorf("%s doesn't take names", field)
 }
@@ -87,13 +91,19 @@ func zone(tz string) (*time.Location, error) {
 	return loc, nil
 }
 
-func (s *Service) parseQuery(ctx context.Context, a Actor, q string, loc *time.Location) (csql.Node, error) {
-	n, err := csql.Parse(q)
+func (s *Service) queryResolver(ctx context.Context, a Actor, loc *time.Location) resolver {
+	return resolver{ctx: ctx, q: s.DB.R, me: a.UserID, now: time.UnixMicro(s.Clock()).In(loc)}
+}
+
+func (r resolver) parse(query string) (csql.Node, error) {
+	n, err := csql.Parse(query)
 	if err == nil && n != nil {
-		err = csql.Resolve(n, resolver{ctx: ctx, q: s.DB.R, me: a.UserID, now: time.UnixMicro(s.Clock()).In(loc)})
+		err = csql.Resolve(n, r)
 	}
-	var e *csql.Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*csql.Error](err); ok {
+		if r.viewName != "" {
+			return nil, invalidField("viewIds", "the saved view %q can't be applied: %s", r.viewName, e.Msg)
+		}
 		return nil, &Error{Code: CodeInvalid, Field: "query", Message: e.Msg, Span: []int{e.Pos, e.End}}
 	}
 	return n, err
@@ -107,7 +117,8 @@ func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.Ite
 	if err != nil {
 		return sf, err
 	}
-	n, err := s.parseQuery(ctx, a, f.Query, loc)
+	r := s.queryResolver(ctx, a, loc)
+	n, err := r.parse(f.Query)
 	if err != nil {
 		return sf, err
 	}
@@ -115,39 +126,31 @@ func (s *Service) storeFilter(ctx context.Context, a Actor, f Filter) (store.Ite
 	if n != nil {
 		all = append(all, n)
 	}
+	conditions := csql.Conditions(n)
 	for _, id := range f.ViewIDs {
-		v, err := store.SavedViewByID(ctx, s.DB.R, id)
+		name, query, err := store.SavedViewQuery(ctx, s.DB.R, id)
 		if err != nil {
 			return sf, mapErr(err)
 		}
-		vn, err := csql.Parse(v.Query)
-		if err == nil && vn != nil {
-			err = csql.Resolve(vn, resolver{ctx: ctx, q: s.DB.R, me: a.UserID, stored: true,
-				now: time.UnixMicro(s.Clock()).In(loc)})
-		}
-		var e *csql.Error
-		if errors.As(err, &e) {
-			return sf, invalidField("viewIds", "the saved view %q can't be applied: %s", v.Name, e.Msg)
-		}
+		r.viewName = name
+		vn, err := r.parse(query)
 		if err != nil {
 			return sf, err
 		}
-		if vn != nil {
-			all = append(all, vn)
+		if vn == nil {
+			continue
 		}
+		conditions += csql.Conditions(vn)
+		if conditions > maxCombined {
+			return sf, invalidField("viewIds", "the filter and its saved views have more than %d conditions together; use fewer views", maxCombined)
+		}
+		all = append(all, vn)
 	}
-	if csql.Conditions(all...) > maxCombined {
-		return sf, invalidField("viewIds", "the filter and its saved views have more than %d conditions together; use fewer views", maxCombined)
-	}
-	switch len(all) {
-	case 0:
-	case 1:
-		sf.Where, sf.WhereArgs = csql.Compile(all[0])
-	default:
+	if len(all) > 0 {
 		sf.Where, sf.WhereArgs = csql.Compile(csql.And{Of: all})
 	}
 	if f.HideDoneBuckets {
-		sf.BucketsDoneSince = s.Clock() - DoneFor
+		sf.BucketsDoneSince = r.now.UnixMicro() - DoneFor
 	}
 	return sf, nil
 }

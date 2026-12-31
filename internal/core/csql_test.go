@@ -189,6 +189,29 @@ func TestDaysAreReadInTheReadersZone(t *testing.T) {
 	requireCode(t, err, CodeInvalid)
 }
 
+func TestFilterAndSavedViewShareTheSameDay(t *testing.T) {
+	w := newWorld(t)
+	view, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Today", Query: "created = today"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 9, 30, 23, 59, 59, 0, time.UTC)
+	w.Clock = func() int64 { return now.UnixMicro() }
+	ticket := w.ticket(w.sol, w.marta, "Before midnight")
+	w.Clock = func() int64 {
+		at := now
+		now = now.Add(time.Second)
+		return at.UnixMicro()
+	}
+	page, err := w.ListItems(w.ctx, w.marta, Filter{Query: "created = today", ViewIDs: []int64{view.ID}}, "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != ticket.ID {
+		t.Fatalf("expected the ticket created before midnight, got %v", page.Items)
+	}
+}
+
 func TestReservedWordsAreNoOnesName(t *testing.T) {
 	w := newWorld(t)
 	it := w.ticket(w.sol, w.marta, "named")

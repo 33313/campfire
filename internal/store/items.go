@@ -247,24 +247,9 @@ func DeleteItem(ctx context.Context, q Q, id int64) error {
 	return err
 }
 
-func BucketsTitled(ctx context.Context, q Q, title string) (ids []int64, identifiers []string, err error) {
-	rows, err := q.QueryContext(ctx, `
-		SELECT i.id, ot.short_code || '-' || i.number FROM items i
-		JOIN teams ot ON ot.id = i.origin_team_id
+func BucketsTitled(ctx context.Context, q Q, title string) ([]ItemRef, error) {
+	return queryList(ctx, q, scanItemRef, itemRefQuery+`
 		WHERE i.kind = 'bucket' AND campfire_fold(i.title) = ?`, Fold(title))
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var identifier string
-		if err := rows.Scan(&id, &identifier); err != nil {
-			return nil, nil, err
-		}
-		ids, identifiers = append(ids, id), append(identifiers, identifier)
-	}
-	return ids, identifiers, rows.Err()
 }
 
 func BucketImpact(ctx context.Context, q Q, bucketID int64) (items, teams int, err error) {
