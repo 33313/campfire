@@ -111,7 +111,7 @@ func (s *Service) Clone(ctx context.Context, a Actor, itemID int64) (*Item, erro
 		if src.Kind != store.KindTicket {
 			return invalidField("itemId", "only a ticket can be cloned")
 		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, src); err != nil {
+		if err := s.requireItemEdit(ctx, t.Tx, a, src.Ref()); err != nil {
 			return err
 		}
 		created, err := s.derive(ctx, t, src, src.Title, "cloned_from")
@@ -142,11 +142,11 @@ func (s *Service) Split(ctx context.Context, a Actor, itemID int64, titles []str
 		if src.Kind != store.KindTicket {
 			return invalidField("itemId", "only a ticket can be split")
 		}
-		if err := s.requireItemEdit(ctx, t.Tx, a, src); err != nil {
+		if err := s.requireItemEdit(ctx, t.Tx, a, src.Ref()); err != nil {
 			return err
 		}
 		res := &SplitResult{}
-		var made []store.Item
+		var made []store.ItemRef
 		for _, title := range titles {
 			title, err := validateTitle(title)
 			if err != nil {
@@ -156,7 +156,7 @@ func (s *Service) Split(ctx context.Context, a Actor, itemID int64, titles []str
 			if err != nil {
 				return err
 			}
-			if err := s.addRelation(ctx, t, created, src, store.RelFollowsUp); err != nil {
+			if err := s.addRelation(ctx, t, created, src.Ref(), store.RelFollowsUp); err != nil {
 				return err
 			}
 			for _, sibling := range made {
@@ -191,17 +191,17 @@ func (s *Service) Split(ctx context.Context, a Actor, itemID int64, titles []str
 	return out, err
 }
 
-func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sourceField string) (store.Item, error) {
+func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sourceField string) (store.ItemRef, error) {
 	if err := requireActiveTeam(ctx, t.Tx, src.TeamID); err != nil {
-		return store.Item{}, err
+		return store.ItemRef{}, err
 	}
 	def, err := store.WorkStateByRole(ctx, t.Tx, src.TeamID, store.RoleDefault)
 	if err != nil {
-		return store.Item{}, err
+		return store.ItemRef{}, err
 	}
 	assigneeID := src.AssigneeID
 	if active, err := store.IsActive(ctx, t.Tx, assigneeID); err != nil {
-		return store.Item{}, err
+		return store.ItemRef{}, err
 	} else if !active {
 		assigneeID = 0
 	}
@@ -212,24 +212,15 @@ func (s *Service) derive(ctx context.Context, t *wtx, src store.Item, title, sou
 		StateID: def.ID, CreatedAt: t.now, UpdatedAt: t.now,
 	})
 	if err != nil {
-		return store.Item{}, err
+		return store.ItemRef{}, err
 	}
-	if _, err := store.SyncMedia(ctx, t.Tx, created.ID, 0, created.Description); err != nil {
-		return store.Item{}, err
+	if _, err := store.SyncMedia(ctx, t.Tx, created.ID, 0, src.Description); err != nil {
+		return store.ItemRef{}, err
 	}
 	if err := t.log(ctx, store.Event{Kind: store.EvItemCreated, Entity: "item",
 		EntityID: created.ID, ItemID: created.ID, TeamID: created.TeamID,
-		NewValue: created.Title, Field: sourceField, OldValue: src.Identifier}); err != nil {
-		return store.Item{}, err
+		NewValue: title, Field: sourceField, OldValue: src.Identifier}); err != nil {
+		return store.ItemRef{}, err
 	}
-	labels, err := store.ItemLabels(ctx, t.Tx, src.ID)
-	if err != nil {
-		return store.Item{}, err
-	}
-	for _, l := range labels {
-		if _, err := store.AddItemLabel(ctx, t.Tx, created.ID, l.ID); err != nil {
-			return store.Item{}, err
-		}
-	}
-	return created, nil
+	return created, store.CopyItemLabels(ctx, t.Tx, src.ID, created.ID)
 }

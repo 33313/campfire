@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -311,15 +312,21 @@ func pathID(r *http.Request, name string) (int64, error) {
 	return v, nil
 }
 
-func queryInt(r *http.Request, name string) int64 {
-	v, _ := strconv.ParseInt(r.URL.Query().Get(name), 10, 64)
+type query struct{ url.Values }
+
+func queryFrom(r *http.Request) query { return query{r.URL.Query()} }
+
+func (q query) limit() int { return int(q.number("limit")) }
+
+func (q query) number(name string) int64 {
+	v, _ := strconv.ParseInt(q.Get(name), 10, 64)
 	return v
 }
 
-func queryInts(r *http.Request, name string) []int64 {
+func (q query) numbers(name string) []int64 {
 	var out []int64
-	for _, raw := range r.URL.Query()[name] {
-		for _, part := range strings.Split(raw, ",") {
+	for _, raw := range q.Values[name] {
+		for part := range strings.SplitSeq(raw, ",") {
 			if v, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64); err == nil {
 				out = append(out, v)
 			}
@@ -328,8 +335,8 @@ func queryInts(r *http.Request, name string) []int64 {
 	return out
 }
 
-func queryBool(r *http.Request, name string) bool {
-	v := r.URL.Query().Get(name)
+func (q query) flag(name string) bool {
+	v := q.Get(name)
 	return v == "1" || v == "true"
 }
 
@@ -360,5 +367,38 @@ func withIDBody[T any](next func(http.ResponseWriter, *http.Request, core.Actor,
 			return nil, err
 		}
 		return next(w, r, a, id, in)
+	})
+}
+
+func action[R any](fn func(context.Context, core.Actor) (R, error)) handler {
+	return func(_ http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+		return fn(r.Context(), a)
+	}
+}
+
+func bodyAction[T, R any](fn func(context.Context, core.Actor, T) (R, error)) handler {
+	return withBody(func(_ http.ResponseWriter, r *http.Request, a core.Actor, in T) (any, error) {
+		return fn(r.Context(), a, in)
+	})
+}
+
+func byID[R any](fn func(context.Context, core.Actor, int64) (R, error)) handler {
+	return withID(func(_ http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
+		return fn(r.Context(), a, id)
+	})
+}
+
+func commandByID(fn func(context.Context, core.Actor, int64) error) handler {
+	return withID(func(_ http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
+		return nil, fn(r.Context(), a, id)
+	})
+}
+
+func (s *Server) handleAdmin(pattern string, next handler) {
+	s.handle(pattern, func(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+		if err := core.RequireInstanceAdmin(a); err != nil {
+			return nil, err
+		}
+		return next(w, r, a)
 	})
 }

@@ -254,17 +254,14 @@ func (s *Service) ResolveSession(ctx context.Context, token string) (Actor, erro
 	if err != nil {
 		return Actor{}, err
 	}
-	u, err := store.UserByID(ctx, s.DB.R, sess.UserID)
-	if err != nil {
-		return Actor{}, err
-	}
+
 	if now-sess.LastUsedAt > int64(time.Hour/time.Microsecond) {
 		expires := now + int64(sessionLifetime/time.Microsecond)
 		_ = s.DB.Write(ctx, func(tx *sql.Tx) error {
 			return store.TouchSession(ctx, tx, sess.ID, now, expires)
 		})
 	}
-	return Actor{UserID: u.ID, Username: u.Username, IsAdmin: u.IsAdmin, SessionID: sess.ID}, nil
+	return Actor{UserID: sess.UserID, Username: sess.Username, IsAdmin: sess.IsAdmin, SessionID: sess.ID}, nil
 }
 
 func (s *Service) ResolveAgentToken(ctx context.Context, token string) (Actor, error) {
@@ -278,17 +275,14 @@ func (s *Service) ResolveAgentToken(ctx context.Context, token string) (Actor, e
 	if err != nil {
 		return Actor{}, err
 	}
-	u, err := store.UserByID(ctx, s.DB.R, tok.UserID)
-	if err != nil {
-		return Actor{}, err
-	}
+
 	now := s.Clock()
 	if now-tok.LastUsedAt > int64(time.Hour/time.Microsecond) {
 		_ = s.DB.Write(ctx, func(tx *sql.Tx) error {
 			return store.TouchAgentToken(ctx, tx, tok.ID, now)
 		})
 	}
-	return Actor{UserID: u.ID, Username: u.Username, IsAdmin: u.IsAdmin, AgentTokenID: tok.ID}, nil
+	return Actor{UserID: tok.UserID, Username: tok.Username, IsAdmin: tok.IsAdmin, AgentTokenID: tok.ID}, nil
 }
 
 func (s *Service) SignOut(ctx context.Context, a Actor) error {

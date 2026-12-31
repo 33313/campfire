@@ -18,23 +18,13 @@ type Data struct {
 }
 
 func (s *Server) getData(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	d := s.Data
 	return map[string]any{"directory": filepath.Dir(d.Database), "database": d.Database,
 		"config": d.Config, "snapshots": d.Snapshots, "movesSnapshots": d.MovesSnapshots,
 		"fixed": d.Fixed}, nil
 }
 
-func (s *Server) moveData(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
-	var in struct{ Directory string }
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) moveData(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Directory string }) (any, error) {
 	if s.Data.Fixed || s.Data.Move == nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Field: "directory", Message: "this deployment decides where the data lives"}
 	}

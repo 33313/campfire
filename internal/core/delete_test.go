@@ -2,7 +2,6 @@ package core
 
 import (
 	"io"
-	"slices"
 	"strings"
 	"testing"
 
@@ -42,7 +41,10 @@ func TestDeletingABucketKeepsItsTickets(t *testing.T) {
 
 	_, err = w.GetItem(w.ctx, w.admin, doomed.ID)
 	requireCode(t, err, CodeNotFound)
-	for _, before := range []*Item{ours, theirs, done} {
+	if len(w.events) != 4 || w.events[3].Kind != store.EvItemDeleted {
+		t.Fatalf("bucket deletion events: %+v", w.events)
+	}
+	for i, before := range []*Item{done, theirs, ours} {
 		after, err := w.GetItem(w.ctx, w.marta, before.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -65,8 +67,10 @@ func TestDeletingABucketKeepsItsTickets(t *testing.T) {
 			e.ActorID != w.admin.UserID || e.TeamID != before.TeamID {
 			t.Fatalf("%s recorded %+v", before.Identifier, e)
 		}
-		if !slices.ContainsFunc(w.events, func(e store.Event) bool { return e.ItemIdentifier == before.Identifier }) {
-			t.Fatalf("nobody was told that %s changed", before.Identifier)
+		n := w.events[i]
+		if n.Kind != store.EvItemUpdated || n.ItemIdentifier != before.Identifier || n.TeamID != before.TeamID ||
+			n.BucketIdentifier != "" || n.Seq != e.Seq {
+			t.Fatalf("notification for %s: %+v", before.Identifier, n)
 		}
 	}
 	if after, err := w.GetItem(w.ctx, w.marta, elsewhere.ID); err != nil || after.BucketID != kept.ID ||

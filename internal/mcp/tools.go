@@ -31,7 +31,7 @@ var (
 	pQuery = map[string]any{"type": "string", "description": csqlHelp}
 )
 
-func call[T any](fn func(context.Context, core.Actor, T) (any, error)) func(context.Context, core.Actor, json.RawMessage) (any, error) {
+func call[T, R any](fn func(context.Context, core.Actor, T) (R, error)) func(context.Context, core.Actor, json.RawMessage) (any, error) {
 	return func(ctx context.Context, a core.Actor, args json.RawMessage) (any, error) {
 		var in T
 		dec := json.NewDecoder(bytes.NewReader(args))
@@ -267,9 +267,7 @@ func (s *Server) toolset() []tool {
 				"relations": map[string]any{"type": "array",
 					"items": obj(map[string]any{"kind": pRelationKind, "toId": pInt}, "kind", "toId")},
 			}, "kind", "teamId", "title"),
-			Call: call(func(ctx context.Context, a core.Actor, in core.NewItem) (any, error) {
-				return svc.CreateItem(ctx, a, in)
-			}),
+			Call: call(svc.CreateItem),
 		},
 		{
 			Name: "update_item", Operation: "updateItem",
@@ -357,9 +355,7 @@ func (s *Server) toolset() []tool {
 				"reason": map[string]any{"type": "string", "enum": []string{"cancelled", "duplicate"}},
 				"note":   pString,
 			}, "itemIds", "field"),
-			Call: call(func(ctx context.Context, a core.Actor, in core.BulkEdit) (any, error) {
-				return svc.ApplyBulkEdit(ctx, a, in)
-			}),
+			Call: call(svc.ApplyBulkEdit),
 		},
 		{
 			Name: "add_label", Operation: "addLabel",
@@ -448,9 +444,7 @@ func (s *Server) toolset() []tool {
 				"teamId": pInt, "name": pString, "pinBoard": pBool, "pinBacklog": pBool,
 				"query": map[string]any{"type": "string", "description": csqlHelp},
 			}, "teamId", "name"),
-			Call: call(func(ctx context.Context, a core.Actor, in core.ViewInput) (any, error) {
-				return svc.CreateSavedView(ctx, a, in)
-			}),
+			Call: call(svc.CreateSavedView),
 		},
 		{
 			Name: "update_saved_view", Operation: "updateSavedView",

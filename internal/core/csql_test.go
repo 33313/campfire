@@ -18,7 +18,7 @@ func TestQueriesComposeWithAndOrNot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	roses := w.bucket(w.sol, w.marta, "Roses")
+	roses := w.bucket(w.sol, w.marta, "Róże")
 	mk("pruning", NewItem{AssigneeID: w.marta.UserID, Priority: 1, Labels: []string{"garden"}, BucketID: roses.ID})
 	mk("watering", NewItem{AssigneeID: w.marta.UserID, Priority: 3})
 	mk("compost", NewItem{Priority: 2, Labels: []string{"garden", "soil"}, Description: "Turn the heap"})
@@ -38,22 +38,27 @@ func TestQueriesComposeWithAndOrNot(t *testing.T) {
 		return out
 	}
 	for q, want := range map[string][]string{
-		"assignee = marta":                                        {"pruning", "watering"},
-		"assignee = me and label = garden":                        {"pruning"},
-		"assignee = marta or label = soil":                        {"compost", "pruning", "watering"},
-		"not label = garden":                                      {"fence", "watering"},
-		"label = garden and not (bucket = Roses or priority = 1)": {"compost"},
-		"assignee != marta":                                       {"compost", "fence"},
-		"assignee = none and label = none":                        {"fence"},
-		"priority <= P2":                                          {"compost", "pruning"},
-		"label in (soil) or bucket != none":                       {"compost", "pruning"},
-		`text ~ heap or text ~ "PRUN"`:                            {"compost", "pruning"},
-		"label not in (garden, soil) and priority > 3":            {"fence"},
-		"kind != bucket and priority = 4":                         {"fence"},
+		"assignee = marta":                                       {"pruning", "watering"},
+		"assignee = me and label = garden":                       {"pruning"},
+		"assignee = marta or label = soil":                       {"compost", "pruning", "watering"},
+		"not label = garden":                                     {"fence", "watering"},
+		"label = garden and not (bucket = RÓŻE or priority = 1)": {"compost"},
+		"assignee != marta":                                      {"compost", "fence"},
+		"assignee = none and label = none":                       {"fence"},
+		"priority <= P2":                                         {"compost", "pruning"},
+		"label in (soil) or bucket != none":                      {"compost", "pruning"},
+		`text ~ heap or text ~ "PRUN"`:                           {"compost", "pruning"},
+		"label not in (garden, soil) and priority > 3":           {"fence"},
+		"kind != bucket and priority = 4":                        {"fence"},
 	} {
 		if got := titles(q); !slices.Equal(got, want) {
 			t.Errorf("%q matched %v, want %v", q, got, want)
 		}
+	}
+	other := w.bucket(w.ter, w.sam, "róże")
+	_, err := w.ListItems(w.ctx, w.marta, Filter{Query: `bucket = "Róże"`}, "", 50)
+	if err == nil || !strings.Contains(err.Error(), roses.Identifier) || !strings.Contains(err.Error(), other.Identifier) {
+		t.Fatalf("ambiguous bucket title: %v", err)
 	}
 }
 
@@ -182,6 +187,29 @@ func TestDaysAreReadInTheReadersZone(t *testing.T) {
 	}
 	_, err := w.ListItems(w.ctx, w.marta, Filter{Query: "created = today", TZ: "Mars/Olympus"}, "", 50)
 	requireCode(t, err, CodeInvalid)
+}
+
+func TestFilterAndSavedViewShareTheSameDay(t *testing.T) {
+	w := newWorld(t)
+	view, err := w.CreateSavedView(w.ctx, w.marta, ViewInput{TeamID: w.sol.ID, Name: "Today", Query: "created = today"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 9, 30, 23, 59, 59, 0, time.UTC)
+	w.Clock = func() int64 { return now.UnixMicro() }
+	ticket := w.ticket(w.sol, w.marta, "Before midnight")
+	w.Clock = func() int64 {
+		at := now
+		now = now.Add(time.Second)
+		return at.UnixMicro()
+	}
+	page, err := w.ListItems(w.ctx, w.marta, Filter{Query: "created = today", ViewIDs: []int64{view.ID}}, "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != ticket.ID {
+		t.Fatalf("expected the ticket created before midnight, got %v", page.Items)
+	}
 }
 
 func TestReservedWordsAreNoOnesName(t *testing.T) {

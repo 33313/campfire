@@ -17,21 +17,21 @@ func (s *Server) routes() {
 	s.handle("GET /api/instance", s.getInstance)
 	s.handle("POST /api/instance/bootstrap", withBody(s.bootstrap))
 	s.handle("GET /api/instance/status", s.getInstanceStatus)
-	s.handle("GET /api/instance/updates", s.getUpdates)
-	s.handle("POST /api/instance/updates", s.installUpdate)
-	s.handle("PUT /api/instance/updates", s.setUpdates)
-	s.handle("POST /api/instance/updates/check", s.checkUpdates)
-	s.handle("GET /api/themes", s.getThemes)
+	s.handleAdmin("GET /api/instance/updates", s.getUpdates)
+	s.handleAdmin("POST /api/instance/updates", s.installUpdate)
+	s.handleAdmin("PUT /api/instance/updates", withBody(s.setUpdates))
+	s.handleAdmin("POST /api/instance/updates/check", s.checkUpdates)
+	s.handle("GET /api/themes", action(s.svc.Themes))
 	s.handle("PUT /api/themes/{scope}", withBody(s.setThemes))
-	s.handle("PUT /api/instance/appearance", withBody(s.setAppearance))
+	s.handle("PUT /api/instance/appearance", bodyAction(s.svc.SetAppearance))
 	s.handle("GET /api/instance/icon", s.getTabIcon)
 	s.handle("PUT /api/instance/icon", s.setTabIcon)
-	s.handle("DELETE /api/instance/icon", s.removeTabIcon)
-	s.handle("GET /api/instance/data", s.getData)
-	s.handle("POST /api/instance/data", s.moveData)
-	s.handle("POST /api/icon-sets", withBody(s.createIconSet))
+	s.handle("DELETE /api/instance/icon", action(s.svc.RemoveTabIcon))
+	s.handleAdmin("GET /api/instance/data", s.getData)
+	s.handleAdmin("POST /api/instance/data", withBody(s.moveData))
+	s.handle("POST /api/icon-sets", bodyAction(s.svc.CreateIconSet))
 	s.handle("PATCH /api/icon-sets/{id}", withIDBody(s.updateIconSet))
-	s.handle("DELETE /api/icon-sets/{id}", withID(s.deleteIconSet))
+	s.handle("DELETE /api/icon-sets/{id}", commandByID(s.svc.DeleteIconSet))
 	s.handle("POST /api/auth/signin", withBody(s.signIn))
 	s.handle("POST /api/auth/signout", s.signOut)
 	s.handle("GET /api/auth/session", s.session)
@@ -48,48 +48,48 @@ func (s *Server) routes() {
 	s.handle("GET /api/users/{username}/profile", s.profile)
 	s.handle("POST /api/users", withBody(s.createUser))
 	s.handle("PATCH /api/users/{id}", withIDBody(s.updateUser))
-	s.handle("POST /api/users/{id}/reset", withID(s.createReset))
-	s.handle("DELETE /api/users/{id}/totp", withID(s.resetTOTP))
+	s.handle("POST /api/users/{id}/reset", byID(s.svc.CreatePasswordReset))
+	s.handle("DELETE /api/users/{id}/totp", commandByID(s.svc.ResetTOTP))
 	s.handle("PATCH /api/profile", withBody(s.updateProfile))
-	s.handle("POST /api/invitations", s.createInvitation)
+	s.handle("POST /api/invitations", action(s.svc.CreateInvitation))
 	s.handle("GET /api/agent-tokens", s.listAgentTokens)
 	s.handle("POST /api/agent-tokens", withBody(s.issueAgentToken))
-	s.handle("DELETE /api/agent-tokens/{id}", withID(s.revokeAgentToken))
+	s.handle("DELETE /api/agent-tokens/{id}", commandByID(s.svc.RevokeAgentToken))
 
 	s.handle("GET /api/teams", s.listTeams)
 	s.handle("POST /api/teams", withBody(s.createTeam))
-	s.handle("GET /api/teams/{id}", withID(s.getTeam))
+	s.handle("GET /api/teams/{id}", byID(s.svc.Team))
 	s.handle("PATCH /api/teams/{id}", withIDBody(s.updateTeam))
 	s.handle("POST /api/teams/{id}/archive", withIDBody(s.archiveTeam))
-	s.handle("GET /api/teams/{id}/members", withID(s.listMembers))
-	s.handle("PUT /api/teams/{id}/members/{userId}", s.setMember)
-	s.handle("DELETE /api/teams/{id}/members/{userId}", s.removeMember)
-	s.handle("GET /api/teams/{id}/states", withID(s.listStates))
+	s.handle("GET /api/teams/{id}/members", byID(s.svc.ListMembers))
+	s.handle("PUT /api/teams/{id}/members/{userId}", withID(s.setMember))
+	s.handle("DELETE /api/teams/{id}/members/{userId}", withID(s.removeMember))
+	s.handle("GET /api/teams/{id}/states", byID(s.svc.ListWorkStates))
 	s.handle("POST /api/teams/{id}/states", withIDBody(s.createState))
 	s.handle("PATCH /api/states/{id}", withIDBody(s.updateState))
-	s.handle("DELETE /api/states/{id}", withID(s.deleteState))
+	s.handle("DELETE /api/states/{id}", commandByID(s.svc.DeleteWorkState))
 
 	s.handle("GET /api/teams/{id}/board", withID(s.board))
 	s.handle("GET /api/teams/{id}/board/{stateId}", withID(s.boardColumn))
 	s.handle("GET /api/teams/{id}/backlog", withID(s.backlog))
-	s.handle("GET /api/teams/{id}/views", withID(s.listViews))
-	s.handle("POST /api/views", withBody(s.createView))
+	s.handle("GET /api/teams/{id}/views", byID(s.svc.ListSavedViews))
+	s.handle("POST /api/views", bodyAction(s.svc.CreateSavedView))
 	s.handle("PATCH /api/views/{id}", withIDBody(s.updateView))
-	s.handle("DELETE /api/views/{id}", withID(s.deleteView))
+	s.handle("DELETE /api/views/{id}", commandByID(s.svc.DeleteSavedView))
 	s.handle("GET /api/buckets", s.bucketIndex)
 	s.handle("GET /api/buckets/states", s.bucketStates)
 
 	s.handle("GET /api/items", s.listItems)
 	s.handle("GET /api/items/suggestions", s.suggestItems)
 	s.handle("POST /api/items", withBody(s.createItem))
-	s.handle("POST /api/items/bulk", withBody(s.bulkEdit))
-	s.handle("GET /api/items/{id}", withID(s.getItem))
+	s.handle("POST /api/items/bulk", bodyAction(s.svc.ApplyBulkEdit))
+	s.handle("GET /api/items/{id}", byID(s.svc.GetItem))
 	s.handle("PATCH /api/items/{id}", withIDBody(s.updateItem))
-	s.handle("DELETE /api/items/{id}", withID(s.deleteItem))
+	s.handle("DELETE /api/items/{id}", commandByID(s.svc.DeleteItem))
 	s.handle("GET /api/items/{id}/impact", withID(s.itemImpact))
 	s.handle("POST /api/items/{id}/move", withIDBody(s.moveItem))
 	s.handle("POST /api/items/{id}/rank", withIDBody(s.rankItem))
-	s.handle("POST /api/items/{id}/clone", withID(s.cloneItem))
+	s.handle("POST /api/items/{id}/clone", byID(s.svc.Clone))
 	s.handle("POST /api/items/{id}/split", withIDBody(s.splitItem))
 	s.handle("POST /api/items/{id}/reassign", withIDBody(s.reassignBucket))
 	s.handle("GET /api/items/{id}/contents", withID(s.bucketContents))
@@ -98,38 +98,38 @@ func (s *Server) routes() {
 	s.handle("POST /api/items/{id}/relations", withIDBody(s.addRelation))
 	s.handle("POST /api/items/{id}/pull-requests", withIDBody(s.addManualPull))
 	s.handle("DELETE /api/items/{id}/pull-requests/{pullId}", withID(s.removeManualPull))
-	s.handle("DELETE /api/relations/{id}", withID(s.removeRelation))
+	s.handle("DELETE /api/relations/{id}", commandByID(s.svc.RemoveRelation))
 	s.handle("GET /api/items/{id}/comments", withID(s.listComments))
 	s.handle("POST /api/items/{id}/comments", withIDBody(s.addComment))
 	s.handle("GET /api/items/{id}/history", withID(s.itemHistory))
 	s.handle("PATCH /api/comments/{id}", withIDBody(s.updateComment))
 	s.handle("DELETE /api/comments/{id}", withID(s.deleteComment))
 	s.handle("POST /api/images", s.uploadImage)
-	s.handle("GET /api/images/{id}", withID(s.getImage))
+	s.handle("GET /api/images/{id}", byID(s.svc.Image))
 	s.handle("GET /{identifier}/media/{filename}", s.getMedium)
 	s.handle("GET /api/items/{id}/media", s.gallery)
 	s.handle("GET /api/unassigned-media", s.gallery)
 	s.handle("POST /api/items/{id}/media", withIDBody(s.reserveMedium))
 	s.handle("PUT /api/uploads/{id}", withID(s.uploadMedium))
 	s.handle("POST /api/media/delete", withBody(s.deleteMedia))
-	s.handle("GET /api/upload-errors", s.listUploadErrors)
-	s.handle("DELETE /api/upload-errors/{id}", s.dismissUploadError)
+	s.handleAdmin("GET /api/upload-errors", s.listUploadErrors)
+	s.handleAdmin("DELETE /api/upload-errors/{id}", s.dismissUploadError)
 	s.handle("GET /api/lookup/{identifier}", s.lookup)
-	s.handle("GET /api/labels", s.listLabels)
+	s.handle("GET /api/labels", action(s.svc.ListLabels))
 
-	s.handle("GET /api/snapshots", s.listSnapshots)
-	s.handle("POST /api/snapshots", s.createSnapshot)
-	s.handle("GET /api/snapshots/import", s.checkImport)
-	s.handle("POST /api/snapshots/import", s.importSnapshot)
-	s.handle("GET /api/snapshots/{name}/export", s.exportSnapshot)
-	s.handle("DELETE /api/snapshots/{name}", s.deleteSnapshot)
-	s.handle("POST /api/snapshots/{name}/restore", s.applySnapshot)
-	s.handle("POST /api/restore", s.restoreSnapshot)
+	s.handleAdmin("GET /api/snapshots", s.listSnapshots)
+	s.handleAdmin("POST /api/snapshots", s.createSnapshot)
+	s.handleAdmin("GET /api/snapshots/import", s.checkImport)
+	s.handleAdmin("POST /api/snapshots/import", s.importSnapshot)
+	s.handleAdmin("GET /api/snapshots/{name}/export", s.exportSnapshot)
+	s.handleAdmin("DELETE /api/snapshots/{name}", s.deleteSnapshot)
+	s.handleAdmin("POST /api/snapshots/{name}/restore", withBody(s.applySnapshot))
+	s.handleAdmin("POST /api/restore", withBody(s.restoreSnapshot))
 
-	s.handle("GET /api/forges", s.listForges)
+	s.handle("GET /api/forges", action(s.svc.Forges))
 	s.handle("POST /api/forges", withBody(s.addForge))
 	s.handle("PATCH /api/forges/{id}", withIDBody(s.setForgeToken))
-	s.handle("DELETE /api/forges/{id}", withID(s.deleteForge))
+	s.handle("DELETE /api/forges/{id}", commandByID(s.svc.DeleteForge))
 	s.handle("POST /api/forges/{id}/secret", withID(s.rotateForgeSecret))
 	s.handle("POST /api/forges/{id}/sync", withID(s.syncForge))
 	s.handle("POST /api/forges/{id}/webhook", withID(s.forgeWebhook))
@@ -180,16 +180,8 @@ func (s *Server) PageColors(r *http.Request) map[string]string {
 	return colors
 }
 
-func (s *Server) getThemes(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.Themes(r.Context(), a)
-}
-
 func (s *Server) setThemes(w http.ResponseWriter, r *http.Request, a core.Actor, in store.ThemeSettings) (any, error) {
 	return nil, s.svc.SetThemeSettings(r.Context(), a, r.PathValue("scope"), in)
-}
-
-func (s *Server) setAppearance(w http.ResponseWriter, r *http.Request, a core.Actor, in core.AppearancePatch) (any, error) {
-	return s.svc.SetAppearance(r.Context(), a, in)
 }
 
 func (s *Server) getTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -208,20 +200,8 @@ func (s *Server) setTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor
 	return s.svc.SetTabIcon(r.Context(), a, data)
 }
 
-func (s *Server) removeTabIcon(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.RemoveTabIcon(r.Context(), a)
-}
-
-func (s *Server) createIconSet(w http.ResponseWriter, r *http.Request, a core.Actor, in core.NewIconSet) (any, error) {
-	return s.svc.CreateIconSet(r.Context(), a, in)
-}
-
 func (s *Server) updateIconSet(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Hidden bool }) (any, error) {
 	return nil, s.svc.SetIconSetHidden(r.Context(), a, id, in.Hidden)
-}
-
-func (s *Server) deleteIconSet(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return nil, s.svc.DeleteIconSet(r.Context(), a, id)
 }
 
 func (s *Server) getInstanceStatus(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
@@ -256,9 +236,6 @@ type updateStatus struct {
 }
 
 func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	if s.Updates == nil {
 		return updateStatus{}, nil
 	}
@@ -269,16 +246,9 @@ func (s *Server) getUpdates(w http.ResponseWriter, r *http.Request, a core.Actor
 	return updateStatus{s.Updates.Status(), automatic && s.InstallUpdate != nil, s.UpdateUnavailable}, nil
 }
 
-func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
-	var in struct {
-		Automatic bool `json:"automatic"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
+func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
+	Automatic bool `json:"automatic"`
+}) (any, error) {
 	if in.Automatic && s.InstallUpdate == nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Message: "this instance cannot install updates", Field: "automatic"}
 	}
@@ -292,9 +262,6 @@ func (s *Server) setUpdates(w http.ResponseWriter, r *http.Request, a core.Actor
 }
 
 func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	if s.Updates != nil {
 		s.Updates.Check(context.WithoutCancel(r.Context()))
 		s.Announce("updates")
@@ -303,9 +270,6 @@ func (s *Server) checkUpdates(w http.ResponseWriter, r *http.Request, a core.Act
 }
 
 func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	if err := core.RequireInstanceAdmin(a); err != nil {
-		return nil, err
-	}
 	if s.InstallUpdate == nil {
 		return nil, &core.Error{Code: core.CodeInvalid, Message: "this instance cannot install updates"}
 	}
@@ -438,16 +402,13 @@ func (s *Server) createRecoveryCodes(w http.ResponseWriter, r *http.Request, a c
 	return map[string][]string{"recoveryCodes": codes}, nil
 }
 
-func (s *Server) resetTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return nil, s.svc.ResetTOTP(r.Context(), a, id)
-}
-
 func (s *Server) disableTOTP(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Password string }) (any, error) {
 	return nil, s.svc.DisableTOTP(r.Context(), a, in.Password)
 }
 
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.ListUsers(r.Context(), a, queryInt(r, "after"), int(queryInt(r, "limit")))
+	q := queryFrom(r)
+	return s.svc.ListUsers(r.Context(), a, q.number("after"), q.limit())
 }
 
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
@@ -469,10 +430,6 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, a core.Actor
 	return nil, nil
 }
 
-func (s *Server) createReset(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.CreatePasswordReset(r.Context(), a, id)
-}
-
 func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Contact, Avatar, Bio string }) (any, error) {
 	return nil, s.svc.UpdateProfile(r.Context(), a, in.Contact, in.Avatar, in.Bio)
 }
@@ -481,22 +438,15 @@ func (s *Server) profile(w http.ResponseWriter, r *http.Request, a core.Actor) (
 	return s.svc.Profile(r.Context(), a, r.PathValue("username"))
 }
 
-func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.CreateInvitation(r.Context(), a)
-}
-
 func (s *Server) listAgentTokens(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	q := queryFrom(r)
 	userID := a.UserID
-	if r.URL.Query().Has("userId") {
-		userID = queryInt(r, "userId")
+	if q.Has("userId") {
+		userID = q.number("userId")
 	}
 	return s.svc.ListAgentTokens(r.Context(), a, userID)
 }
 
 func (s *Server) issueAgentToken(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Name string }) (any, error) {
 	return s.svc.IssueAgentToken(r.Context(), a, in.Name)
-}
-
-func (s *Server) revokeAgentToken(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return nil, s.svc.RevokeAgentToken(r.Context(), a, id)
 }

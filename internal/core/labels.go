@@ -20,7 +20,7 @@ func validateLabel(name string) (string, error) {
 	return name, notReserved("label", name)
 }
 
-func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.Item, name string) error {
+func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.ItemRef, name string) error {
 	name, err := validateLabel(name)
 	if err != nil {
 		return err
@@ -39,7 +39,7 @@ func (s *Service) attachLabel(ctx context.Context, t *wtx, it store.Item, name s
 
 func (s *Service) AddLabel(ctx context.Context, a Actor, itemID int64, name string) (*Item, error) {
 	return s.editItem(ctx, a, itemID, func(t *wtx, it store.Item) error {
-		return s.attachLabel(ctx, t, it, name)
+		return s.attachLabel(ctx, t, it.Ref(), name)
 	})
 }
 
@@ -50,17 +50,11 @@ func (s *Service) RemoveLabel(ctx context.Context, a Actor, itemID int64, name s
 			return err
 		}
 		removed, err := store.RemoveItemLabel(ctx, t.Tx, itemID, l.ID)
-		if err != nil {
+		if err != nil || !removed {
 			return err
 		}
-		if removed {
-			if err := t.log(ctx, store.Event{Kind: store.EvLabelRemoved, Entity: "item",
-				EntityID: itemID, ItemID: itemID, TeamID: it.TeamID,
-				Field: "label", OldValue: l.Name}); err != nil {
-				return err
-			}
-		}
-		return nil
+		return t.log(ctx, store.Event{Kind: store.EvLabelRemoved, Entity: "item",
+			EntityID: itemID, ItemID: itemID, TeamID: it.TeamID, Field: "label", OldValue: l.Name})
 	})
 }
 

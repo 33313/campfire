@@ -34,7 +34,7 @@ func TestSignInIssuesASessionAndResolvesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.UserID != f.admin.UserID || !a.IsAdmin {
+	if a.UserID != f.admin.UserID || a.Username != f.admin.Username || !a.IsAdmin || a.SessionID == 0 {
 		t.Fatalf("resolved actor %+v", a)
 	}
 	if a.AgentTokenID != 0 {
@@ -272,8 +272,8 @@ func TestAgentTokenResolvesToItsUserAndRevokesImmediately(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.UserID != f.admin.UserID {
-		t.Fatalf("token resolved to user %d, want %d", a.UserID, f.admin.UserID)
+	if a.UserID != f.admin.UserID || a.Username != f.admin.Username || a.SessionID != 0 {
+		t.Fatalf("token resolved to %+v", a)
 	}
 	if a.AgentTokenID != issued.Meta.ID {
 		t.Fatal("the actor does not carry the token it arrived on")

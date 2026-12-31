@@ -15,16 +15,6 @@ import (
 	"github.com/33313/campfire/internal/store"
 )
 
-func signedInAdmin(t *testing.T) (*client, *Server) {
-	t.Helper()
-	c, _, api := newTestServer(t)
-	c.must("POST", "/api/instance/bootstrap", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signin", map[string]string{
-		"username": "root", "password": "correct horse battery"})
-	return c, api
-}
-
 func TestSnapshotsRefuseCrossOriginWrites(t *testing.T) {
 	c, api := signedInAdmin(t)
 	taken := 0
@@ -150,39 +140,8 @@ func TestDeleteSnapshotOnlyRemovesAListedSnapshot(t *testing.T) {
 	}
 }
 
-func TestSnapshotActionsNeedAnInstanceAdmin(t *testing.T) {
-	c, api := signedInAdmin(t)
-	api.Snapshots.Dir = t.TempDir()
-	snap := filepath.Join(api.Snapshots.Dir, "campfire-20260101-000000.db")
-	if err := os.WriteFile(snap, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c.must("POST", "/api/users", map[string]any{"username": "marta", "password": "correct horse battery"})
-	c.must("POST", "/api/auth/signout", nil)
-	c.must("POST", "/api/auth/signin", map[string]string{"username": "marta", "password": "correct horse battery"})
-
-	if code, _ := c.do("POST", "/api/snapshots/import", nil); code != http.StatusForbidden {
-		t.Fatalf("member import: %d", code)
-	}
-	if code, _ := c.do("GET", "/api/snapshots/import?size=1", nil); code != http.StatusForbidden {
-		t.Fatalf("member import check: %d", code)
-	}
-	if code, _ := c.do("GET", "/api/snapshots/"+filepath.Base(snap)+"/export", nil); code != http.StatusForbidden {
-		t.Fatalf("member export: %d", code)
-	}
-	if code, _ := c.do("DELETE", "/api/snapshots/"+filepath.Base(snap), nil); code != http.StatusForbidden {
-		t.Fatalf("a member's delete returned %d, want 403", code)
-	}
-	if code, _ := c.do("POST", "/api/snapshots/"+filepath.Base(snap)+"/restore", map[string]string{"confirm": "RESTORE"}); code != http.StatusForbidden {
-		t.Fatalf("member restore: %d", code)
-	}
-	if _, err := os.Stat(snap); err != nil {
-		t.Fatalf("a member removed a snapshot: %v", err)
-	}
-}
-
 func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
-	c, _, _ := newTestServer(t)
+	c, _ := newTestServer(t)
 	c.must("POST", "/api/instance/bootstrap", map[string]string{
 		"username": "root", "password": "correct horse battery"})
 	for proto, want := range map[string]bool{"": false, "https": true} {

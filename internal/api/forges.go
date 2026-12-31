@@ -57,10 +57,6 @@ func (s *Server) checkToken(ctx context.Context, f store.Forge) (string, error) 
 	return s.Forges.Account(ctx, toForge(f))
 }
 
-func (s *Server) listForges(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.Forges(r.Context(), a)
-}
-
 func (s *Server) addForge(w http.ResponseWriter, r *http.Request, a core.Actor, in struct {
 	Kind        string `json:"kind"`
 	URL         string `json:"url"`
@@ -96,10 +92,6 @@ func (s *Server) setForgeToken(w http.ResponseWriter, r *http.Request, a core.Ac
 		return nil, err
 	}
 	return s.svc.Forge(r.Context(), a, id)
-}
-
-func (s *Server) deleteForge(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return nil, s.svc.DeleteForge(r.Context(), a, id)
 }
 
 func (s *Server) syncForge(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {

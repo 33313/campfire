@@ -48,7 +48,7 @@ func (s *Service) SuggestItems(ctx context.Context, a Actor, query string, teamI
 	}
 	f := store.ItemFilter{BucketsDoneSince: s.Clock() - DoneFor, NoDescriptions: true}
 	if teamID != 0 {
-		f.TeamIDs = []int64{teamID}
+		f.TeamID = &teamID
 	}
 	return list(store.SuggestItems(ctx, s.DB.R, f, query, 6))
 }
@@ -133,9 +133,9 @@ func (s *Service) Backlog(ctx context.Context, a Actor, teamID int64, f Filter, 
 }
 
 func (s *Service) column(ctx context.Context, teamID int64, st store.WorkState, sf store.ItemFilter, endedSince int64, cursor string, limit int, loaded Loaded) (Column, error) {
-	sf.TeamIDs = []int64{teamID}
+	sf.TeamID = &teamID
 	sf.EndedSince = endedSince
-	sf.StateIDs = []int64{st.ID}
+	sf.StateID = &st.ID
 	limit = clampLimit(limit)
 	if loaded.Count > 0 && loaded.LastID > 0 {
 		throughLast := sf
@@ -177,9 +177,12 @@ func (s *Service) itemPage(ctx context.Context, sf store.ItemFilter, cursor stri
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	total, err := store.CountItems(ctx, s.DB.R, sf)
-	if err != nil {
-		return nil, mapErr(err)
+	total := len(items)
+	if cursor != "" || next != "" {
+		total, err = store.CountItems(ctx, s.DB.R, sf)
+		if err != nil {
+			return nil, mapErr(err)
+		}
 	}
 	if items == nil {
 		items = []store.Item{}
@@ -211,13 +214,9 @@ func (s *Service) bucketsIn(ctx context.Context, a Actor, teamID int64, scope st
 	switch scope {
 	case ScopeInstance:
 	case ScopeOwned:
-		sf.TeamIDs = []int64{teamID}
+		sf.TeamID = &teamID
 	default:
-		ids, err := store.ParticipatingBuckets(ctx, s.DB.R, teamID)
-		if err != nil {
-			return sf, mapErr(err)
-		}
-		sf.IDs = append(ids, 0)
+		sf.ParticipatingTeamID = &teamID
 	}
 	return sf, nil
 }
@@ -260,14 +259,14 @@ func (s *Service) BucketContents(ctx context.Context, a Actor, bucketID int64, d
 	if err := requireUser(a); err != nil {
 		return nil, err
 	}
-	bucket, err := store.ItemByID(ctx, s.DB.R, bucketID)
+	bucket, err := store.ItemRefByID(ctx, s.DB.R, bucketID)
 	if errors.Is(err, store.ErrNotFound) || err == nil && bucket.Kind != store.KindBucket {
 		return nil, errf(CodeNotFound, "there is no bucket with that id")
 	}
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	inBucket := store.ItemFilter{BucketIDs: []int64{bucketID}, NoDescriptions: !descriptions, WithLabels: true}
+	inBucket := store.ItemFilter{BucketID: &bucketID, NoDescriptions: !descriptions, WithLabels: true}
 	items, _, err := store.ListItems(ctx, s.DB.R, inBucket, "", -1)
 	if err != nil {
 		return nil, mapErr(err)

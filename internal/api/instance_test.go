@@ -20,35 +20,60 @@ import (
 
 func (c *client) listen() <-chan stream.Notification {
 	c.t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	c.t.Cleanup(cancel)
-	req, _ := http.NewRequestWithContext(ctx, "GET", c.base+"/api/stream", nil)
-	res, err := c.http.Do(req)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	c.t.Cleanup(func() { res.Body.Close() })
-	frames := make(chan stream.Notification, 16)
-	go func() {
-		defer close(frames)
-		lines := bufio.NewScanner(res.Body)
-		for lines.Scan() {
-			var n stream.Notification
-			if data, ok := strings.CutPrefix(lines.Text(), "data: "); ok && json.Unmarshal([]byte(data), &n) == nil {
-				frames <- n
-			}
-		}
-	}()
+	frames := c.listenFrom(0)
 	if n := next(c.t, frames); n.Kind != "hello" {
 		c.t.Fatalf("first frame is %+v", n)
 	}
 	return frames
 }
 
+func (c *client) listenFrom(cursor int64) <-chan stream.Notification {
+	c.t.Helper()
+	ctx, cancel := context.WithCancel(c.t.Context())
+	c.t.Cleanup(cancel)
+	path := c.base + "/api/stream"
+	if cursor != 0 {
+		path += fmt.Sprintf("?cursor=%d", cursor)
+	}
+	req, _ := http.NewRequestWithContext(ctx, "GET", path, nil)
+	res, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.t.Cleanup(func() { res.Body.Close() })
+	if res.Header.Get("Content-Type") != "text/event-stream" || res.Header.Get("X-Accel-Buffering") != "no" {
+		c.t.Fatalf("unexpected stream headers: %v", res.Header)
+	}
+	frames := make(chan stream.Notification, 16)
+	go func() {
+		defer close(frames)
+		lines := bufio.NewScanner(res.Body)
+		for lines.Scan() {
+			var n stream.Notification
+			data, ok := strings.CutPrefix(lines.Text(), "data: ")
+			if !ok {
+				continue
+			}
+			if err := json.Unmarshal([]byte(data), &n); err != nil {
+				return
+			}
+			select {
+			case frames <- n:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return frames
+}
+
 func next(t *testing.T, frames <-chan stream.Notification) stream.Notification {
 	t.Helper()
 	select {
-	case n := <-frames:
+	case n, ok := <-frames:
+		if !ok {
+			t.Fatal("stream ended before the next notification")
+		}
 		return n
 	case <-time.After(3 * time.Second):
 		t.Fatal("nothing was pushed")
@@ -83,13 +108,8 @@ func TestItemNotificationsNameTheFieldAndTheBucket(t *testing.T) {
 		}
 	}
 
-	res, err := c.http.Get(fmt.Sprintf("%s/api/stream?cursor=%d", c.base, first-1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer res.Body.Close()
 	want[0].Seq = first
-	if n := readFrame(t, res.Body); n != want[0] {
+	if n := next(t, c.listenFrom(first-1)); n != want[0] {
 		t.Fatalf("replayed %+v, want %+v", n, want[0])
 	}
 }
@@ -146,13 +166,17 @@ func TestTheStreamEndsWithItsSession(t *testing.T) {
 	for n := next(t, kept); n.Kind != store.EvItemCreated; n = next(t, kept) {
 	}
 	for how, frames := range streams {
-		for {
-			n := next(t, frames)
-			if n.Kind == store.EvItemCreated {
-				t.Fatalf("a %s session was still sent %+v", how, n)
-			}
-			if n.Kind == "" {
-				break
+		timeout := time.After(3 * time.Second)
+		for frames != nil {
+			select {
+			case n, ok := <-frames:
+				if !ok {
+					frames = nil
+				} else if n.Kind == store.EvItemCreated {
+					t.Fatalf("a %s session was still sent %+v", how, n)
+				}
+			case <-timeout:
+				t.Fatalf("stream for %s session stayed open", how)
 			}
 		}
 	}

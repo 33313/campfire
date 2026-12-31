@@ -76,6 +76,11 @@ func scanView(row scanner) (SavedView, error) {
 	return v, rowError(err)
 }
 
+func SavedViewQuery(ctx context.Context, q Q, id int64) (name, query string, err error) {
+	err = q.QueryRowContext(ctx, `SELECT name, query FROM saved_views WHERE id = ?`, id).Scan(&name, &query)
+	return name, query, rowError(err)
+}
+
 func SavedViewByID(ctx context.Context, q Q, id int64) (SavedView, error) {
 	return scanView(q.QueryRowContext(ctx, viewQuery+` WHERE id = ?`, id))
 }

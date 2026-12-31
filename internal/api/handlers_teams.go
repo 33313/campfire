@@ -9,15 +9,11 @@ import (
 )
 
 func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.ListTeams(r.Context(), a, queryBool(r, "includeArchived"))
+	return s.svc.ListTeams(r.Context(), a, queryFrom(r).flag("includeArchived"))
 }
 
 func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, a core.Actor, in struct{ Name, ShortCode string }) (any, error) {
 	return s.svc.CreateTeam(r.Context(), a, in.Name, in.ShortCode)
-}
-
-func (s *Server) getTeam(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.Team(r.Context(), a, id)
 }
 
 func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct {
@@ -52,15 +48,7 @@ func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, a core.Acto
 	return nil, s.svc.ArchiveTeam(r.Context(), a, id, in.Archived)
 }
 
-func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.ListMembers(r.Context(), a, id)
-}
-
-func (s *Server) setMember(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	teamID, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) setMember(w http.ResponseWriter, r *http.Request, a core.Actor, teamID int64) (any, error) {
 	userID, err := pathID(r, "userId")
 	if err != nil {
 		return nil, err
@@ -72,20 +60,12 @@ func (s *Server) setMember(w http.ResponseWriter, r *http.Request, a core.Actor)
 	return nil, s.svc.SetMember(r.Context(), a, teamID, userID, in.Role)
 }
 
-func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	teamID, err := pathID(r, "id")
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, a core.Actor, teamID int64) (any, error) {
 	userID, err := pathID(r, "userId")
 	if err != nil {
 		return nil, err
 	}
 	return nil, s.svc.RemoveMember(r.Context(), a, teamID, userID)
-}
-
-func (s *Server) listStates(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.ListWorkStates(r.Context(), a, id)
 }
 
 func (s *Server) createState(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in struct{ Name, Role string }) (any, error) {
@@ -99,77 +79,57 @@ func (s *Server) updateState(w http.ResponseWriter, r *http.Request, a core.Acto
 	return nil, s.svc.UpdateWorkState(r.Context(), a, id, in.Name, in.Role, in.Position)
 }
 
-func (s *Server) deleteState(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return nil, s.svc.DeleteWorkState(r.Context(), a, id)
-}
-
-func filterFrom(r *http.Request) core.Filter {
-	return core.Filter{
-		Query:   r.URL.Query().Get("csql"),
-		ViewIDs: queryInts(r, "view"),
-		TZ:      r.URL.Query().Get("tz"),
-
-		HideDoneBuckets: queryBool(r, "hideDoneBuckets"),
-		NoDescriptions:  true,
-		Loaded:          loadedFrom(r),
-	}
-}
-
-func loadedFrom(r *http.Request) map[int64]core.Loaded {
-	out := map[int64]core.Loaded{}
-	for _, raw := range r.URL.Query()["loaded"] {
+func (q query) filter() core.Filter {
+	f := core.Filter{Query: q.Get("csql"), ViewIDs: q.numbers("view"), TZ: q.Get("tz"),
+		HideDoneBuckets: q.flag("hideDoneBuckets"), NoDescriptions: true}
+	for _, raw := range q.Values["loaded"] {
 		var stateID int64
 		var l core.Loaded
 		if _, err := fmt.Sscanf(raw, "%d:%d:%d", &stateID, &l.Count, &l.LastID); err == nil {
-			out[stateID] = l
+			if f.Loaded == nil {
+				f.Loaded = make(map[int64]core.Loaded)
+			}
+			f.Loaded[stateID] = l
 		}
 	}
-	return out
+	return f
 }
 
 func (s *Server) board(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.Board(r.Context(), a, id, filterFrom(r), queryBool(r, "allDone"), int(queryInt(r, "limit")))
+	q := queryFrom(r)
+	return s.svc.Board(r.Context(), a, id, q.filter(), q.flag("allDone"), q.limit())
 }
 
 func (s *Server) boardColumn(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
+	q := queryFrom(r)
 	stateID, err := pathID(r, "stateId")
 	if err != nil {
 		return nil, err
 	}
-	return s.svc.BoardColumn(r.Context(), a, id, stateID, filterFrom(r), queryBool(r, "allDone"),
-		r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
+	return s.svc.BoardColumn(r.Context(), a, id, stateID, q.filter(), q.flag("allDone"),
+		q.Get("cursor"), q.limit())
 }
 
 func (s *Server) backlog(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.Backlog(r.Context(), a, id, filterFrom(r), r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
-}
-
-func (s *Server) listViews(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return s.svc.ListSavedViews(r.Context(), a, id)
-}
-
-func (s *Server) createView(w http.ResponseWriter, r *http.Request, a core.Actor, in core.ViewInput) (any, error) {
-	return s.svc.CreateSavedView(r.Context(), a, in)
+	q := queryFrom(r)
+	return s.svc.Backlog(r.Context(), a, id, q.filter(), q.Get("cursor"), q.limit())
 }
 
 func (s *Server) updateView(w http.ResponseWriter, r *http.Request, a core.Actor, id int64, in core.ViewInput) (any, error) {
 	return s.svc.UpdateSavedView(r.Context(), a, id, in)
 }
 
-func (s *Server) deleteView(w http.ResponseWriter, r *http.Request, a core.Actor, id int64) (any, error) {
-	return nil, s.svc.DeleteSavedView(r.Context(), a, id)
-}
-
-func bucketFilterFrom(r *http.Request) core.Filter {
-	f := filterFrom(r)
-	f.Text = r.URL.Query().Get("q")
-	f.HideDoneBuckets = !queryBool(r, "all")
+func (q query) bucketFilter() core.Filter {
+	f := q.filter()
+	f.Text = q.Get("q")
+	f.HideDoneBuckets = !q.flag("all")
 	return f
 }
 
 func (s *Server) bucketIndex(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, queryInt(r, "team"), r.URL.Query().Get("scope"),
-		bucketFilterFrom(r), r.URL.Query().Get("cursor"), int(queryInt(r, "limit")))
+	q := queryFrom(r)
+	cards, cursor, err := s.svc.BucketIndex(r.Context(), a, q.number("team"), q.Get("scope"),
+		q.bucketFilter(), q.Get("cursor"), q.limit())
 	if err != nil {
 		return nil, err
 	}
@@ -177,20 +137,18 @@ func (s *Server) bucketIndex(w http.ResponseWriter, r *http.Request, a core.Acto
 }
 
 func (s *Server) bucketStates(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.BucketStates(r.Context(), a, queryInt(r, "team"), r.URL.Query().Get("scope"), bucketFilterFrom(r))
-}
-
-func (s *Server) listLabels(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
-	return s.svc.ListLabels(r.Context(), a)
+	q := queryFrom(r)
+	return s.svc.BucketStates(r.Context(), a, q.number("team"), q.Get("scope"), q.bucketFilter())
 }
 
 func (s *Server) log(w http.ResponseWriter, r *http.Request, a core.Actor) (any, error) {
+	q := queryFrom(r)
 	f := store.EventFilter{
-		ItemID:    queryInt(r, "item"),
-		TeamID:    queryInt(r, "team"),
-		ActorID:   queryInt(r, "actor"),
-		Field:     r.URL.Query().Get("field"),
-		AgentOnly: queryBool(r, "agent"),
+		ItemID:    q.number("item"),
+		TeamID:    q.number("team"),
+		ActorID:   q.number("actor"),
+		Field:     q.Get("field"),
+		AgentOnly: q.flag("agent"),
 	}
-	return s.svc.Log(r.Context(), a, f, queryInt(r, "before"), int(queryInt(r, "limit")))
+	return s.svc.Log(r.Context(), a, f, q.number("before"), q.limit())
 }

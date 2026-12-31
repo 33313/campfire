@@ -31,7 +31,7 @@ type MediaEdit struct {
 var badFilename = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 var placeholder = regexp.MustCompile(`^/pending/[a-zA-Z0-9-]+$`)
 
-func reserve(ctx context.Context, t *wtx, it store.Item, u *Upload, request string) error {
+func reserve(ctx context.Context, t *wtx, it store.ItemRef, u *Upload, request string) error {
 	name := path.Base(u.Name)
 	ext := strings.ToLower(path.Ext(name))
 	switch ext {
@@ -62,7 +62,7 @@ func reserve(ctx context.Context, t *wtx, it store.Item, u *Upload, request stri
 	}
 }
 
-func (e *MediaEdit) prepare(ctx context.Context, t *wtx, it store.Item, body string) (string, error) {
+func (e *MediaEdit) prepare(ctx context.Context, t *wtx, it store.ItemRef, body string) (string, error) {
 	if e == nil {
 		return body, nil
 	}
@@ -112,7 +112,7 @@ func (s *Service) ReserveUpload(ctx context.Context, a Actor, item int64, u Uplo
 		return Upload{}, err
 	}
 	err := s.write(ctx, a, func(t *wtx) error {
-		it, err := store.ItemByID(ctx, t.Tx, item)
+		it, err := store.ItemRefByID(ctx, t.Tx, item)
 		if err != nil {
 			return err
 		}
@@ -159,7 +159,7 @@ func (s *Service) Gallery(ctx context.Context, a Actor, item, after int64, count
 	defer tx.Rollback()
 	var identifier string
 	if item != 0 {
-		it, err := store.ItemByID(ctx, tx, item)
+		it, err := store.ItemRefByID(ctx, tx, item)
 		if err != nil {
 			return out, mapErr(err)
 		}
@@ -235,7 +235,7 @@ func logMedia(ctx context.Context, t *wtx, m store.Medium, added bool) error {
 		e.Kind, e.OldValue = store.EvMediaDeleted, m.Name
 	}
 	if m.ItemID != 0 {
-		it, err := store.ItemByID(ctx, t.Tx, m.ItemID)
+		it, err := store.ItemRefByID(ctx, t.Tx, m.ItemID)
 		if err != nil {
 			return err
 		}

@@ -61,12 +61,8 @@ func (s *Service) NotificationFilter(sessionToken string) func(context.Context, 
 			if err != nil {
 				return false, err
 			}
-			u, err := store.UserByID(ctx, s.DB.R, sess.UserID)
-			if err != nil {
-				return false, err
-			}
 			checked = now
-			admin = u.IsAdmin
+			admin = sess.IsAdmin
 		}
 		return teamID != 0 || admin, nil
 	}

@@ -482,14 +482,12 @@ func walk(n Node, fn func(*Cond) error) error {
 	return nil
 }
 
-func Conditions(nodes ...Node) int {
+func Conditions(n Node) int {
 	total := 0
-	for _, n := range nodes {
-		walk(n, func(c *Cond) error {
-			total += len(c.Values)
-			return nil
-		})
-	}
+	walk(n, func(c *Cond) error {
+		total += len(c.Values)
+		return nil
+	})
 	return total
 }
 

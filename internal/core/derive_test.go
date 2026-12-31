@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/33313/campfire/internal/store"
@@ -12,7 +13,7 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 	src, err := w.CreateItem(w.ctx, w.marta, NewItem{
 		Kind: store.KindTicket, TeamID: w.sol.ID, Title: "source", Description: "why",
 		Priority: 1, AssigneeID: w.marta.UserID, BucketID: bucket.ID,
-		Labels: []string{"api"}, Accepted: true})
+		Labels: []string{"ui", "api"}, Accepted: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +36,7 @@ func TestCloneCopiesTheRightFieldsAndNothingElse(t *testing.T) {
 		clone.BucketID != src.BucketID {
 		t.Fatalf("clone did not copy the fields: %+v", clone.Item)
 	}
-	if len(clone.Labels) != 1 || clone.Labels[0] != "api" {
+	if !slices.Equal(clone.Labels, []string{"api", "ui"}) {
 		t.Fatalf("clone labels %v", clone.Labels)
 	}
 	if clone.Identifier == src.Identifier {

@@ -51,11 +51,10 @@ func RemoveItemLabel(ctx context.Context, q Q, itemID, labelID int64) (removed b
 	return true, err
 }
 
-func ItemLabels(ctx context.Context, q Q, itemID int64) ([]Label, error) {
-	return queryList(ctx, q, scanLabel, `
-		SELECT l.id, l.name, l.created_at FROM labels l
-		JOIN item_labels il ON il.label_id = l.id
-		WHERE il.item_id = ? ORDER BY l.name_folded`, itemID)
+func CopyItemLabels(ctx context.Context, q Q, from, to int64) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO item_labels (item_id, label_id)
+		SELECT ?, label_id FROM item_labels WHERE item_id = ?`, to, from)
+	return err
 }
 
 func scanLabel(row scanner) (Label, error) {
